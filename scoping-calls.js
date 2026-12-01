@@ -484,7 +484,9 @@ function trainerCallPage(){
  <div class="scope-detailtitle"><div><span class="scope-eyebrow">CRÉNEAU CONFIRMÉ PAR LE CLIENT</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div>
  <div class="scope-content"><section><p class="scope-success">Call confirmé le ${fmt(selected.record.date)} de ${selected.record.start} à ${selected.record.end}</p>
  <p class="scope-help">Le créneau a été retenu par l’AMO après son appel au client. Cette confirmation est enregistrée dans la démonstration locale ; aucun push externe n’a été envoyé.</p></section>
- ${scopingNotePanel(selected.f.id,true)}</div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
+ <section><div class="scope-sectionhead"><h3>Compte rendu</h3><small>Déposer votre note pour l’AMO</small></div>
+ <p class="scope-help">Déposez ici votre note de cadrage au format PDF ou Word. L’AMO la retrouvera dans son onglet Compte rendu pour la transmettre dans HubSpot.</p>
+ ${scopingNotePanel(selected.f.id,true)}</section></div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
  <p class="scope-footnote">Données de démonstration locales : une synchronisation serveur sera nécessaire pour partager les confirmations entre appareils et envoyer de vraies notifications.</p></div>`;
 }
 window.scopingTrainerSelect=id=>{if(state.role!=='formateur'||!trainerCalls(state.trainerId).some(x=>x.f.id===id))return;state.scopingTrainerSelected=id;state.scopingTrainerMobileDetail=true;render();scopeFocusDetailOnMobile()};
