@@ -257,3 +257,45 @@
 @media(max-width:740px){
  .scope-next-step{width:100%}
 }
+
+/* Compte rendu formateur : champ de rédaction et zone d'import custom. */
+.scope-trainer-text-field{display:grid;gap:8px}
+.scope-trainer-text-field textarea{
+ width:100%;min-height:158px;resize:vertical;border:1px solid var(--pd-line,#e4dbea);
+ border-radius:14px;padding:13px 14px;background:var(--pd-panel,#fff);
+ color:var(--pd-ink,#231b33);font:inherit;font-size:13px;line-height:1.65;
+ outline:none;box-shadow:0 1px 3px #281d3907
+}
+.scope-trainer-text-field textarea:focus-visible{
+ border-color:var(--pd-accent,#7134f5);
+ box-shadow:0 0 0 3px var(--pd-accent-soft,#f0eafd)
+}
+.scope-note-upload-label{display:flex;justify-content:space-between;gap:8px;align-items:baseline;
+ margin-top:4px;font-size:12px;font-weight:750;color:var(--pd-ink,#231b33)}
+.scope-note-upload-label span{font-size:10px;font-weight:500;color:var(--pd-muted,#80788d);text-align:right}
+.scope-note-upload-input{position:absolute!important;width:1px!important;height:1px!important;
+ opacity:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap}
+.scope-note-upload-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+ min-height:136px;padding:18px;border:1.5px dashed var(--pd-accent,#7134f5);
+ border-radius:16px;cursor:pointer;text-align:center;color:var(--pd-accent,#7134f5);
+ background:var(--pd-accent-soft,#f1eaff);transition:background .2s,border-color .2s}
+.scope-note-upload-drop:hover{filter:brightness(.97)}
+.scope-note-upload-drop:has(+ .scope-note-upload-input:focus-visible){outline:3px solid var(--pd-accent,#7134f5);outline-offset:3px}
+.scope-note-upload-icon{display:grid;place-items:center;width:38px;height:38px;background:var(--pd-panel,#fff);border-radius:13px}
+.scope-note-upload-drop strong{font-size:13px;letter-spacing:-.015em}
+.scope-note-upload-drop small{font-size:10px;font-weight:500;color:var(--pd-muted,#80788d);
+ max-width:100%;overflow-wrap:anywhere}
+.scope-note-form .scope-note-save{width:100%;justify-self:stretch;min-height:46px;
+ border-radius:13px;font-size:12px}
+.scope-note-text-display{background:var(--pd-subtle,#faf8fd);border:1px solid var(--pd-line,#e4dbea);
+ border-radius:15px;padding:14px;margin-bottom:13px}
+.scope-note-text-title{display:flex;align-items:center;gap:8px;color:var(--pd-ink,#231b33);
+ font-size:12px;font-weight:750;margin-bottom:9px}
+.scope-note-text-body{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--pd-ink,#231b33);
+ font-size:12px;line-height:1.65;margin-bottom:12px}
+@media(max-width:740px){
+ .scope-note-upload-label{flex-direction:column;gap:3px;align-items:flex-start}
+ .scope-note-upload-label span{text-align:left}
+ .scope-note-upload-drop{min-height:120px}
+}
+@media(prefers-reduced-motion:reduce){.scope-note-upload-drop{transition:none}}

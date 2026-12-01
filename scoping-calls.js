@@ -242,12 +242,24 @@ const scopingNoteKey=(formationId,trainerId)=>'scoping-note:'+formationId+':'+tr
 const scopingNoteLimit=10*1024*1024;
 
 function scopingNotePanel(formationId,trainer=false){
- return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Dépôt du formateur':'Pièce jointe à transmettre à HubSpot'}</small></div>
+ const f=formations.find(x=>x.id===formationId),record=f&&callFor(f);
+ const trainerId=trainer?state.trainerId:(record?.trainerId??formTrainer(f)?.id);
+ const trainerText=record?.trainerNoteText?.[trainerId]||'';
+ return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Compte rendu à déposer':'Compte rendu à transmettre dans HubSpot'}</small></div>
+ ${!trainer&&trainerText?`<div class="scope-note-text-display"><div class="scope-note-text-title">${scopeIcon('docs',16)} Note rédigée par ${escapeText(trainerById(trainerId)?.name||'le formateur')}</div>
+ <div class="scope-note-text-body">${escapeText(trainerText)}</div><button type="button" class="secondary tiny" onclick="scopingCopyTrainerText()">${scopeIcon('copy',15)} Copier la note du formateur</button></div>`:''}
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
  ${trainer?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
-   <label class="scope-field"><span>Fichier PDF ou Word (.docx) · 10 Mo maximum</span><input name="note" type="file" accept=".pdf,.docx" required></label>
-   <button class="primary tiny" type="submit">Déposer la note</button>
- </form><p class="scope-help">Un nouveau dépôt remplace votre note pour cette formation. L’AMO peut la consulter dans ce navigateur.</p>`:''}
+   <label class="scope-field scope-trainer-text-field"><span>Rédiger ma note de cadrage</span><textarea name="noteText" rows="7" maxlength="12000" placeholder="Objectifs de la formation, attentes du client, points abordés, décisions, prochaines étapes…">${escapeText(trainerText)}</textarea></label>
+   <div class="scope-note-upload-label">Ajouter un document <span>Facultatif · PDF ou Word (.docx), 10 Mo maximum</span></div>
+   <label class="scope-note-upload-drop" for="scope-note-upload-input">
+     <span class="scope-note-upload-icon">${scopeIcon('docs',22)}</span>
+     <strong>Choisir un fichier</strong>
+     <small id="scope-note-upload-name">PDF ou Word · aucun fichier sélectionné</small>
+   </label>
+   <input id="scope-note-upload-input" class="scope-note-upload-input" name="note" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="scopingShowFileName(this)">
+   <button class="primary scope-note-save" type="submit">${scopeIcon('check',17)} Enregistrer mon compte rendu</button>
+ </form><p class="scope-help">Renseignez une note écrite, ajoutez un fichier, ou les deux. Un nouvel enregistrement conserve le fichier précédent si vous n’en choisissez pas un autre. Les données restent dans ce navigateur de démonstration.</p>`:''}
  </section>`;
 }
 
@@ -268,30 +280,60 @@ async function loadScopingNotes(){
    panel.innerHTML=notes.filter(({id,record})=>record&&canReadScopingNote(formationId,id)).map(({id,record})=>
      `<div class="scope-note-file"><div><strong>${escapeText(record.name)}</strong><small>${state.role==='amo'?escapeText(trainerById(id)?.name)+' · ':''}Déposée le ${DATE_FORMAT.format(new Date(record.at))}</small></div>
      <button class="secondary tiny" onclick="downloadScopingNote('${escapeText(formationId)}',${id})">${mobileIcon('download',16)} Télécharger la note</button></div>`
-   ).join('')||'<p class="scope-empty">Aucune note déposée.</p>';
+   ).join('')||'<p class="scope-empty">Aucun fichier joint pour le moment.</p>';
  }catch{
    if(panel.isConnected)panel.textContent='Impossible de consulter les dépôts dans ce navigateur.';
  }
 }
 
+window.scopingShowFileName=input=>{
+ const label=document.getElementById('scope-note-upload-name');
+ if(label)label.textContent=input.files?.[0]?.name||'PDF ou Word · aucun fichier sélectionné';
+};
 window.submitScopingNote=async form=>{
- const call=getTrainerCall(), id=state.trainerId;
+ const call=getTrainerCall(),id=state.trainerId;
  if(!call||!canReadScopingNote(call.f.id,id))return;
- const file=form.elements.note.files[0];
- if(!file||!/\.(pdf|docx)$/i.test(file.name)||file.size===0||file.size>scopingNoteLimit)
-   return notify('Choisissez un fichier PDF ou Word (.docx) de 10 Mo maximum.');
- const submit=form.querySelector('button[type="submit"]');
- if(submit.disabled)return;
- submit.disabled=true;
+ const text=String(form.elements.noteText?.value||'').trim();
+ const file=form.elements.note?.files?.[0];
+ if(!text&&!file)return notify('Rédigez une note ou sélectionnez un document.');
+ if(text.length>12000)return notify('La note doit contenir 12 000 caractères maximum.');
+ if(file&&(!/\.(pdf|docx)$/i.test(file.name)||file.size===0||file.size>scopingNoteLimit))
+   return notify('Choisissez un PDF ou un Word (.docx) de 10 Mo maximum.');
+ const button=form.querySelector('button[type="submit"]');
+ if(button.disabled)return;button.disabled=true;
  try{
-   const bytes=await file.arrayBuffer();
+   let bytes=null;
+   if(file)bytes=await file.arrayBuffer();
    if(!form.isConnected||!canReadScopingNote(call.f.id,id))return;
-   const record={name:file.name,type:file.type,bytes,at:new Date().toISOString()};
-   await documentStorage('readwrite',files=>files.put(record,scopingNoteKey(call.f.id,id)));
-   if(form.isConnected){form.reset();await loadScopingNotes();notify('Note de cadrage déposée.');}
+   if(file)await documentStorage('readwrite',files=>files.put({
+     name:file.name,type:file.type,bytes,at:new Date().toISOString()
+   },scopingNoteKey(call.f.id,id)));
+   const record=callFor(call.f);
+   record.trainerNoteText ||= {};
+   record.trainerNoteText[id]=text;
+   record.trainerNoteUpdatedAt ||= {};
+   record.trainerNoteUpdatedAt[id]=new Date().toISOString();
+   record.history ||= [];
+   record.history.push({at:new Date().toISOString(),text:'Note de cadrage du formateur '+(file?'et pièce jointe déposées':'enregistrée')});
+   callStore.write(record);
+   if(form.isConnected){render();notify('Compte rendu enregistré dans ce navigateur.');}
  }catch{
-   if(form.isConnected)notify('Impossible d’enregistrer le fichier dans ce navigateur.');
- }finally{submit.disabled=false;}
+   if(form.isConnected)notify('Impossible d’enregistrer la note ou le fichier dans ce navigateur.');
+ }finally{if(button.isConnected)button.disabled=false;}
+};
+window.scopingCopyTrainerText=async ()=>{
+ const d=getSelected();if(!d||state.role!=='amo')return;
+ const id=d.r.trainerId??formTrainer(d.f)?.id;
+ const note=d.r.trainerNoteText?.[id]?.trim();
+ if(!note)return notify('Aucune note écrite du formateur à copier.');
+ try{
+   if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(note);
+   else{
+     const area=document.createElement('textarea');area.value=note;document.body.append(area);area.select();
+     const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('copy failed');
+   }
+   notify('Note écrite du formateur copiée · à coller dans HubSpot.');
+ }catch{notify('Impossible de copier la note dans ce navigateur.');}
 };
 
 window.downloadScopingNote=async (formationId,trainerId)=>{
@@ -426,11 +468,13 @@ window.scopingCopyHubspotNote=async ()=>{
    attachment='Note du formateur : vérifier le fichier déposé dans la rubrique Compte rendu.';
   }
  }
- if(!value.trim()&&!attachment)return notify('Ajoutez une synthèse ou attendez le dépôt de la note du formateur.');
+ const trainerText=trainer?(d.r.trainerNoteText?.[trainer.id]||'').trim():'';
+ if(!value.trim()&&!trainerText&&!attachment)return notify('Ajoutez une synthèse ou attendez la note du formateur.');
  const note=['Compte rendu de cadrage · '+clientRecord(d.f).name+' · '+d.f.title,
   'Date du call : '+fmt(d.r.date)+(d.r.start?' · '+d.r.start:''),
   trainer?'Formateur : '+trainer.name:'',
   value.trim()?'Synthèse AMO :\n'+value.trim():'',
+  trainerText?'Note rédigée par le formateur :\n'+trainerText:'',
   attachment,
   attachment?'Le fichier doit être téléchargé et ajouté manuellement comme pièce jointe dans HubSpot.':''
  ].filter(Boolean).join('\n\n');
