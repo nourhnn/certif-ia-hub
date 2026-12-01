@@ -25,7 +25,7 @@ function scopeIcon(name,size=16){
  return '<svg class="scope-svg-icon" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(shapes[name]||shapes.help)+'</svg>';
 }
 
-const LABELS={todo:'À planifier',pending:'Créneaux proposés',confirmed:'Confirmé',done:'Réalisé',cancelled:'Annulé'};
+const LABELS={todo:'À planifier',pending:'À confirmer avec le client',confirmed:'Confirmé',done:'Réalisé',cancelled:'Annulé'};
 const PREP=[['audit','Audit client récupéré'],['shared','Audit transmis au formateur'],['objectives','Objectifs pédagogiques identifiés'],['program','Programme accessible'],['contact','Contact client identifié'],['attendees','Participants au call identifiés'],['date','Date du call confirmée'],['meet','Lien de visioconférence prêt'],['questions','Questions préparées']];
 const DATE_FORMAT=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',year:'numeric'});
 const localDate=()=>typeof parisToday==='function'?parisToday():new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -82,22 +82,29 @@ function calendarMode(trainer){
  const label=window.agendaConnectionLabel?.(trainer.id)||'Agenda non vérifié';
  return {kind:label==='Agenda connecté'?'verified':label==='Agenda simulé'?'simulation':'unknown',label};
 }
-function slotsFor(f,record,days=10){
- const trainer=formTrainer(f),today=localDate(),startDate=state.scopingStartDate&&state.scopingStartDate>today?state.scopingStartDate:today,out=[];
+function slotsFor(f,record,days=14){
+ const trainer=formTrainer(f);
+ if(!trainer)return [];
+ const today=localDate(),startDate=state.scopingStartDate&&state.scopingStartDate>today?state.scopingStartDate:today,out=[];
  const duration=Number(record.duration||30);
  for(let d=0;d<days;d++){
-  const date=addDays(startDate,d),weekday=new Date(date+'T12:00:00').getDay();if(weekday===0||weekday===6)continue;
+  const date=addDays(startDate,d),weekday=new Date(date+'T12:00:00').getDay();
+  if(weekday===0||weekday===6)continue;
   for(const hour of ['09:00','10:00','11:00','14:00','15:00','16:00']){
-   const end=timeFromMinutes(durationToMinutes(hour)+duration);if(durationToMinutes(end)>1080||trainerBusy(trainer,date,hour,end,f.id))continue;
+   const end=timeFromMinutes(durationToMinutes(hour)+duration);
+   if(durationToMinutes(end)>1080||trainerBusy(trainer,date,hour,end,f.id))continue;
    const check=window.agendaV2Check?.({date,start:hour,end},trainer.id,{ignoreCall:f.id});
-   out.push({date,start:hour,end,mode:check?.state||'unknown',label:check?.label||'Disponibilité non vérifiée'});
-
+   // Never advertise an unknown or simulated availability as a free slot.
+   // Only confirmed free windows or explicitly declared trainer preferences qualify.
+   if(check?.state!=='verified'&&check?.state!=='preference')continue;
+   out.push({date,start:hour,end,mode:check.state,label:check.label,trainerId:trainer.id});
   }
  }
- const priority={verified:0,preference:1,simulation:2,unknown:3,unavailable:3};
- const preferred=window.trainerAvailabilityPreferences?.(trainer?.id)?.days||[];
+ const priority={verified:0,preference:1};
+ const preferred=window.trainerAvailabilityPreferences?.(trainer.id)?.days||[];
  const favored=slot=>preferred.includes(String(new Date(slot.date+'T12:00:00').getDay()));
- return out.sort((a,b)=>(priority[a.mode]??3)-(priority[b.mode]??3)||Number(favored(b))-Number(favored(a))).slice(0,18);
+ return out.sort((a,b)=>(priority[a.mode]??2)-(priority[b.mode]??2)||Number(favored(b))-Number(favored(a))||
+  a.date.localeCompare(b.date)||a.start.localeCompare(b.start)).slice(0,18);
 }
 
 function markupPill(status){let text=LABELS[status]||status;return `<span class="scope-pill scope-${escapeText(status)}">${escapeText(text)}</span>`;}
