@@ -228,16 +228,21 @@ function scheduleMarkup(r){
 }
 
 function notesMarkup(f,r){
- return `<div class="scope-sectionhead"><h3>Compte rendu</h3><small>À associer aux notes HubSpot du client</small></div><label class="scope-field"><span>Compte rendu du cadrage</span><textarea id="scope-notes" rows="8" placeholder="Attentes client, besoins IA, décisions, adaptations pédagogiques…">${escapeText(r.notes)}</textarea></label>
- <div class="scope-actionrow"><button class="primary" onclick="scopingSaveNotes()">Enregistrer le brouillon</button><button class="secondary" onclick="scopingCopyHubspotNote()">Copier pour HubSpot</button><button class="secondary" disabled title="Connexion HubSpot sécurisée nécessaire">${scopeIcon("external",15)} Synchronisation HubSpot à connecter</button></div>
- <p class="scope-help">Le brouillon reste dans le Hub de démonstration. L'enregistrement automatique dans la fiche HubSpot nécessitera l'intégration serveur et les identifiants du client ; aucun envoi n'est simulé.</p>`;
+ return `<div class="scope-sectionhead"><h3>Compte rendu du cadrage</h3><small>À transmettre dans HubSpot</small></div>
+ <label class="scope-field"><span>Synthèse de l'AMO</span><textarea id="scope-notes" rows="8" placeholder="Attentes client, besoins IA, décisions, adaptations pédagogiques…">${escapeText(r.notes)}</textarea></label>
+ <div class="scope-actionrow">
+ <button class="primary" onclick="scopingSaveNotes()">Enregistrer le brouillon</button>
+ <button class="secondary" onclick="scopingCopyHubspotNote()">${scopeIcon('copy',15)} Copier le compte rendu pour HubSpot</button>
+ <button class="secondary" disabled title="Connecteur HubSpot non intégré au Hub">${scopeIcon('external',15)} Synchroniser via HubSpot · à connecter</button>
+ </div>
+ <p class="scope-help">Le texte copié peut être collé dans une note HubSpot. Si le formateur a déposé un PDF ou un Word, téléchargez ce fichier dans la section ci-dessous puis joignez-le séparément dans HubSpot. Le copier-coller n’ajoute pas automatiquement la pièce jointe. La synchronisation directe nécessite le connecteur HubSpot du Hub.</p>`;
 }
 
 const scopingNoteKey=(formationId,trainerId)=>'scoping-note:'+formationId+':'+trainerId;
 const scopingNoteLimit=10*1024*1024;
 
 function scopingNotePanel(formationId,trainer=false){
- return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3></div>
+ return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Dépôt du formateur':'Pièce jointe à transmettre à HubSpot'}</small></div>
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
  ${trainer?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
    <label class="scope-field"><span>Fichier PDF ou Word (.docx) · 10 Mo maximum</span><input name="note" type="file" accept=".pdf,.docx" required></label>
