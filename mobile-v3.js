@@ -45,13 +45,7 @@
        <strong>${safe(clientOf(formOf(s)).name)}</strong>
        <small>${safe(formOf(s).title)} · ${fmtDate(s.date,{day:'numeric',month:'short'})}</small></span>
        ${mobileIcon('chevron',18)}</button>`).join('') || '<div class="mv3-card mv3-empty">Aucune session à venir.</div>'}</div>
-     <details class="mv3-disclosure"><summary>Vue d'ensemble ${mobileIcon('chevron',17)}</summary>
-       <div class="mv3-metrics">
-         <div><strong>${formations.length}</strong><small>Formations</small></div>
-         <div><strong>${upcomingAmo().filter(s => openCount(s) > 0).length}</strong><small>À staffer</small></div>
-         <div><strong>${trainers.length}</strong><small>Formateurs</small></div>
-       </div>
-     </details></div>`;
+     </div>`;
  }
  function amoMobileTasks(){
    const all = amoAlerts();
