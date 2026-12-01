@@ -158,11 +158,5 @@
          <button type="button" onclick="resetDemo()">Réinitialiser les données fictives</button>
        </div></section></div>`;
  };
- const oldGo=go;
- go=function(page){
-   if(page==='scoping-calls' && state.page!=='scoping-calls'){
-     state.scopingMobileDetail=false;
-   }
-   oldGo(page);
- };
+ // Preserve deep links into a selected cadrage dossier and the existing go() behavior.
 })();
