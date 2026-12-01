@@ -285,8 +285,16 @@
  transform:none;
  transition:none;
 }
-:root[data-proposal] .hub-v2-five-stats .pd-stat:hover > strong {
- color:inherit;
+:root[data-proposal] .hub-v2-five-stats .pd-stat > strong {
+ transition:color 180ms ease-out;
+}
+@media (hover:hover) and (pointer:fine) {
+ :root[data-proposal] .hub-v2-five-stats .pd-stat:hover > strong {
+  color:var(--pd-accent,#9671de);
+ }
+}
+@media(prefers-reduced-motion:reduce) {
+ :root[data-proposal] .hub-v2-five-stats .pd-stat > strong {transition:none}
 }
 :root[data-proposal] .hub-v2-five-stats .pd-stat:focus-visible {
  outline:2px solid var(--cia-v3-accent,#9671de);
