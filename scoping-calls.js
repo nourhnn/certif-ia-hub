@@ -86,25 +86,46 @@ function slotsFor(f,record,days=14){
  const trainer=formTrainer(f);
  if(!trainer)return [];
  const today=localDate(),startDate=state.scopingStartDate&&state.scopingStartDate>today?state.scopingStartDate:today,out=[];
- const duration=Number(record.duration||30);
+ const duration=Number(record.duration||30),trainerId=trainer.id;
+ const nowParis=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+ const nowParts=nowParis.match(/\d{1,2}/g)||[];
+ const currentMinute=Number(nowParts[0]||0)*60+Number(nowParts[1]||0);
  for(let d=0;d<days;d++){
   const date=addDays(startDate,d),weekday=new Date(date+'T12:00:00').getDay();
   if(weekday===0||weekday===6)continue;
-  for(const hour of ['09:00','10:00','11:00','14:00','15:00','16:00']){
-   const end=timeFromMinutes(durationToMinutes(hour)+duration);
-   if(durationToMinutes(end)>1080||trainerBusy(trainer,date,hour,end,f.id))continue;
-   const check=window.agendaV2Check?.({date,start:hour,end},trainer.id,{ignoreCall:f.id});
-   // Never advertise an unknown or simulated availability as a free slot.
-   // Only confirmed free windows or explicitly declared trainer preferences qualify.
-   if(check?.state!=='verified'&&check?.state!=='preference')continue;
-   out.push({date,start:hour,end,mode:check.state,label:check.label,trainerId:trainer.id});
+  const candidates=new Set();
+  // Explore half-hour slots and the exact start of trainer-declared windows.
+  for(let minute=8*60;minute+duration<=19*60;minute+=30)candidates.add(timeFromMinutes(minute));
+  const declared=(db.availability||[]).filter(x=>x.trainerId===trainerId&&x.date===date&&x.status==='Disponible');
+  for(const item of declared)if(item.start)candidates.add(item.start);
+  const profile=db.agendaV2?.[trainerId];
+  const weekly=profile?.weeklyOverrides?.[date]||profile?.weekly?.[weekday];
+  if(weekly?.on&&weekly.start)candidates.add(weekly.start);
+  const snapshots=profile?.externalAvailability?.windows||[];
+  for(const item of snapshots)if(item.date===date&&item.status==='free'&&item.start)candidates.add(item.start);
+  for(const start of [...candidates].sort()){
+   if(!/^\d{2}:\d{2}$/.test(start))continue;
+   const minute=durationToMinutes(start),end=timeFromMinutes(minute+duration);
+   if(minute<8*60||minute+duration>19*60)continue;
+   if(date===today&&minute<=currentMinute)continue;
+   if(trainerBusy(trainer,date,start,end,f.id))continue;
+   const check=window.agendaV2Check?.({date,start,end},trainerId,{ignoreCall:f.id});
+   // Do not suggest unknown, busy or demo-only availability as free.
+   if(!check||!['verified','preference'].includes(check.state))continue;
+   out.push({date,start,end,mode:check.state,label:check.label,trainerId});
   }
  }
+ // Diversify over days rather than filling the list with slots on a single morning.
  const priority={verified:0,preference:1};
- const preferred=window.trainerAvailabilityPreferences?.(trainer.id)?.days||[];
- const favored=slot=>preferred.includes(String(new Date(slot.date+'T12:00:00').getDay()));
- return out.sort((a,b)=>(priority[a.mode]??2)-(priority[b.mode]??2)||Number(favored(b))-Number(favored(a))||
-  a.date.localeCompare(b.date)||a.start.localeCompare(b.start)).slice(0,18);
+ out.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||(priority[a.mode]??2)-(priority[b.mode]??2));
+ const byDay=new Map();
+ for(const slot of out){const group=byDay.get(slot.date)||[];group.push(slot);byDay.set(slot.date,group);}
+ const spread=[];
+ const groups=[...byDay.values()];
+ while(groups.some(group=>group.length)&&spread.length<18){
+  for(const group of groups){if(group.length&&spread.length<18)spread.push(group.shift());}
+ }
+ return spread;
 }
 
 function markupPill(status){let text=LABELS[status]||status;return `<span class="scope-pill scope-${escapeText(status)}">${escapeText(text)}</span>`;}
