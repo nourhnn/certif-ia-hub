@@ -196,10 +196,19 @@ function summaryMarkup(f,r){const trainer=formTrainer(f),client=clientRecord(f),
  return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${dates[0]?.people||'—'}</strong></div><div><span>Jalon J-14</span><strong>${days===null?'À préciser':days<=14&&r.status==='todo'?'À traiter':'Suivi actif'}</strong></div></div><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
 }
 function scheduleMarkup(r){
- return `<div class="scope-sectionhead"><h3>Confirmation du créneau</h3><small>Choisissez parmi les créneaux proposés</small></div>
- ${r.proposals.length?`<div class="scope-confirm-options">${r.proposals.map((slot,i)=>`<label class="scope-confirm-option"><input type="radio" name="scope-confirm-choice" value="${i}" ${r.confirmedProposalIndex===i||r.confirmedProposalIndex==null&&i===0?'checked':''}><span><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end}${slot.trainerAccepted?' · Accepté par le formateur':slot.trainerDeclined?' · Refusé par le formateur':' · Réponse formateur à vérifier'}</small></span></label>`).join('')}</div><div class="scope-actionrow"><button class="primary" onclick="scopingConfirm()">Valider ce créneau</button></div>`:'<p class="scope-empty">Ajoutez des créneaux proposés pour pouvoir en confirmer un.</p>'}
- ${r.status==='confirmed'?`<p class="scope-success">Confirmé le ${fmt(r.date)} de ${r.start} à ${r.end} · confirmation locale</p>`:''}
- <p class="scope-help">Aucune invitation n'est envoyée automatiquement. Vérifiez l'accord du client et du formateur avant validation.</p>`;
+ if(['confirmed','done'].includes(r.status)){
+  return `<div class="scope-sectionhead"><h3>Créneau confirmé</h3><small>Choix du client</small></div>
+   <p class="scope-success">${fmt(r.date)} · ${r.start}–${r.end}</p>
+   <p class="scope-help">La confirmation a été enregistrée dans le Hub et une notification interne destinée au formateur a été créée dans cette démonstration locale. Aucun push distant n'est envoyé.</p>`;
+ }
+ return `<div class="scope-sectionhead"><h3>Valider avec le client</h3><small>Après l'appel téléphonique</small></div>
+ ${r.proposals.length?`<div class="scope-confirm-options">${r.proposals.map((slot,i)=>`<label class="scope-confirm-option">
+ <input type="radio" name="scope-confirm-choice" value="${i}" ${r.confirmedProposalIndex===i||r.confirmedProposalIndex==null&&i===0?'checked':''}>
+ <span><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end} · ${escapeText(slot.label||'Disponible selon le formateur')}</small></span></label>`).join('')}</div>
+ <label class="scope-client-check"><input type="checkbox" id="scope-client-agreed"><span>J'ai appelé le client et obtenu son accord pour le créneau sélectionné.</span></label>
+ <div class="scope-actionrow"><button class="primary" onclick="scopingConfirm()">Valider le créneau confirmé avec le client</button></div>
+ <p class="scope-help">Cette validation conservera un seul créneau et créera une notification dans l'espace Formateur du Hub (démonstration locale, sans push externe).</p>`:
+ '<p class="scope-empty">Sélectionnez d’abord des disponibilités du formateur dans l’onglet Planifier.</p>'}`;
 }
 
 function notesMarkup(f,r){
