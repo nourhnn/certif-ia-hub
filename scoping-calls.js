@@ -228,16 +228,21 @@ function scheduleMarkup(r){
 }
 
 function notesMarkup(f,r){
- return `<div class="scope-sectionhead"><h3>Compte rendu</h3><small>À associer aux notes HubSpot du client</small></div><label class="scope-field"><span>Compte rendu du cadrage</span><textarea id="scope-notes" rows="8" placeholder="Attentes client, besoins IA, décisions, adaptations pédagogiques…">${escapeText(r.notes)}</textarea></label>
- <div class="scope-actionrow"><button class="primary" onclick="scopingSaveNotes()">Enregistrer le brouillon</button><button class="secondary" onclick="scopingCopyHubspotNote()">Copier pour HubSpot</button><button class="secondary" disabled title="Connexion HubSpot sécurisée nécessaire">${scopeIcon("external",15)} Synchronisation HubSpot à connecter</button></div>
- <p class="scope-help">Le brouillon reste dans le Hub de démonstration. L'enregistrement automatique dans la fiche HubSpot nécessitera l'intégration serveur et les identifiants du client ; aucun envoi n'est simulé.</p>`;
+ return `<div class="scope-sectionhead"><h3>Compte rendu du cadrage</h3><small>À transmettre dans HubSpot</small></div>
+ <label class="scope-field"><span>Synthèse de l'AMO</span><textarea id="scope-notes" rows="8" placeholder="Attentes client, besoins IA, décisions, adaptations pédagogiques…">${escapeText(r.notes)}</textarea></label>
+ <div class="scope-actionrow">
+ <button class="primary" onclick="scopingSaveNotes()">Enregistrer le brouillon</button>
+ <button class="secondary" onclick="scopingCopyHubspotNote()">${scopeIcon('copy',15)} Copier le compte rendu pour HubSpot</button>
+ <button class="secondary" disabled title="Connecteur HubSpot non intégré au Hub">${scopeIcon('external',15)} Synchroniser via HubSpot · à connecter</button>
+ </div>
+ <p class="scope-help">Le texte copié peut être collé dans une note HubSpot. Si le formateur a déposé un PDF ou un Word, téléchargez ce fichier dans la section ci-dessous puis joignez-le séparément dans HubSpot. Le copier-coller n’ajoute pas automatiquement la pièce jointe. La synchronisation directe nécessite le connecteur HubSpot du Hub.</p>`;
 }
 
 const scopingNoteKey=(formationId,trainerId)=>'scoping-note:'+formationId+':'+trainerId;
 const scopingNoteLimit=10*1024*1024;
 
 function scopingNotePanel(formationId,trainer=false){
- return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3></div>
+ return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Dépôt du formateur':'Pièce jointe à transmettre à HubSpot'}</small></div>
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
  ${trainer?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
    <label class="scope-field"><span>Fichier PDF ou Word (.docx) · 10 Mo maximum</span><input name="note" type="file" accept=".pdf,.docx" required></label>
@@ -315,8 +320,8 @@ function detailMarkup(f,r){
  ${contactMarkup(f)}
  ${scheduleMarkup(r)}
  </section>${historyMarkup(r)}`:''}
- ${active==='prep'?`<section>${documentsMarkup(f)}</section>${scopingNotePanel(f.id)}`:''}
- ${active==='notes'?`<section>${notesMarkup(f,r)}</section>${historyMarkup(r)}`:''}
+ ${active==='prep'?`<section>${documentsMarkup(f)}</section>`:''}
+ ${active==='notes'?`<section>${notesMarkup(f,r)}</section>${scopingNotePanel(f.id)}${historyMarkup(r)}`:''}
  </div></section>`;
 }
 
@@ -385,9 +390,10 @@ window.scopingConfirm=()=>{
    detail:clientRecord(d.f).name+' · '+fmt(slot.date)+' · '+slot.start+'–'+slot.end,
    target:['scoping',d.f.id],at:d.r.clientConfirmedAt,read:false
  };
+ state.scopingDetailTab='prep';
  persist(d,'Accord du client confirmé : '+fmt(slot.date)+' · '+slot.start+'–'+slot.end+
    ' · notification interne créée pour le formateur (données locales, aucun push externe)');
- notify('Créneau confirmé · notification interne créée dans cette démo locale');
+ notify('Créneau confirmé · étape Préparer ouverte automatiquement');
 };
 
 window.scopingMarkDone=()=>{const d=getSelected();if(!d)return;if(d.r.status!=='confirmed')return notify('Confirmez d’abord la date du call.');d.r.status='done';persist(d,'Call marqué comme réalisé')};
@@ -406,12 +412,36 @@ window.scopingSaveNotes=()=>{const d=getSelected();if(!d)return;
  d.r.notes=document.getElementById('scope-notes')?.value||'';
  d.r.hubspotSync='not-configured';persist(d,'Brouillon du compte rendu enregistré · synchronisation HubSpot non configurée');
 };
-window.scopingCopyHubspotNote=()=>{const d=getSelected();if(!d)return;
+window.scopingCopyHubspotNote=async ()=>{
+ const d=getSelected();if(!d)return;
  const value=document.getElementById('scope-notes')?.value||'';
- if(!value.trim())return notify('Renseignez le compte rendu avant de le copier.');
- const note=`Compte rendu de cadrage · ${clientRecord(d.f).name} · ${d.f.title}\n\n${value}`;
- if(navigator.clipboard?.writeText)navigator.clipboard.writeText(note).then(()=>notify('Compte rendu copié pour HubSpot · pas encore synchronisé')).catch(()=>notify('Copie impossible'));
- else{const box=document.createElement('textarea');box.value=note;document.body.append(box);box.select();try{document.execCommand('copy');notify('Compte rendu copié')}catch(e){notify('Copie impossible')}box.remove()}
+ const trainer=formTrainer(d.f);
+ let attachment='';
+ if(trainer){
+  try{
+   const record=await documentStorage('readonly',files=>files.get(scopingNoteKey(d.f.id,trainer.id)));
+   if(record)attachment='Note du formateur à joindre dans HubSpot : '+record.name+
+     ' (déposée le '+DATE_FORMAT.format(new Date(record.at))+')';
+  }catch{
+   attachment='Note du formateur : vérifier le fichier déposé dans la rubrique Compte rendu.';
+  }
+ }
+ if(!value.trim()&&!attachment)return notify('Ajoutez une synthèse ou attendez le dépôt de la note du formateur.');
+ const note=['Compte rendu de cadrage · '+clientRecord(d.f).name+' · '+d.f.title,
+  'Date du call : '+fmt(d.r.date)+(d.r.start?' · '+d.r.start:''),
+  trainer?'Formateur : '+trainer.name:'',
+  value.trim()?'Synthèse AMO :\n'+value.trim():'',
+  attachment,
+  attachment?'Le fichier doit être téléchargé et ajouté manuellement comme pièce jointe dans HubSpot.':''
+ ].filter(Boolean).join('\n\n');
+ try{
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(note);
+  else{
+   const box=document.createElement('textarea');box.value=note;document.body.append(box);box.select();
+   const success=document.execCommand('copy');box.remove();if(!success)throw Error('copy refused');
+  }
+  notify(attachment?'Texte et référence du fichier copiés · pièce jointe à ajouter dans HubSpot':'Compte rendu copié pour HubSpot · aucune synchronisation automatique');
+ }catch{notify('Copie impossible dans ce navigateur.');}
 };
 window.scopingSetStartDate=value=>{if(!/^\d{4}-\d\d-\d\d$/.test(value)||value<localDate())return notify('Choisissez une date valide à partir d’aujourd’hui.');state.scopingStartDate=value;state.scopingSlotsExpanded=false;render()};
 window.scopingOpenDeliverable=(id,category)=>{if(state.role!=='amo'||!['AUDIT','CADRAGE'].includes(category))return;
@@ -454,7 +484,9 @@ function trainerCallPage(){
  <div class="scope-detailtitle"><div><span class="scope-eyebrow">CRÉNEAU CONFIRMÉ PAR LE CLIENT</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div>
  <div class="scope-content"><section><p class="scope-success">Call confirmé le ${fmt(selected.record.date)} de ${selected.record.start} à ${selected.record.end}</p>
  <p class="scope-help">Le créneau a été retenu par l’AMO après son appel au client. Cette confirmation est enregistrée dans la démonstration locale ; aucun push externe n’a été envoyé.</p></section>
- ${scopingNotePanel(selected.f.id,true)}</div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
+ <section><div class="scope-sectionhead"><h3>Compte rendu</h3><small>Déposer votre note pour l’AMO</small></div>
+ <p class="scope-help">Déposez ici votre note de cadrage au format PDF ou Word. L’AMO la retrouvera dans son onglet Compte rendu pour la transmettre dans HubSpot.</p>
+ ${scopingNotePanel(selected.f.id,true)}</section></div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
  <p class="scope-footnote">Données de démonstration locales : une synchronisation serveur sera nécessaire pour partager les confirmations entre appareils et envoyer de vraies notifications.</p></div>`;
 }
 window.scopingTrainerSelect=id=>{if(state.role!=='formateur'||!trainerCalls(state.trainerId).some(x=>x.f.id===id))return;state.scopingTrainerSelected=id;state.scopingTrainerMobileDetail=true;render();scopeFocusDetailOnMobile()};
