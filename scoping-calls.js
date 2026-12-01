@@ -433,7 +433,7 @@ render=function(){const amo=state.role==='amo'&&state.page===PAGE,trainer=state.
   const main=document.getElementById('main-content');if(main){main.innerHTML=trainer?trainerCallPage():scopingPage();loadScopingNotes();}
   // Le rendu de base utilise temporairement l'accueil : réactualiser l'onglet actif sur la route Cadrage.
   const dock=document.querySelector('.mobile-dock');if(dock)dock.outerHTML=mobileDock(trainer);
-  const mobileTitle=document.querySelector('.mobile-head-center strong');if(mobileTitle)mobileTitle.textContent=trainer?'Mes calls de cadrage':'Calls de cadrage';
+  const mobileTitle=document.querySelector('.mobile-head-center strong');if(mobileTitle)mobileTitle.textContent=trainer?'Call de cadrage':'Calls de cadrage';
   document.title='Certif-IA Hub — '+(trainer?'Call de cadrage':'Calls de cadrage');
   const breadcrumb=document.querySelector('.bread');if(breadcrumb)breadcrumb.textContent='Certif-IA / '+(trainer?'Formateur':'AMO')+' / '+(trainer?'Call de cadrage':'Calls de cadrage');
  }else previousRender();sidebarLink();};
