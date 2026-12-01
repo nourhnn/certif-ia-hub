@@ -222,7 +222,6 @@ function scheduleMarkup(r){
  ${r.proposals.length?`<div class="scope-confirm-options">${r.proposals.map((slot,i)=>`<label class="scope-confirm-option">
  <input type="radio" name="scope-confirm-choice" value="${i}" ${r.confirmedProposalIndex===i||r.confirmedProposalIndex==null&&i===0?'checked':''}>
  <span><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end} · ${escapeText(slot.label||'Disponible selon le formateur')}</small></span></label>`).join('')}</div>
- <label class="scope-client-check"><input type="checkbox" id="scope-client-agreed"><span>J'ai appelé le client et obtenu son accord pour le créneau sélectionné.</span></label>
  <div class="scope-actionrow"><button class="primary" onclick="scopingConfirm()">Valider le créneau confirmé avec le client</button></div>
  <p class="scope-help">Cette validation conservera un seul créneau et créera une notification dans l'espace Formateur du Hub (démonstration locale, sans push externe).</p>`:
  '<p class="scope-empty">Sélectionnez d’abord des disponibilités du formateur dans l’onglet Planifier.</p>'}`;
@@ -363,7 +362,6 @@ window.scopingRemoveSlot=i=>{
 };
 window.scopingConfirm=()=>{
  const d=getSelected();if(!d||d.r.status!=='pending')return;
- if(!document.getElementById('scope-client-agreed')?.checked)return notify('Confirmez d’abord que le client a accepté ce créneau par téléphone.');
  const selected=document.querySelector('input[name="scope-confirm-choice"]:checked');
  const index=Number(selected?.value),slot=selected&&d.r.proposals[index];
  if(!slot)return notify('Sélectionnez le créneau accepté par le client.');
