@@ -272,3 +272,26 @@
    min-height:44px;min-width:0;white-space:normal;border-radius:13px;
  }
 }
+
+
+/* Trainer home KPI cards: subtle elevation for pointer and keyboard users. */
+:root[data-proposal] .hub-v2-five-stats .pd-stat {
+ position:relative;
+ transition:transform .22s cubic-bezier(.2,.75,.25,1),box-shadow .22s ease,background-color .22s ease;
+}
+@media (hover:hover) and (pointer:fine) {
+ :root[data-proposal] .hub-v2-five-stats .pd-stat:hover {
+  z-index:1;
+  transform:translateY(-4px);
+  background:color-mix(in srgb,var(--cia-v3-accent,#9671de) 7%,var(--bg));
+  box-shadow:0 9px 24px rgba(22,12,45,.18),0 0 0 1px color-mix(in srgb,var(--cia-v3-accent,#9671de) 28%,transparent);
+ }
+}
+:root[data-proposal] .hub-v2-five-stats .pd-stat:focus-visible {
+ outline:2px solid var(--cia-v3-accent,#9671de);
+ outline-offset:3px;
+}
+@media(prefers-reduced-motion:reduce) {
+ :root[data-proposal] .hub-v2-five-stats .pd-stat {transition:none}
+ :root[data-proposal] .hub-v2-five-stats .pd-stat:hover {transform:none}
+}
