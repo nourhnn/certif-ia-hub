@@ -94,6 +94,46 @@
        <div><strong>${safe(trainerNps(trainer.id))}</strong><small>NPS /10</small></div></div>
      </details></div>`;
  }
+ function trainerMobileTasks(){
+   const id=state.trainerId;
+   const proposals=db.proposals.filter(p=>p.trainerId===id&&p.status==='Envoyée'&&
+     !proposalPastDue(p));
+   const docs=trainerDocuments().filter(d=>['À fournir','Refusé'].includes(d.status));
+   const calls=Object.values(db.scoping?.calls||{}).filter(r=>
+     r.trainerId===id&&r.status==='confirmed'&&r.date>=currentToday()&&
+     formations.some(f=>f.id===r.formationId));
+   const count=proposals.length+docs.length+calls.length;
+   const item=(icon,title,detail,action,label,level='')=>`<article class="mv3-card mv3-action-card">
+     <div class="mv3-card-heading"><span class="mv3-symbol">${mobileIcon(icon,18)}</span>
+       <span class="mv3-tag ${level}">${safe(label)}</span></div>
+     <strong>${safe(title)}</strong><p>${safe(detail)}</p>
+     <div class="mv3-card-bottom"><span>Action à traiter</span>
+       <button type="button" class="mv3-link" onclick="${action}">Ouvrir ${mobileIcon('chevron',15)}</button></div>
+     </article>`;
+   return `<div class="mv3-root mv3-tasks">
+     <header class="mv3-heading"><span class="mv3-overline">ESPACE FORMATEUR</span>
+       <h1>À faire<span class="mv3-accent">.</span></h1>
+       <p>Propositions, livrables et calls à préparer</p></header>
+     <div class="mv3-section-heading"><h2>Mes actions</h2><span class="mv3-count">${count}</span></div>
+     <div class="mv3-stack">
+       ${proposals.map(p=>{const ss=sessionById(p.sessionId),f=ss&&formOf(ss);return f?item('missions','Répondre à une proposition',clientOf(f).name+' · '+fmtDate(ss.date),
+         "dashboardGo('trainer-missions','proposals')",'À répondre','priority'):''}).join('')}
+       ${docs.map(d=>item('docs','Livrable à compléter',d.title,
+         "dashboardGo('trainer-docs','open')",'À compléter','priority')).join('')}
+       ${calls.map(r=>{const f=formations.find(f=>f.id===r.formationId);return item('call','Préparer le call de cadrage',
+         clientOf(f).name+' · '+fmtDate(r.date)+' · '+r.start+'–'+r.end,
+         'mobileV3OpenConfirmedCall('+JSON.stringify(r.formationId)+')','Confirmé')}).join('')}
+       ${count? '':'<div class="mv3-card mv3-empty">Aucune action en attente pour le moment.</div>'}
+     </div>
+     <div class="mv3-note">Les actions sont issues des dossiers du Hub. Les confirmations de cadrage et notifications sont locales à cette démonstration.</div>
+   </div>`;
+ }
+ window.mobileV3OpenConfirmedCall=id=>{
+   if(state.role!=='formateur')return;
+   state.scopingTrainerSelected=id;
+   state.scopingTrainerMobileDetail=true;
+   go('trainer-scoping');
+ };
  window.mobileV3TaskFilter = filter => {
    if(!['Tout','Cadrage','Staffing','Livrables','Formations'].includes(filter)) return;
    state.mobileV3TaskFilter = filter;
@@ -102,7 +142,7 @@
  const originalValid = validPages;
  validPages = function(role){
    const pages = originalValid(role);
-   return role === 'amo' ? [...pages,'mobile-tasks'] : pages;
+   return role === 'amo' ? [...pages,'mobile-tasks'] : [...pages,'trainer-tasks'];
  };
  const oldPageContent = pageContent;
  pageContent = function(){
@@ -110,12 +150,19 @@
      if(state.role==='amo' && state.page==='home') return amoMobileHome();
      if(state.role==='amo' && state.page==='mobile-tasks') return amoMobileTasks();
      if(state.role==='formateur' && state.page==='trainer-home') return trainerMobileHome();
+     if(state.role==='formateur' && state.page==='trainer-tasks') return trainerMobileTasks();
    }
    return oldPageContent();
  };
  const oldMobileTabItems=mobileTabItems;
  mobileTabItems=function(trainer){
-   return trainer ? oldMobileTabItems(trainer) : [
+   return trainer ? [
+     ['trainer-home','home','Accueil'],
+     ['trainer-tasks','list','À faire'],
+     ['trainer-calendar','calendar','Agenda'],
+     ['trainer-scoping','call','Cadrage'],
+     ['more','more','Plus']
+   ] : [
      ['home','home','Accueil'],
      ['planning','calendar','Agenda'],
      ['mobile-tasks','list','À faire'],
@@ -125,6 +172,7 @@
  };
  const oldMobileIsActive=mobileIsActive;
  mobileIsActive=function(key,trainer){
+   if(trainer&&key==='more')return Boolean(state.mobileMore)||['trainer-missions','trainer-docs','trainer-folder','trainer-profile'].includes(state.page);
    if(!trainer && key==='more'){
      return Boolean(state.mobileMore) || ['staffing','documents','formations','formation-detail','session-detail','trainers','trainer-detail','clients','client-detail','reporting'].includes(state.page);
    }
@@ -134,7 +182,7 @@
    if(!state.mobileMore)return '';
    const trainer=state.role==='formateur';
    const choices=trainer
-     ?[['trainer-docs','docs','Livrables','Mes documents et dépôts'],['trainer-profile','profile','Profil','Mon profil formateur']]
+     ?[['trainer-missions','missions','Missions','Propositions et interventions'],['trainer-docs','docs','Livrables','Mes documents et dépôts'],['trainer-profile','profile','Profil','Mon profil formateur']]
      :[['staffing','staff','Staffing','Sessions et affectations'],['formations','missions','Formations','Dossiers et sessions'],['clients','clients','Clients','Annuaire et historique'],['trainers','trainers','Formateurs','Profils et compétences'],['documents','docs','Livrables','Documents et bilans'],['reporting','reporting','Reporting','Indicateurs et Monthly']];
    return `<div class="mobile-sheet-overlay" role="presentation" onclick="if(event.target===this)closeMobileMore()">
      <section class="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Explorer le Hub">
