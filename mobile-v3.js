@@ -159,4 +159,10 @@
        </div></section></div>`;
  };
  // Preserve deep links into a selected cadrage dossier and the existing go() behavior.
+ // Refresh after all overrides are registered, including on a direct page reload.
+ if(document.getElementById('app')) render();
+ const media = window.matchMedia('(max-width: 640px)');
+ if(typeof media.addEventListener === 'function'){
+   media.addEventListener('change', () => render());
+ }
 })();
