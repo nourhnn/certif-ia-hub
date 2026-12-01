@@ -286,24 +286,54 @@ async function loadScopingNotes(){
  }
 }
 
+window.scopingShowFileName=input=>{
+ const label=document.getElementById('scope-note-upload-name');
+ if(label)label.textContent=input.files?.[0]?.name||'PDF ou Word · aucun fichier sélectionné';
+};
 window.submitScopingNote=async form=>{
- const call=getTrainerCall(), id=state.trainerId;
+ const call=getTrainerCall(),id=state.trainerId;
  if(!call||!canReadScopingNote(call.f.id,id))return;
- const file=form.elements.note.files[0];
- if(!file||!/\.(pdf|docx)$/i.test(file.name)||file.size===0||file.size>scopingNoteLimit)
-   return notify('Choisissez un fichier PDF ou Word (.docx) de 10 Mo maximum.');
- const submit=form.querySelector('button[type="submit"]');
- if(submit.disabled)return;
- submit.disabled=true;
+ const text=String(form.elements.noteText?.value||'').trim();
+ const file=form.elements.note?.files?.[0];
+ if(!text&&!file)return notify('Rédigez une note ou sélectionnez un document.');
+ if(text.length>12000)return notify('La note doit contenir 12 000 caractères maximum.');
+ if(file&&(!/\.(pdf|docx)$/i.test(file.name)||file.size===0||file.size>scopingNoteLimit))
+   return notify('Choisissez un PDF ou un Word (.docx) de 10 Mo maximum.');
+ const button=form.querySelector('button[type="submit"]');
+ if(button.disabled)return;button.disabled=true;
  try{
-   const bytes=await file.arrayBuffer();
+   let bytes=null;
+   if(file)bytes=await file.arrayBuffer();
    if(!form.isConnected||!canReadScopingNote(call.f.id,id))return;
-   const record={name:file.name,type:file.type,bytes,at:new Date().toISOString()};
-   await documentStorage('readwrite',files=>files.put(record,scopingNoteKey(call.f.id,id)));
-   if(form.isConnected){form.reset();await loadScopingNotes();notify('Note de cadrage déposée.');}
+   if(file)await documentStorage('readwrite',files=>files.put({
+     name:file.name,type:file.type,bytes,at:new Date().toISOString()
+   },scopingNoteKey(call.f.id,id)));
+   const record=callFor(call.f);
+   record.trainerNoteText ||= {};
+   record.trainerNoteText[id]=text;
+   record.trainerNoteUpdatedAt ||= {};
+   record.trainerNoteUpdatedAt[id]=new Date().toISOString();
+   record.history ||= [];
+   record.history.push({at:new Date().toISOString(),text:'Note de cadrage du formateur '+(file?'et pièce jointe déposées':'enregistrée')});
+   callStore.write(record);
+   if(form.isConnected){render();notify('Compte rendu enregistré dans ce navigateur.');}
  }catch{
-   if(form.isConnected)notify('Impossible d’enregistrer le fichier dans ce navigateur.');
- }finally{submit.disabled=false;}
+   if(form.isConnected)notify('Impossible d’enregistrer la note ou le fichier dans ce navigateur.');
+ }finally{if(button.isConnected)button.disabled=false;}
+};
+window.scopingCopyTrainerText=async ()=>{
+ const d=getSelected();if(!d||state.role!=='amo')return;
+ const id=d.r.trainerId??formTrainer(d.f)?.id;
+ const note=d.r.trainerNoteText?.[id]?.trim();
+ if(!note)return notify('Aucune note écrite du formateur à copier.');
+ try{
+   if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(note);
+   else{
+     const area=document.createElement('textarea');area.value=note;document.body.append(area);area.select();
+     const ok=document.execCommand('copy');area.remove();if(!ok)throw Error('copy failed');
+   }
+   notify('Note écrite du formateur copiée · à coller dans HubSpot.');
+ }catch{notify('Impossible de copier la note dans ce navigateur.');}
 };
 
 window.downloadScopingNote=async (formationId,trainerId)=>{
