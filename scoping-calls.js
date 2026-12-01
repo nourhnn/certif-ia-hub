@@ -468,11 +468,13 @@ window.scopingCopyHubspotNote=async ()=>{
    attachment='Note du formateur : vérifier le fichier déposé dans la rubrique Compte rendu.';
   }
  }
- if(!value.trim()&&!attachment)return notify('Ajoutez une synthèse ou attendez le dépôt de la note du formateur.');
+ const trainerText=trainer?(d.r.trainerNoteText?.[trainer.id]||'').trim():'';
+ if(!value.trim()&&!trainerText&&!attachment)return notify('Ajoutez une synthèse ou attendez la note du formateur.');
  const note=['Compte rendu de cadrage · '+clientRecord(d.f).name+' · '+d.f.title,
   'Date du call : '+fmt(d.r.date)+(d.r.start?' · '+d.r.start:''),
   trainer?'Formateur : '+trainer.name:'',
   value.trim()?'Synthèse AMO :\n'+value.trim():'',
+  trainerText?'Note rédigée par le formateur :\n'+trainerText:'',
   attachment,
   attachment?'Le fichier doit être téléchargé et ajouté manuellement comme pièce jointe dans HubSpot.':''
  ].filter(Boolean).join('\n\n');
