@@ -108,7 +108,7 @@
        <span class="mv3-tag ${level}">${safe(label)}</span></div>
      <strong>${safe(title)}</strong><p>${safe(detail)}</p>
      <div class="mv3-card-bottom"><span>Action à traiter</span>
-       <button type="button" class="mv3-link" onclick="${action}">Ouvrir ${mobileIcon('chevron',15)}</button></div>
+       <button type="button" class="mv3-link" onclick="${action.replace(/"/g,'&quot;')}">Ouvrir ${mobileIcon('chevron',15)}</button></div>
      </article>`;
    return `<div class="mv3-root mv3-tasks">
      <header class="mv3-heading"><span class="mv3-overline">ESPACE FORMATEUR</span>
