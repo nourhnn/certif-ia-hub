@@ -284,28 +284,26 @@ window.downloadScopingNote=async (formationId,trainerId)=>{
 };
 
 function detailMarkup(f,r){
- const tabs=[['plan','Planifier'],['follow','Suivi'],['prep','Préparer'],['notes','Compte rendu']];
- const active=state.scopingDetailTab|| (r.status==='pending'||r.status==='confirmed'?'follow':'plan');
- const responded=r.proposals.filter(p=>p.trainerAccepted||p.trainerDeclined).length;
- const accepted=r.proposals.filter(p=>p.trainerAccepted).length;
- const next=r.status==='todo'?'Choisir des créneaux':r.status==='pending'?(accepted?'Confirmer un créneau':'Attendre la réponse du formateur'):r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
+ const tabs=[['plan','Planifier'],['follow','Confirmer'],['prep','Préparer'],['notes','Compte rendu']];
+ const active=state.scopingDetailTab||(r.status==='pending'?'follow':'plan');
+ const next=r.status==='todo'?'Choisir des disponibilités du formateur':r.status==='pending'?'Appeler le client et confirmer son choix':r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
  return `<section class="scope-detail card">
  <button type="button" class="scope-back-mobile" onclick="scopingBackToList()">${scopeIcon('chevron',16)} Tous les calls</button>
  ${summaryMarkup(f,r)}
- <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.proposals.length} proposition(s) · ${responded} réponse(s) · ${accepted} acceptée(s)</small></div>
+ <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.status==='confirmed'?'Un seul créneau validé':r.proposals.length+' disponibilité(s) sélectionnée(s) · client à contacter'}</small></div>
  <div class="scope-v3-tabs" role="tablist" aria-label="Étapes du cadrage">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${active===key}" class="${active===key?'active':''}" onclick="scopingSetTab('${key}')">${label}</button>`).join('')}</div>
  <div class="scope-content scope-v3-content">
- ${active==='plan'?`<section>${contactMarkup(f)}</section><section>${availabilityMarkup(f,r)}</section>`:''}
- ${active==='follow'?`<section><div class="scope-sectionhead"><h3>Suivi des propositions</h3><small>${r.proposals.length} créneau(x) · ${responded} réponse(s)</small></div>
- <p class="scope-help">${r.status==='confirmed'?'Un créneau est confirmé.':accepted?'Le formateur a accepté un créneau. Il reste à le confirmer.':r.proposals.length?(r.sentAt?'Propositions transmises (déclaration manuelle). Réponse attendue du formateur.':'Créneaux préparés, mais envoi non confirmé. Utilisez « Déclarer l’envoi » après avoir transmis les propositions.'):'Aucune proposition préparée.'}</p>
+ ${active==='plan'?`<section>${availabilityMarkup(f,r)}</section>`:''}
+ ${active==='follow'?`<section><div class="scope-sectionhead"><h3>Contacter le client</h3><small>Étape téléphonique</small></div>
+ <p class="scope-help">Appelez le client avec les créneaux sélectionnés, puis confirmez ci-dessous le seul créneau retenu.</p>
+ ${contactMarkup(f)}
  ${scheduleMarkup(r)}
- ${r.status==='pending'&&r.proposals.length&&!r.sentAt?`<div class="scope-follow-nudge"><div><strong>Propositions prêtes</strong><p>La copie du message ne prouve pas son envoi. Confirmez-le manuellement une fois le formateur contacté.</p></div><button class="primary" onclick="scopingDeclareSent()">Déclarer l’envoi</button></div>`:''}
- ${r.status==='pending'&&r.proposals.length&&r.sentAt&&!accepted?`<div class="scope-follow-nudge"><div><strong>Une réponse manque ?</strong><p>Préparez un rappel à transmettre au formateur. Aucune notification push n’est connectée.</p></div><button type="button" class="secondary" onclick="scopingRemind()">${scopeIcon('send',16)} Préparer une relance</button></div>`:''}
  </section>${historyMarkup(r)}`:''}
  ${active==='prep'?`<section>${documentsMarkup(f)}</section>${scopingNotePanel(f.id)}`:''}
  ${active==='notes'?`<section>${notesMarkup(f,r)}</section>${historyMarkup(r)}`:''}
  </div></section>`;
 }
+
 function scopeFocusDetailOnMobile(){
  if(typeof window==='undefined'||!window.matchMedia?.('(max-width:740px)').matches)return;
  window.scrollTo({top:0,behavior:'auto'});
