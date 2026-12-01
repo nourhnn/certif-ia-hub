@@ -610,7 +610,7 @@ function trainersPage(){
    ${filtersBar('Nom, compétence, ville…',[['all','Tous les profils'],['available','Disponibles déclarés'],['unknown','Disponibilité inconnue'],['Paris','Paris'],['Lyon','Lyon'],['Bordeaux','Bordeaux'],['Marseille','Marseille']])}
    <div class="toolbar"><div class="group"><button class="${state.trainerView==='cards'?'primary':'secondary'} tiny" onclick="changeTab('trainerView','cards')">${mobileIcon('grid',16)} Cartes</button>
    <button class="${state.trainerView==='table'?'primary':'secondary'} tiny" onclick="changeTab('trainerView','table')">${mobileIcon('list',16)} Tableau</button></div></div>
-   ${!rows.length?'<p class="empty">Aucun formateur trouvé.</p>':state.trainerView==='cards'?`<div class="trainer-grid">${rows.map(card).join('')}</div>`:table}`;
+   ${!rows.length?'<p class="empty">Aucun formateur trouvé.</p>':`<div class="cia-mobile-only"><div class="trainer-grid">${rows.map(card).join('')}</div></div><div class="cia-desktop-only">${state.trainerView==='cards'?`<div class="trainer-grid">${rows.map(card).join('')}</div>`:table}</div>`}`;
 }
 
 function selectTrainerForStaff(id){if(state.role==='amo')openModal('trainer-staffing',id)}
@@ -679,7 +679,7 @@ function clientsPage(){
       <button class="${state.clientView==='cards'?'primary':'secondary'} tiny" onclick="changeTab('clientView','cards')">${mobileIcon('grid',16)} Cartes</button>
       <button class="${state.clientView==='table'?'primary':'secondary'} tiny" onclick="changeTab('clientView','table')">${mobileIcon('list',16)} Tableau</button>
     </div><span class="badge purple">HubSpot non connecté</span></div>
-    ${!rows.length?'<p class="empty">Aucun client trouvé.</p>':state.clientView==='cards'?`<div class="trainer-grid">${rows.map(clientDirectoryCard).join('')}</div>`:`<div class="table-wrap"><table class="tbl"><thead><tr><th>Client</th><th>Secteur</th><th>Ville</th><th>Formations</th><th>Formateurs associés</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(clientDetails[c.id].industry)}</td><td>${esc(clientDetails[c.id].city||'—')}</td><td>${formations.filter(f=>f.clientId===c.id).length}</td><td>${assignedTrainersOfClient(c.id).length}</td><td><button class="ghost" onclick="openClient('${c.id}')">Voir ↗</button></td></tr>`).join('')}</tbody></table></div>`} `;
+    ${!rows.length?'<p class="empty">Aucun client trouvé.</p>':`<div class="cia-mobile-only"><div class="trainer-grid">${rows.map(clientDirectoryCard).join('')}</div></div><div class="cia-desktop-only">${state.clientView==='cards'?`<div class="trainer-grid">${rows.map(clientDirectoryCard).join('')}</div>`:`<div class="table-wrap"><table class="tbl"><thead><tr><th>Client</th><th>Secteur</th><th>Ville</th><th>Formations</th><th>Formateurs associés</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(clientDetails[c.id].industry)}</td><td>${esc(clientDetails[c.id].city||'—')}</td><td>${formations.filter(f=>f.clientId===c.id).length}</td><td>${assignedTrainersOfClient(c.id).length}</td><td><button class="ghost" onclick="openClient('${c.id}')">Voir ↗</button></td></tr>`).join('')}</tbody></table></div>`}</div>`} `;
 }
 function clientDetail(){
   const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id];
