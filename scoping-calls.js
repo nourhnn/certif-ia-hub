@@ -137,10 +137,6 @@ function contactMarkup(f){
  <p class="scope-help">Les données viennent de la fiche Client du Hub. Aucune modification locale ne crée de contact distinct.</p></div>`;
 }
 
-function scopingMessageText(f,r){
- const c=clientRecord(f),contact=clientContact(f),hello=contact.name?' '+contact.name.split(/\s+/)[0]:'';
- return `Bonjour${hello}\n\nPour préparer au mieux votre formation « ${f.title} », nous vous proposons un petit call de cadrage de ${r.duration} min avec votre formateur.\n\nVoici quelques créneaux possibles :\n${r.proposals.map(s=>`• ${fmt(s.date)} · ${s.start}–${s.end}`).join('\n')}\n\nQuel créneau vous conviendrait le mieux ?\n\nMerci et belle journée !\nL’équipe Certif-IA`;
-}
 function availabilityMarkup(f,r){
  const trainer=formTrainer(f),mode=calendarMode(trainer),list=slotsFor(f,r,14),from=state.scopingStartDate||localDate();
  const frozen=['confirmed','done','cancelled'].includes(r.status);
@@ -316,8 +312,6 @@ function persist(d,text){d.r.history.push({at:new Date().toISOString(),text});ca
 function notify(text){if(typeof flash==='function')flash(text);}
 window.scopingBackToList=()=>{state.scopingMobileDetail=false;render();scopeFocusDetailOnMobile()};
 window.scopingSetTab=tab=>{if(!['plan','follow','prep','notes'].includes(tab))return;state.scopingDetailTab=tab;render();scopeFocusDetailOnMobile()};
-window.scopingDeclareSent=()=>{const d=getSelected();if(!d||d.r.status!=='pending'||!d.r.proposals.length)return; if(!window.confirm('Confirmer que les propositions ont réellement été transmises au formateur ?'))return;d.r.sentAt=new Date().toISOString();persist(d,'Transmission des propositions déclarée par l’AMO (manuelle, aucun envoi automatique)')};
-window.scopingRemind=()=>{const d=getSelected();if(!d||d.r.status!=='pending'||!d.r.proposals.length||!d.r.sentAt)return;const trainer=formTrainer(d.f);const msg='Bonjour '+(trainer?.name?.split(' ')[0]||'')+', les propositions de créneaux pour le call de cadrage '+clientRecord(d.f).name+' attendent votre réponse. Peux-tu consulter ton espace Certif-IA ?';if(navigator.clipboard?.writeText){navigator.clipboard.writeText(msg).then(()=>notify('Relance copiée · aucun push envoyé')).catch(()=>notify('Copie indisponible'))}else notify(msg+' · Aucun push envoyé')};
 window.amoScopingStatus=id=>callStore.read(id)?.status||'todo';
 window.openAmoScoping=id=>{
  if(state.role!=='amo'||!formations.some(f=>f.id===id))return;
@@ -331,24 +325,50 @@ window.scopingToggleMoreSlots=()=>{state.scopingSlotsExpanded=!state.scopingSlot
 window.scopingDuration=n=>{const d=getSelected();if(!d||![15,30,45,60].includes(Number(n)))return;d.r.duration=Number(n);state.scopingSlotsExpanded=false;callStore.write(d.r);render()};
 window.scopingSaveContact=()=>notify('Modifiez les coordonnées depuis la fiche Client : elles apparaîtront ici automatiquement.');
 
-window.scopingChooseSlot=(date,start,end)=>{const d=getSelected();if(!d)return;if(['confirmed','done','cancelled'].includes(d.r.status))return notify('Ce call est clôturé ou confirmé.');const slot=slotsFor(d.f,d.r,14).find(x=>x.date===date&&x.start===start&&x.end===end);if(!slot)return notify('Créneau occupé ou devenu indisponible.');if(d.r.proposals.some(x=>x.date===date&&x.start===start))return notify('Créneau déjà sélectionné.');d.r.proposals.push(slot);d.r.sentAt=null;if(!d.r.date){d.r.date=date;d.r.start=start;d.r.end=end;}d.r.status='pending';persist(d,'Proposition de créneau préparée : '+fmt(date)+' '+start+'–'+end)};
-window.scopingRemoveSlot=i=>{const d=getSelected();if(!d||!d.r.proposals[i]||['confirmed','done','cancelled'].includes(d.r.status))return;d.r.proposals.splice(i,1);d.r.sentAt=null;if(!d.r.proposals.length&&d.r.status==='pending')d.r.status='todo';persist(d,'Créneau proposé retiré')};
-window.scopingCopyMessage=()=>{const d=getSelected();if(!d||!d.r.proposals.length)return;
- const msg=scopingMessageText(d.f,d.r);
- if(navigator.clipboard?.writeText)navigator.clipboard.writeText(msg).then(()=>notify('Message prêt à coller · aucun envoi effectué')).catch(()=>notify('Copie indisponible'));
- else{const box=document.createElement('textarea');box.value=msg;document.body.append(box);box.select();try{document.execCommand('copy');notify('Message copié')}catch(e){notify('Copie indisponible')}box.remove()}
+window.scopingChooseSlot=(date,start,end)=>{
+ const d=getSelected();if(!d||['confirmed','done','cancelled'].includes(d.r.status))return;
+ const index=d.r.proposals.findIndex(p=>p.date===date&&p.start===start&&p.end===end);
+ if(index>=0){d.r.proposals.splice(index,1);if(!d.r.proposals.length)d.r.status='todo';return persist(d,'Disponibilité retirée de la sélection');}
+ const slot=slotsFor(d.f,d.r,14).find(x=>x.date===date&&x.start===start&&x.end===end);
+ if(!slot)return notify('Ce créneau n’est plus disponible selon l’agenda du formateur.');
+ if(d.r.proposals.length>=6)return notify('Sélectionnez au maximum six créneaux.');
+ d.r.proposals.push(slot);d.r.status='pending';d.r.clientResponse='unknown';
+ persist(d,'Disponibilité sélectionnée pour appeler le client : '+fmt(date)+' '+start+'–'+end);
 };
-
-window.scopingConfirm=()=>{const d=getSelected();if(!d||d.r.status!=='pending')return;
+window.scopingRemoveSlot=i=>{
+ const d=getSelected();if(!d||!d.r.proposals[i]||['confirmed','done','cancelled'].includes(d.r.status))return;
+ d.r.proposals.splice(i,1);if(!d.r.proposals.length)d.r.status='todo';
+ persist(d,'Disponibilité retirée de la sélection');
+};
+window.scopingConfirm=()=>{
+ const d=getSelected();if(!d||d.r.status!=='pending')return;
+ if(!document.getElementById('scope-client-agreed')?.checked)return notify('Confirmez d’abord que le client a accepté ce créneau par téléphone.');
  const selected=document.querySelector('input[name="scope-confirm-choice"]:checked');
- const index=Number(selected?.value);const slot=selected&&d.r.proposals[index];
- if(!slot)return notify('Sélectionnez un créneau parmi les propositions.');
- if(slot.trainerDeclined)return notify('Ce créneau a été refusé par le formateur.');
- if(!slot.trainerAccepted)return notify('Le formateur doit d’abord accepter ce créneau dans son espace.');
+ const index=Number(selected?.value),slot=selected&&d.r.proposals[index];
+ if(!slot)return notify('Sélectionnez le créneau accepté par le client.');
  if(slot.date<localDate())return notify('Le créneau choisi est passé.');
- const trainer=formTrainer(d.f);if(!trainer||(slot.respondedBy!=null&&slot.respondedBy!==trainer.id)||trainerBusy(trainer,slot.date,slot.start,slot.end,d.f.id))return notify('Le créneau est désormais occupé.');
- d.r.date=slot.date;d.r.start=slot.start;d.r.end=slot.end;d.r.confirmedProposalIndex=index;d.r.status='confirmed';d.r.trainerId=trainer.id;
- persist(d,'Créneau validé : '+fmt(slot.date)+' · '+slot.start+'–'+slot.end+' (aucune invitation envoyée)');
+ const trainer=formTrainer(d.f);
+ if(!trainer||trainer.id!==slot.trainerId)return notify('Le formateur affecté a changé : sélectionnez de nouvelles disponibilités.');
+ if(trainerBusy(trainer,slot.date,slot.start,slot.end,d.f.id))return notify('Ce créneau vient d’être occupé. Choisissez-en un autre.');
+ const check=window.agendaV2Check?.({date:slot.date,start:slot.start,end:slot.end},trainer.id,{ignoreCall:d.f.id});
+ if(!check||!['verified','preference'].includes(check.state))return notify('La disponibilité du formateur n’est plus déclarée ou vérifiée.');
+ if(!window.confirm('Valider définitivement ce créneau avec le client ? Le formateur recevra une notification interne dans cette démonstration locale.'))return;
+ d.r.date=slot.date;d.r.start=slot.start;d.r.end=slot.end;d.r.confirmedProposalIndex=0;
+ d.r.proposals=[{...slot,trainerAccepted:true,respondedBy:trainer.id}];
+ d.r.status='confirmed';d.r.trainerId=trainer.id;d.r.clientResponse='accepted';
+ d.r.clientConfirmedAt=new Date().toISOString();
+ const event=['scoping-confirmed',d.f.id,slot.date,slot.start].join(':');
+ db.operationalNotices ||= {};
+ const recipient='trainer-'+trainer.id;
+ const inbox=db.operationalNotices[recipient] ||= {};
+ if(!inbox[event])inbox[event]={
+   event,type:'action',title:'Call de cadrage confirmé',
+   detail:clientRecord(d.f).name+' · '+fmt(slot.date)+' · '+slot.start+'–'+slot.end,
+   target:['scoping',d.f.id],at:d.r.clientConfirmedAt,read:false
+ };
+ persist(d,'Accord du client confirmé : '+fmt(slot.date)+' · '+slot.start+'–'+slot.end+
+   ' · notification interne créée pour le formateur (données locales, aucun push externe)');
+ notify('Créneau confirmé · notification interne créée dans cette démo locale');
 };
 
 window.scopingMarkDone=()=>{const d=getSelected();if(!d)return;if(d.r.status!=='confirmed')return notify('Confirmez d’abord la date du call.');d.r.status='done';persist(d,'Call marqué comme réalisé')};
