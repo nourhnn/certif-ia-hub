@@ -152,6 +152,7 @@
      if(state.role==='formateur' && state.page==='trainer-home') return trainerMobileHome();
      if(state.role==='formateur' && state.page==='trainer-tasks') return trainerMobileTasks();
    }
+   if(state.role==='formateur' && state.page==='trainer-tasks') return trainerHome();
    return oldPageContent();
  };
  const oldMobileTabItems=mobileTabItems;
