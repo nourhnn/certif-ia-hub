@@ -242,12 +242,24 @@ const scopingNoteKey=(formationId,trainerId)=>'scoping-note:'+formationId+':'+tr
 const scopingNoteLimit=10*1024*1024;
 
 function scopingNotePanel(formationId,trainer=false){
- return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Dépôt du formateur':'Pièce jointe à transmettre à HubSpot'}</small></div>
+ const f=formations.find(x=>x.id===formationId),record=f&&callFor(f);
+ const trainerId=trainer?state.trainerId:(record?.trainerId??formTrainer(f)?.id);
+ const trainerText=record?.trainerNoteText?.[trainerId]||'';
+ return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Compte rendu à déposer':'Compte rendu à transmettre dans HubSpot'}</small></div>
+ ${!trainer&&trainerText?`<div class="scope-note-text-display"><div class="scope-note-text-title">${scopeIcon('file',16)} Note rédigée par ${escapeText(trainerById(trainerId)?.name||'le formateur')}</div>
+ <div class="scope-note-text-body">${escapeText(trainerText)}</div><button type="button" class="secondary tiny" onclick="scopingCopyTrainerText()">${scopeIcon('copy',15)} Copier la note du formateur</button></div>`:''}
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
  ${trainer?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
-   <label class="scope-field"><span>Fichier PDF ou Word (.docx) · 10 Mo maximum</span><input name="note" type="file" accept=".pdf,.docx" required></label>
-   <button class="primary tiny" type="submit">Déposer la note</button>
- </form><p class="scope-help">Un nouveau dépôt remplace votre note pour cette formation. L’AMO peut la consulter dans ce navigateur.</p>`:''}
+   <label class="scope-field scope-trainer-text-field"><span>Rédiger ma note de cadrage</span><textarea name="noteText" rows="7" maxlength="12000" placeholder="Objectifs de la formation, attentes du client, points abordés, décisions, prochaines étapes…">${escapeText(trainerText)}</textarea></label>
+   <div class="scope-note-upload-label">Ajouter un document <span>Facultatif · PDF ou Word (.docx), 10 Mo maximum</span></div>
+   <label class="scope-note-upload-drop" for="scope-note-upload-input">
+     <span class="scope-note-upload-icon">${scopeIcon('upload',22)}</span>
+     <strong>Choisir un fichier</strong>
+     <small id="scope-note-upload-name">PDF ou Word · aucun fichier sélectionné</small>
+   </label>
+   <input id="scope-note-upload-input" class="scope-note-upload-input" name="note" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="scopingShowFileName(this)">
+   <button class="primary scope-note-save" type="submit">${scopeIcon('check',17)} Enregistrer mon compte rendu</button>
+ </form><p class="scope-help">Renseignez une note écrite, ajoutez un fichier, ou les deux. Un nouvel enregistrement conserve le fichier précédent si vous n’en choisissez pas un autre. Les données restent dans ce navigateur de démonstration.</p>`:''}
  </section>`;
 }
 
