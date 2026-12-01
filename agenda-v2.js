@@ -198,22 +198,22 @@
       .sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''));
     return `<section class="card av2-pane">
       <header class="av2-cardhead"><div><h2>Mes disponibilités par semaine</h2><p>Les horaires habituels se répètent. Passez sur « Cette semaine seulement » pour modifier des dates précises.</p></div></header>
-      <div class="av2-weeknav" role="group" aria-label="Choisir la semaine">
+      ${!habitual?`<div class="av2-weeknav" role="group" aria-label="Choisir la semaine">
         <button class="secondary tiny" aria-label="Semaine précédente" onclick="moveAvailabilityWeek(-1)">${mobileIcon('back',16)}</button>
         <strong aria-live="polite">Du ${fmtDate(week)} au ${fmtDate(shiftDate(week,4))}</strong>
         <button class="secondary tiny" aria-label="Semaine suivante" onclick="moveAvailabilityWeek(1)">${mobileIcon('chevron',16)}</button>
-      </div>
+      </div>`:''}
       <div class="av2-tabs av2-scope" role="group" aria-label="Appliquer les modifications">
         <button class="${habitual?'selected':''}" aria-pressed="${habitual}" onclick="setAvailabilityScope('habitual')">Chaque semaine</button>
         <button class="${habitual?'':'selected'}" aria-pressed="${!habitual}" onclick="setAvailabilityScope('week')">Cette semaine seulement</button>
       </div>
-      <div class="av2-week-actions"><button class="secondary tiny" onclick="resetAvailabilityWeek()" ${hasOverrides?'':'disabled'}>Rétablir par défaut</button></div>
+      ${!habitual?`<div class="av2-week-actions"><button class="secondary tiny" onclick="resetAvailabilityWeek()" ${hasOverrides?'':'disabled'}>Rétablir par défaut</button></div>`:''}
       <div class="av2-weekdays">${weekdays.map(([,label],i)=>{
         const date=shiftDate(week,i), d=weekdayPreference(p,date,habitual), override=p.weeklyOverrides?.[date];
         const shortDate=fmtDate(date,{day:'numeric',month:'long'});
         return `<div class="av2-weekrow">
-          <div class="av2-weekday"><label class="av2-daytoggle"><input id="av2-week-${date}-on" type="checkbox" ${d.on?'checked':''} onchange="agendaV2SetWeekday('${date}','on',this.checked)"><span class="av2-day-date"><strong>${label}</strong><time datetime="${date}">${shortDate}</time></span></label>
-          ${override?`<span class="item-sub">Horaire modifié pour cette date</span>`:''}</div>
+          <div class="av2-weekday"><label class="av2-daytoggle"><input id="av2-week-${date}-on" type="checkbox" ${d.on?'checked':''} onchange="agendaV2SetWeekday('${date}','on',this.checked)"><span class="av2-day-date"><strong>${label}</strong>${habitual?'':`<time datetime="${date}">${shortDate}</time>`}</span></label>
+          ${!habitual&&override?`<span class="item-sub">Horaire modifié pour cette date</span>`:''}</div>
           <div class="av2-times"><label><span>De</span><input id="av2-week-${date}-start" aria-label="Début ${label}" type="time" value="${esc(d.start)}" ${d.on?'':'disabled'} onchange="agendaV2SetWeekday('${date}','start',this.value)"></label>
           <label><span>À</span><input id="av2-week-${date}-end" aria-label="Fin ${label}" type="time" value="${esc(d.end)}" ${d.on?'':'disabled'} onchange="agendaV2SetWeekday('${date}','end',this.value)"></label></div>
         </div>`;
