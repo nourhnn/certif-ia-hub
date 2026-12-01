@@ -246,7 +246,7 @@ function scopingNotePanel(formationId,trainer=false){
  const trainerId=trainer?state.trainerId:(record?.trainerId??formTrainer(f)?.id);
  const trainerText=record?.trainerNoteText?.[trainerId]||'';
  return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Compte rendu à déposer':'Compte rendu à transmettre dans HubSpot'}</small></div>
- ${!trainer&&trainerText?`<div class="scope-note-text-display"><div class="scope-note-text-title">${scopeIcon('file',16)} Note rédigée par ${escapeText(trainerById(trainerId)?.name||'le formateur')}</div>
+ ${!trainer&&trainerText?`<div class="scope-note-text-display"><div class="scope-note-text-title">${scopeIcon('docs',16)} Note rédigée par ${escapeText(trainerById(trainerId)?.name||'le formateur')}</div>
  <div class="scope-note-text-body">${escapeText(trainerText)}</div><button type="button" class="secondary tiny" onclick="scopingCopyTrainerText()">${scopeIcon('copy',15)} Copier la note du formateur</button></div>`:''}
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
  ${trainer?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
