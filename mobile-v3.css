@@ -1,6 +1,32 @@
 /* Mobile V3: screens and navigation, only on phones.
    Desktop styles intentionally untouched. */
 @media(max-width:640px){
+ /* Palette Certif-IA : remplacer l'ancien accent bleu indigo par le violet de la charte. */
+ :root[data-proposal]{
+   --purple:#7134f5;
+   --pd-accent:#7134f5;
+   --pd-button:#7134f5;
+   --pd-accent-soft:#f1eaff;
+   --cia-v3-accent:#7134f5;
+   --cia-v3-soft:#f1eaff;
+ }
+ :root[data-proposal][data-hub-tone="dark"]{
+   --pd-accent:#c4a8ff;
+   --pd-button:#b78bff;
+   --pd-button-text:#24182e;
+   --pd-accent-soft:#39294d;
+   --cia-v3-accent:#c4a8ff;
+   --cia-v3-soft:#39294d;
+ }
+ :root[data-proposal][data-hub-tone] .mv3-root{
+   --mv3-accent:var(--pd-accent);
+   --mv3-soft:var(--pd-accent-soft);
+ }
+ :root[data-proposal][data-hub-tone] .mobile-dock-item.is-active,
+ :root[data-proposal][data-hub-tone] .mobile-dock-item.is-active .mobile-dock-icon{
+   color:var(--pd-accent);
+ }
+
  :root[data-proposal][data-hub-tone] .main:has(.mv3-root){
    padding:8px 14px calc(102px + env(safe-area-inset-bottom,0px));
  }
