@@ -153,3 +153,13 @@
 @media(prefers-reduced-motion:reduce){
  :root[data-proposal] .cia-mobile-record{transition:none!important}
 }
+
+/* Responsive representation: card-based mobile lists with desktop table choice retained. */
+:root[data-proposal] .cia-mobile-only{display:none}
+@media(max-width:640px){
+ :root[data-proposal] .cia-mobile-only{display:block}
+ :root[data-proposal] .cia-desktop-only{display:none}
+ :root[data-proposal] .trainer-grid{grid-template-columns:minmax(0,1fr)}
+ :root[data-proposal] .toolbar:has(.group>button[onclick*="clientView"]),
+ :root[data-proposal] .toolbar:has(.group>button[onclick*="trainerView"]){display:none}
+}
