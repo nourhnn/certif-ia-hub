@@ -261,6 +261,19 @@ function burstInboxCard(card) {
   if(!content?.animate)return;
   const swipeX=card.dataset.swipe==='delete'?parseFloat(card.style.getPropertyValue('--ops-swipe-x'))||0:0;
   card.inert=true;
+  if(matchMedia('(max-width: 640px)').matches && card.animate){
+    // Keep the existing red swipe background while the notification slides away.
+    card.dataset.swipe='delete';
+    card.style.setProperty('--ops-swipe-x',swipeX+'px');
+    content.animate([
+      {transform:`translateX(${swipeX}px)`},
+      {transform:'translateX(-100%)',offset:.55},
+      {transform:'translateX(-100%)'}
+    ],{duration:340,easing:'cubic-bezier(.22,.61,.36,1)',fill:'forwards'});
+    return card.animate([
+      {opacity:1},{opacity:1,offset:.35},{opacity:0}
+    ],{duration:340,easing:'ease-in-out',fill:'forwards'});
+  }
   delete card.dataset.swipe;
   card.style.removeProperty('--ops-swipe-x');
   card.classList.add('ops-notice-burst');
