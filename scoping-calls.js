@@ -263,25 +263,48 @@ window.downloadScopingNote=async (formationId,trainerId)=>{
  }catch{notify('Impossible de lire le fichier.');}
 };
 
-function detailMarkup(f,r){return `<section class="scope-detail card">${summaryMarkup(f,r)}<div class="scope-content"><section>${contactMarkup(f)}</section><section>${availabilityMarkup(f,r)}</section><section>${scheduleMarkup(r)}</section><section>${documentsMarkup(f)}</section>${scopingNotePanel(f.id)}<section>${notesMarkup(f,r)}</section>${historyMarkup(r)}</div></section>`;}
+function detailMarkup(f,r){
+ const tabs=[['plan','Planifier'],['follow','Suivi'],['prep','Préparer'],['notes','Compte rendu']];
+ const active=state.scopingDetailTab|| (r.status==='pending'||r.status==='confirmed'?'follow':'plan');
+ const responded=r.proposals.filter(p=>p.trainerAccepted||p.trainerDeclined).length;
+ const accepted=r.proposals.filter(p=>p.trainerAccepted).length;
+ const next=r.status==='todo'?'Choisir des créneaux':r.status==='pending'?(accepted?'Confirmer un créneau':'Attendre la réponse du formateur'):r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
+ return `<section class="scope-detail card">
+ <button type="button" class="scope-back-mobile" onclick="scopingBackToList()">${scopeIcon('chevron',16)} Tous les calls</button>
+ ${summaryMarkup(f,r)}
+ <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.proposals.length} proposition(s) · ${responded} réponse(s) · ${accepted} acceptée(s)</small></div>
+ <div class="scope-v3-tabs" role="tablist" aria-label="Étapes du cadrage">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${active===key}" class="${active===key?'active':''}" onclick="scopingSetTab('${key}')">${label}</button>`).join('')}</div>
+ <div class="scope-content scope-v3-content">
+ ${active==='plan'?`<section>${contactMarkup(f)}</section><section>${availabilityMarkup(f,r)}</section>`:''}
+ ${active==='follow'?`<section><div class="scope-sectionhead"><h3>Suivi des propositions</h3><small>${r.proposals.length} créneau(x) · ${responded} réponse(s)</small></div>
+ <p class="scope-help">${r.status==='confirmed'?'Un créneau est confirmé.':accepted?'Le formateur a accepté un créneau. Il reste à le confirmer.':r.proposals.length?'Réponse du formateur attendue. Les créneaux préparés ne constituent pas une preuve d’envoi.':'Aucune proposition préparée.'}</p>
+ ${scheduleMarkup(r)}
+ ${r.status==='pending'&&r.proposals.length&&!accepted?`<div class="scope-follow-nudge"><div><strong>Une réponse manque ?</strong><p>Préparez un rappel à transmettre au formateur. Aucune notification push n’est connectée.</p></div><button type="button" class="secondary" onclick="scopingRemind()">${scopeIcon('send',16)} Préparer une relance</button></div>`:''}
+ </section>${historyMarkup(r)}`:''}
+ ${active==='prep'?`<section>${documentsMarkup(f)}</section>${scopingNotePanel(f.id)}`:''}
+ ${active==='notes'?`<section>${notesMarkup(f,r)}</section>${historyMarkup(r)}`:''}
+ </div></section>`;
+}
 function scopeFocusDetailOnMobile(){
  if(typeof window==='undefined'||!window.matchMedia?.('(max-width:740px)').matches)return;
- const panel=document.querySelector('.scope-detail');
- if(panel)panel.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+ window.scrollTo({top:0,behavior:'instant'});
 }
 function scopingPage(){const rows=allCalls();if(!state.scopingSelected||!formations.some(f=>f.id===state.scopingSelected))state.scopingSelected=rows[0]?.f.id;const f=formations.find(x=>x.id===state.scopingSelected);const r=f&&callFor(f);
- return `<div class="scope-root"><header class="scope-hero"><div><span class="scope-eyebrow">PILOTAGE AMO · J-14</span><h1>Calls de cadrage<span>.</span></h1><p>Planifiez, contactez, préparez et suivez vos échanges clients avant les formations.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>${statsMarkup(rows)}<div class="scope-layout">${listMarkup(rows)}${f?detailMarkup(f,r):'<p class="scope-empty">Aucune formation disponible.</p>'}</div><p class="scope-footnote">Toutes les modifications et propositions sont enregistrées uniquement dans cette démo. Google Agenda, HubSpot, Google Meet et les envois de messages ne sont pas connectés.</p></div>`;
+ return `<div class="scope-root ${state.scopingMobileDetail?'scope-v3-detail-open':''}"><header class="scope-hero"><div><span class="scope-eyebrow">PILOTAGE AMO · J-14</span><h1>Calls de cadrage<span>.</span></h1><p>Planifiez, contactez, préparez et suivez vos échanges clients avant les formations.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>${statsMarkup(rows)}<div class="scope-layout">${listMarkup(rows)}${f?detailMarkup(f,r):'<p class="scope-empty">Aucune formation disponible.</p>'}</div><p class="scope-footnote">Toutes les modifications et propositions sont enregistrées uniquement dans cette démo. Google Agenda, HubSpot, Google Meet et les envois de messages ne sont pas connectés.</p></div>`;
 }
 function getSelected(){if(state.role!=='amo')return null;const f=formations.find(x=>x.id===state.scopingSelected);return f?{f,r:callFor(f)}:null;}
 function persist(d,text){d.r.history.push({at:new Date().toISOString(),text});callStore.write(d.r);render();}
 function notify(text){if(typeof flash==='function')flash(text);}
+window.scopingBackToList=()=>{state.scopingMobileDetail=false;render();scopeFocusDetailOnMobile()};
+window.scopingSetTab=tab=>{if(!['plan','follow','prep','notes'].includes(tab))return;state.scopingDetailTab=tab;render();scopeFocusDetailOnMobile()};
+window.scopingRemind=()=>{const d=getSelected();if(!d||d.r.status!=='pending'||!d.r.proposals.length)return;const trainer=formTrainer(d.f);const msg='Bonjour '+(trainer?.name?.split(' ')[0]||'')+', les propositions de créneaux pour le call de cadrage '+clientRecord(d.f).name+' attendent votre réponse. Peux-tu consulter ton espace Certif-IA ?';if(navigator.clipboard?.writeText){navigator.clipboard.writeText(msg).then(()=>notify('Relance copiée · aucun push envoyé')).catch(()=>notify('Copie indisponible'))}else notify(msg+' · Aucun push envoyé')};
 window.amoScopingStatus=id=>callStore.read(id)?.status||'todo';
 window.openAmoScoping=id=>{
  if(state.role!=='amo'||!formations.some(f=>f.id===id))return;
- state.scopingSearch='';state.scopingFilter='all';state.scopingSelected=id;state.scopingSlotsExpanded=false;
+ state.scopingSearch='';state.scopingFilter='all';state.scopingSelected=id;state.scopingSlotsExpanded=false;state.scopingMobileDetail=true;state.scopingDetailTab='follow';
  go(PAGE);scopeFocusDetailOnMobile();
 };
-window.scopingSelect=id=>{if(!formations.some(f=>f.id===id))return;state.scopingSelected=id;state.scopingSlotsExpanded=false;render();scopeFocusDetailOnMobile();};
+window.scopingSelect=id=>{if(!formations.some(f=>f.id===id))return;state.scopingSelected=id;state.scopingSlotsExpanded=false;state.scopingMobileDetail=true;const r=callFor(formations.find(f=>f.id===id));state.scopingDetailTab=r.status==='todo'?'plan':'follow';render();scopeFocusDetailOnMobile();};
 window.scopingSearch=v=>{state.scopingSearch=v;const el=document.activeElement;const pos=el?.selectionStart;render();const input=document.querySelector('.scope-search input');if(input){input.focus();try{input.setSelectionRange(pos,pos)}catch(e){}}};
 window.scopingFilter=v=>{state.scopingFilter=v;render()};
 window.scopingToggleMoreSlots=()=>{state.scopingSlotsExpanded=!state.scopingSlotsExpanded;render()};
