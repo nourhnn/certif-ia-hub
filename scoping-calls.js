@@ -315,8 +315,8 @@ function detailMarkup(f,r){
  ${contactMarkup(f)}
  ${scheduleMarkup(r)}
  </section>${historyMarkup(r)}`:''}
- ${active==='prep'?`<section>${documentsMarkup(f)}</section>${scopingNotePanel(f.id)}`:''}
- ${active==='notes'?`<section>${notesMarkup(f,r)}</section>${historyMarkup(r)}`:''}
+ ${active==='prep'?`<section>${documentsMarkup(f)}</section>`:''}
+ ${active==='notes'?`<section>${notesMarkup(f,r)}</section>${scopingNotePanel(f.id)}${historyMarkup(r)}`:''}
  </div></section>`;
 }
 
@@ -385,9 +385,10 @@ window.scopingConfirm=()=>{
    detail:clientRecord(d.f).name+' · '+fmt(slot.date)+' · '+slot.start+'–'+slot.end,
    target:['scoping',d.f.id],at:d.r.clientConfirmedAt,read:false
  };
+ state.scopingDetailTab='prep';
  persist(d,'Accord du client confirmé : '+fmt(slot.date)+' · '+slot.start+'–'+slot.end+
    ' · notification interne créée pour le formateur (données locales, aucun push externe)');
- notify('Créneau confirmé · notification interne créée dans cette démo locale');
+ notify('Créneau confirmé · étape Préparer ouverte automatiquement');
 };
 
 window.scopingMarkDone=()=>{const d=getSelected();if(!d)return;if(d.r.status!=='confirmed')return notify('Confirmez d’abord la date du call.');d.r.status='done';persist(d,'Call marqué comme réalisé')};
