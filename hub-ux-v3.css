@@ -1,0 +1,155 @@
+/* Certif-IA Hub V3 — UX structure, not a visual skin
+   Compact, contextual, HIG-inspired interaction patterns. */
+:root[data-proposal]{
+ --cia-v3-bg:var(--pd-bg,#f7f6fa);
+ --cia-v3-card:var(--pd-panel,#fff);
+ --cia-v3-ink:var(--pd-ink,#211b33);
+ --cia-v3-muted:var(--pd-muted,#89849a);
+ --cia-v3-line:var(--pd-line,#eae6f1);
+ --cia-v3-accent:var(--pd-accent,#743ff1);
+ --cia-v3-soft:var(--pd-accent-soft,#f1ecfe);
+ --cia-v3-ease:cubic-bezier(.2,.9,.25,1);
+}
+:root[data-proposal] :is(.scope-root,.ops-staffing,.client-dashboard-hero,.trainer-home,.trainer-directory-card){min-width:0}
+:root[data-proposal] :is(.scope-list,.scope-detail,.cia-mobile-record,.trainer-directory-card,.ops-job,.ops-proposal){
+ background:var(--cia-v3-card);
+ border:1px solid var(--cia-v3-line);
+ border-radius:18px;
+ box-shadow:0 2px 12px rgba(32,22,60,.035);
+}
+:root[data-proposal] .scope-root .scope-hero{
+ background:var(--cia-v3-card);
+ border:1px solid var(--cia-v3-line);
+ color:var(--cia-v3-ink);
+}
+:root[data-proposal] .scope-hero p{color:var(--cia-v3-muted)}
+:root[data-proposal] .scope-detailtitle{border-color:var(--cia-v3-line)}
+:root[data-proposal] .scope-v3-tabs{
+ display:flex;gap:21px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;
+ border-bottom:1px solid var(--cia-v3-line);padding:0 21px;scroll-snap-type:x proximity;
+}
+:root[data-proposal] .scope-v3-tabs::-webkit-scrollbar{display:none}
+:root[data-proposal] .scope-v3-tabs button{
+ display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:48px;
+ padding:10px 1px;border:0;border-bottom:2px solid transparent;background:transparent;
+ font-size:12px;font-weight:700;color:var(--cia-v3-muted);flex:none;scroll-snap-align:start;
+}
+:root[data-proposal] .scope-v3-tabs button.active{
+ color:var(--cia-v3-accent);border-color:var(--cia-v3-accent)
+}
+:root[data-proposal] .scope-next-action{
+ display:grid;gap:6px;margin:12px 20px 14px;padding:15px 17px;
+ border-radius:15px;background:var(--cia-v3-soft);color:var(--cia-v3-ink);
+}
+:root[data-proposal] .scope-next-action span{font-size:10px;letter-spacing:.1em;font-weight:750;color:var(--cia-v3-accent)}
+:root[data-proposal] .scope-next-action strong{font-size:15px;letter-spacing:-.035em}
+:root[data-proposal] .scope-next-action small{font-size:11px;color:var(--cia-v3-muted)}
+:root[data-proposal] .scope-v3-content{min-width:0}
+:root[data-proposal] .scope-follow-nudge{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ background:var(--cia-v3-soft);padding:16px;border-radius:16px;flex-wrap:wrap;
+ margin-top:15px;
+}
+:root[data-proposal] .scope-follow-nudge strong{font-size:13px}
+:root[data-proposal] .scope-follow-nudge p{font-size:12px;color:var(--cia-v3-muted);margin:7px 0;line-height:1.5}
+:root[data-proposal] .scope-back-mobile{display:none}
+:root[data-proposal] .cia-mobile-records{display:none}
+:root[data-proposal] :is(.scope-detail,.scope-list,.scope-v3-tabs,.scope-next-action){color:var(--cia-v3-ink)}
+:root[data-proposal] .scope-item{border-radius:14px}
+:root[data-proposal] .scope-item:focus-visible{outline:3px solid var(--cia-v3-accent);outline-offset:2px}
+:root[data-proposal] .scope-item.active{background:var(--cia-v3-soft)}
+:root[data-proposal] .scope-stat{
+ border-radius:16px;background:var(--cia-v3-card);border-color:var(--cia-v3-line);
+}
+@media(max-width:740px){
+ :root[data-proposal] .scope-root{
+   display:block;
+   padding-bottom:10px;
+   min-width:0;
+ }
+ :root[data-proposal] .scope-hero{margin-bottom:13px;padding:17px!important;gap:4px}
+ :root[data-proposal] .scope-hero h1{font-size:27px;margin:5px 0}
+ :root[data-proposal] .scope-hero p{font-size:12px}
+ :root[data-proposal] .scope-demo-chip{padding:7px 10px}
+ :root[data-proposal] .scope-statgrid{
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+   margin-bottom:13px;gap:8px;
+ }
+ :root[data-proposal] .scope-stat{min-width:0;padding:12px}
+ :root[data-proposal] .scope-stat strong{font-size:24px}
+ :root[data-proposal] .scope-stat small{font-size:10px}
+ :root[data-proposal] .scope-layout{display:block;min-width:0}
+ :root[data-proposal] .scope-list{position:static!important;border-radius:18px}
+ :root[data-proposal] .scope-items{display:grid;gap:8px;max-height:none!important;overflow:visible!important;padding:10px}
+ :root[data-proposal] .scope-item{padding:15px 13px;border-radius:15px;text-align:left}
+ :root[data-proposal] .scope-itemtop{gap:8px;flex-wrap:wrap}
+ :root[data-proposal] .scope-itemtitle{font-size:12px;line-height:1.5}
+ :root[data-proposal] .scope-itemmeta{display:flex;gap:8px;flex-wrap:wrap}
+ :root[data-proposal] .scope-detail{display:none}
+ :root[data-proposal] .scope-v3-detail-open .scope-hero,
+ :root[data-proposal] .scope-v3-detail-open .scope-statgrid,
+ :root[data-proposal] .scope-v3-detail-open .scope-list{display:none}
+ :root[data-proposal] .scope-v3-detail-open .scope-detail{display:block!important;border-radius:18px}
+ :root[data-proposal] .scope-back-mobile{
+   display:inline-flex;align-items:center;gap:5px;background:transparent;
+   color:var(--cia-v3-accent);border:0;padding:14px 14px 4px;
+   font-size:12px;font-weight:750;min-height:41px;
+ }
+ :root[data-proposal] .scope-back-mobile svg{transform:rotate(180deg)}
+ :root[data-proposal] .scope-detailtitle{padding:13px 16px}
+ :root[data-proposal] .scope-detailtitle h2{font-size:22px}
+ :root[data-proposal] .scope-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 14px}
+ :root[data-proposal] .scope-facts>div{border-radius:12px}
+ :root[data-proposal] .scope-next-action{margin:10px 14px 12px;padding:14px}
+ :root[data-proposal] .scope-v3-tabs{padding:0 14px;gap:17px}
+ :root[data-proposal] .scope-v3-content>section{padding:15px 14px}
+ :root[data-proposal] .scope-v3-content .scope-sectionhead{gap:7px;flex-wrap:wrap}
+ :root[data-proposal] .scope-follow-nudge{display:grid}
+ :root[data-proposal] .scope-follow-nudge button{width:100%;min-height:44px}
+ :root[data-proposal] .scope-actionrow button,
+ :root[data-proposal] .scope-actionrow a{min-height:42px}
+ :root[data-proposal] .scope-footnote{font-size:10px;line-height:1.5;margin-top:12px}
+}
+@media(max-width:640px){
+ :root[data-proposal] .cia-mobile-records{display:grid;gap:10px;margin:12px 0}
+ :root[data-proposal] .cia-mobile-record{
+   display:grid;gap:9px;text-align:left;padding:16px;
+   width:100%;color:var(--cia-v3-ink);background:var(--cia-v3-card);
+   font:inherit;min-width:0;
+ }
+ :root[data-proposal] .cia-record-head,.cia-record-foot{
+   display:flex;align-items:center;justify-content:space-between;gap:8px;
+ }
+ :root[data-proposal] .cia-record-head strong{font-size:14px;letter-spacing:-.02em}
+ :root[data-proposal] .cia-record-head .badge{font-size:10px}
+ :root[data-proposal] .cia-record-title{font-size:12px;line-height:1.5;color:var(--cia-v3-muted)}
+ :root[data-proposal] .cia-record-info{
+   display:flex;align-items:center;gap:6px;color:var(--cia-v3-muted);
+   font-size:11px;flex-wrap:wrap;
+ }
+ :root[data-proposal] .cia-record-foot{
+   border-top:1px solid var(--cia-v3-line);
+   padding-top:10px;margin-top:3px;font-size:11px;color:var(--cia-v3-muted);
+ }
+ :root[data-proposal] .cia-record-link{display:flex;gap:5px;align-items:center;color:var(--cia-v3-accent);font-weight:750}
+ :root[data-proposal] .cia-mobile-records+.table-wrap{display:none}
+ :root[data-proposal] .trainer-grid{grid-template-columns:minmax(0,1fr)}
+ :root[data-proposal] .trainer-directory-card{padding:15px;border-radius:17px}
+ :root[data-proposal] .trainer-directory-card .tags{gap:6px}
+ :root[data-proposal] .trainer-directory-card .split-btns{gap:9px}
+ :root[data-proposal] .trainer-directory-card .split-btns button{min-height:44px}
+ :root[data-proposal] .ops-staff-grid{grid-template-columns:minmax(0,1fr)}
+ :root[data-proposal] .ops-tabs{gap:12px}
+ :root[data-proposal] .ops-tabs button{
+   padding:9px 6px;white-space:nowrap;min-height:44px;
+ }
+ :root[data-proposal] .mobile-more-list button{min-height:58px}
+}
+@media(max-width:360px){
+ :root[data-proposal] .scope-facts{grid-template-columns:minmax(0,1fr)}
+ :root[data-proposal] .scope-v3-tabs{gap:13px}
+ :root[data-proposal] .scope-v3-tabs button{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ :root[data-proposal] .cia-mobile-record{transition:none!important}
+}
