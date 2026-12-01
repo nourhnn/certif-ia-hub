@@ -163,3 +163,52 @@
  :root[data-proposal] .toolbar:has(.group>button[onclick*="clientView"]),
  :root[data-proposal] .toolbar:has(.group>button[onclick*="trainerView"]){display:none}
 }
+
+/* Shared iOS-inspired ergonomics for remaining AMO and trainer workflows. */
+:root[data-proposal] :is(.folder-card,.v19-mobile-docs>*,.pd-mission-row,.pd-stat,.amo-next,.client-directory-card){
+ border-radius:17px;
+}
+:root[data-proposal] :is(.pd-mission-row,.line-item,.doc-row){min-width:0}
+:root[data-proposal] :is(.line-item,.pd-mission-row) .grow{
+ min-width:0;overflow-wrap:anywhere;line-height:1.5
+}
+:root[data-proposal] .pd-mission-row .item-sub{line-height:1.55}
+:root[data-proposal] :is(.tabs,.filters){
+ scrollbar-width:none;
+}
+:root[data-proposal] :is(.tabs,.filters)::-webkit-scrollbar{display:none}
+:root[data-proposal] .tabs{scroll-snap-type:x proximity}
+:root[data-proposal] .tabs>button{scroll-snap-align:start}
+:root[data-proposal] :is(.v19-mobile-docs,.folder-grid,.trainer-grid){min-width:0}
+@media(max-width:640px){
+ :root[data-proposal] .pd-mission-row{
+   display:grid;grid-template-columns:42px minmax(0,1fr);gap:9px;
+   align-items:start;padding:14px 4px;border-bottom:1px solid var(--cia-v3-line);
+ }
+ :root[data-proposal] .pd-mission-row>.grow{grid-column:2;grid-row:1}
+ :root[data-proposal] .pd-mission-row>.datebox{grid-column:1;grid-row:1}
+ :root[data-proposal] .pd-mission-row>.badge{grid-column:2;justify-self:start}
+ :root[data-proposal] .pd-mission-row>.action-wrap{
+   grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+   gap:9px;width:100%;
+ }
+ :root[data-proposal] .pd-mission-row>.action-wrap button{min-height:44px;width:100%;white-space:normal}
+ :root[data-proposal] .pd-mission-row>button.ghost{grid-column:1/-1;text-align:left;padding:10px 12px;border-radius:12px;background:var(--cia-v3-soft)}
+ :root[data-proposal] .pd-mission-row .item-sub{font-size:11px}
+ :root[data-proposal] .folder-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ :root[data-proposal] .folder-card{border-radius:18px;padding:15px}
+ :root[data-proposal] .folder-card>.primary{min-height:44px}
+ :root[data-proposal] .v19-doc-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ :root[data-proposal] .v19-doc-summary>.card{padding:12px;border-radius:15px;min-width:0}
+ :root[data-proposal] .v19-doc-tools .group{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+ :root[data-proposal] .v19-doc-tools .group button{flex:none;min-height:40px}
+ :root[data-proposal] .pd-stats{gap:8px}
+ :root[data-proposal] .pd-stat{min-width:0;padding:12px}
+ :root[data-proposal] .pd-stat strong{font-size:clamp(20px,6vw,30px)}
+ :root[data-proposal] .client-dashboard-hero{border-radius:18px}
+ :root[data-proposal] :is(.ops-job,.ops-proposal){padding:14px}
+ :root[data-proposal] .ops-tabs{border-bottom:1px solid var(--cia-v3-line)}
+ :root[data-proposal] .ops-tabs button[aria-pressed="true"]{background:var(--cia-v3-soft);border-color:transparent;color:var(--cia-v3-accent)}
+ :root[data-proposal] :is(.calendar-shell,.agenda-shell){max-width:100%;min-width:0}
+ :root[data-proposal] :is(.reporting-page,.reporting-layout,.kpi-report,.kpi-card){min-width:0}
+}
