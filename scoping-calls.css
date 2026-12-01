@@ -249,18 +249,11 @@
 .scope-note-file small{color:inherit;opacity:.78}
 
 /* V4 · Parcours cadrage : disponibilités formateur → appel client → confirmation. */
-.scope-client-check{display:flex;align-items:flex-start;gap:11px;margin:15px 0 10px;padding:15px;
- border:1px solid var(--scope-border,#e9e6ee);border-radius:13px;background:var(--pd-subtle,#f8f5fd);
- color:var(--ink,#202026);font-size:12px;line-height:1.55;font-weight:650}
-.scope-client-check input{width:19px;height:19px;flex:none;accent-color:var(--purple,#7134f5);margin:0}
-.scope-client-check span{min-width:0}
 .scope-slot-selected{border-color:var(--purple,#7134f5)!important;
  background:var(--pd-accent-soft,#f1eaff)!important}
 .scope-slot-selected .scope-slotarrow{color:var(--purple,#7134f5)}
 .scope-next-step{margin-top:12px;min-height:44px}
-:root[data-hub-tone="dark"] .scope-client-check{background:#342846;border-color:#604d75;color:#f5edff}
 :root[data-hub-tone="dark"] .scope-slot-selected{background:#39294d!important}
 @media(max-width:740px){
- .scope-client-check{padding:13px;font-size:12px}
  .scope-next-step{width:100%}
 }
