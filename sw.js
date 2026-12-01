@@ -1,4 +1,4 @@
-const CACHE='certifia-hub-demo-v64-mobile-purple';
+const CACHE='certifia-hub-demo-v65-cadrage-client-first';
 const URLS=[
   './', './index.html', './amo-phase1.js', './hub.js', './agenda-v2.js', './agenda-v2.css', './kpi-v2.js', './kpi-v2.css', './scoping-calls.js', './scoping-calls.css', './apple-ui-v2.css', './hub-ux-v3.css', './mobile-v3.js', './mobile-v3.css', './extra.css', './proposition.css', './proposition.js', './operations.js', './operations.css', './manifest.webmanifest', './assets/certifia-logo.png',
   './favicon.ico',

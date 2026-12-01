@@ -161,6 +161,13 @@ function readOperationsNotice(event, follow = false) {
   }
   if (type === 'session' && state.role === 'amo') return openSession(id);
   if (type === 'proposal' && state.role === 'amo') return openStaffProposal(id);
+  if (type === 'scoping' && state.role === 'formateur' &&
+      db.scoping?.calls?.['F'+id]?.trainerId===state.trainerId &&
+      ['confirmed','done'].includes(db.scoping.calls['F'+id].status)) {
+    state.scopingTrainerSelected=id;
+    state.scopingTrainerMobileDetail=true;
+    return go('trainer-scoping');
+  }
   if (type === 'missions' && state.role === 'formateur') {
     state.missionTab = 'proposals';
     return go('trainer-missions');

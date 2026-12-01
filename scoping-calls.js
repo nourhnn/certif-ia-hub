@@ -25,7 +25,7 @@ function scopeIcon(name,size=16){
  return '<svg class="scope-svg-icon" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(shapes[name]||shapes.help)+'</svg>';
 }
 
-const LABELS={todo:'À planifier',pending:'Créneaux proposés',confirmed:'Confirmé',done:'Réalisé',cancelled:'Annulé'};
+const LABELS={todo:'À planifier',pending:'À confirmer avec le client',confirmed:'Confirmé',done:'Réalisé',cancelled:'Annulé'};
 const PREP=[['audit','Audit client récupéré'],['shared','Audit transmis au formateur'],['objectives','Objectifs pédagogiques identifiés'],['program','Programme accessible'],['contact','Contact client identifié'],['attendees','Participants au call identifiés'],['date','Date du call confirmée'],['meet','Lien de visioconférence prêt'],['questions','Questions préparées']];
 const DATE_FORMAT=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',year:'numeric'});
 const localDate=()=>typeof parisToday==='function'?parisToday():new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -82,33 +82,61 @@ function calendarMode(trainer){
  const label=window.agendaConnectionLabel?.(trainer.id)||'Agenda non vérifié';
  return {kind:label==='Agenda connecté'?'verified':label==='Agenda simulé'?'simulation':'unknown',label};
 }
-function slotsFor(f,record,days=10){
- const trainer=formTrainer(f),today=localDate(),startDate=state.scopingStartDate&&state.scopingStartDate>today?state.scopingStartDate:today,out=[];
- const duration=Number(record.duration||30);
+function slotsFor(f,record,days=14){
+ const trainer=formTrainer(f);
+ if(!trainer)return [];
+ const today=localDate(),startDate=state.scopingStartDate&&state.scopingStartDate>today?state.scopingStartDate:today,out=[];
+ const duration=Number(record.duration||30),trainerId=trainer.id;
+ const nowParis=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+ const nowParts=nowParis.match(/\d{1,2}/g)||[];
+ const currentMinute=Number(nowParts[0]||0)*60+Number(nowParts[1]||0);
  for(let d=0;d<days;d++){
-  const date=addDays(startDate,d),weekday=new Date(date+'T12:00:00').getDay();if(weekday===0||weekday===6)continue;
-  for(const hour of ['09:00','10:00','11:00','14:00','15:00','16:00']){
-   const end=timeFromMinutes(durationToMinutes(hour)+duration);if(durationToMinutes(end)>1080||trainerBusy(trainer,date,hour,end,f.id))continue;
-   const check=window.agendaV2Check?.({date,start:hour,end},trainer.id,{ignoreCall:f.id});
-   out.push({date,start:hour,end,mode:check?.state||'unknown',label:check?.label||'Disponibilité non vérifiée'});
-
+  const date=addDays(startDate,d),weekday=new Date(date+'T12:00:00').getDay();
+  if(weekday===0||weekday===6)continue;
+  const candidates=new Set();
+  // Explore half-hour slots and the exact start of trainer-declared windows.
+  for(let minute=8*60;minute+duration<=19*60;minute+=30)candidates.add(timeFromMinutes(minute));
+  const declared=(db.availability||[]).filter(x=>x.trainerId===trainerId&&x.date===date&&x.status==='Disponible');
+  for(const item of declared)if(item.start)candidates.add(item.start);
+  const profile=db.agendaV2?.[trainerId];
+  const weekly=profile?.weeklyOverrides?.[date]||profile?.weekly?.[weekday];
+  if(weekly?.on&&weekly.start)candidates.add(weekly.start);
+  const snapshots=profile?.externalAvailability?.windows||[];
+  for(const item of snapshots)if(item.date===date&&item.status==='free'&&item.start)candidates.add(item.start);
+  for(const start of [...candidates].sort()){
+   if(!/^\d{2}:\d{2}$/.test(start))continue;
+   const minute=durationToMinutes(start),end=timeFromMinutes(minute+duration);
+   if(minute<8*60||minute+duration>19*60)continue;
+   if(date===today&&minute<=currentMinute)continue;
+   if(trainerBusy(trainer,date,start,end,f.id))continue;
+   const check=window.agendaV2Check?.({date,start,end},trainerId,{ignoreCall:f.id});
+   // Do not suggest unknown, busy or demo-only availability as free.
+   if(!check||!['verified','preference'].includes(check.state))continue;
+   out.push({date,start,end,mode:check.state,label:check.label,trainerId});
   }
  }
- const priority={verified:0,preference:1,simulation:2,unknown:3,unavailable:3};
- const preferred=window.trainerAvailabilityPreferences?.(trainer?.id)?.days||[];
- const favored=slot=>preferred.includes(String(new Date(slot.date+'T12:00:00').getDay()));
- return out.sort((a,b)=>(priority[a.mode]??3)-(priority[b.mode]??3)||Number(favored(b))-Number(favored(a))).slice(0,18);
+ // Diversify over days rather than filling the list with slots on a single morning.
+ const priority={verified:0,preference:1};
+ out.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start)||(priority[a.mode]??2)-(priority[b.mode]??2));
+ const byDay=new Map();
+ for(const slot of out){const group=byDay.get(slot.date)||[];group.push(slot);byDay.set(slot.date,group);}
+ const spread=[];
+ const groups=[...byDay.values()];
+ while(groups.some(group=>group.length)&&spread.length<18){
+  for(const group of groups){if(group.length&&spread.length<18)spread.push(group.shift());}
+ }
+ return spread;
 }
 
 function markupPill(status){let text=LABELS[status]||status;return `<span class="scope-pill scope-${escapeText(status)}">${escapeText(text)}</span>`;}
 function progress(record){const checks=PREP.filter(([k])=>record.checklist[k]).length;return {checks,total:PREP.length};}
 function input(label,id,value,type='text',placeholder=''){return `<label class="scope-field"><span>${escapeText(label)}</span><input id="${id}" type="${type}" value="${escapeText(value||'')}" placeholder="${escapeText(placeholder)}"></label>`;}
-function statsMarkup(rows){const counts={todo:0,pending:0,confirmed:0,done:0,due:0};rows.forEach(({record,f})=>{counts[record.status]??=0;counts[record.status]++;if(statusOf(f,record)==='due')counts.due++});return `<div class="scope-statgrid">${[['À planifier',counts.todo,'calendar-clock'],['Propositions',counts.pending,'send'],['Confirmés',counts.confirmed,'check-circle'],['À traiter · J-14',counts.due,'alert-circle']].map(([label,num,ico])=>`<div class="scope-stat"><span>${escapeText(label)}</span><strong>${num}</strong><small>Calls de cadrage</small></div>`).join('')}</div>`;}
+function statsMarkup(rows){const counts={todo:0,pending:0,confirmed:0,done:0,due:0};rows.forEach(({record,f})=>{counts[record.status]??=0;counts[record.status]++;if(statusOf(f,record)==='due')counts.due++});return `<div class="scope-statgrid">${[['À planifier',counts.todo,'calendar-clock'],['Accord client',counts.pending,'send'],['Confirmés',counts.confirmed,'check-circle'],['À traiter · J-14',counts.due,'alert-circle']].map(([label,num,ico])=>`<div class="scope-stat"><span>${escapeText(label)}</span><strong>${num}</strong><small>Calls de cadrage</small></div>`).join('')}</div>`;}
 function listMarkup(rows){const search=(state.scopingSearch||'').trim().toLowerCase(),filter=state.scopingFilter||'all';
  const all=rows.filter(({client,f,trainer})=>`${client.name} ${f.title} ${trainer?.name||''}`.toLowerCase().includes(search));
  const filtered=all.filter(({record,f})=>filter==='all'||(filter==='due'?statusOf(f,record)==='due':record.status===filter));
  filtered.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
- return `<section class="scope-list card"><div class="scope-listhead"><h2>Dossiers de cadrage</h2><span>${filtered.length} dossier(s)</span></div><div class="scope-controls"><label class="scope-search"><span class="sr-only">Rechercher</span><input type="search" placeholder="Client, formation ou formateur…" value="${escapeText(state.scopingSearch||'')}" oninput="scopingSearch(this.value)"></label><select aria-label="Filtrer les calls" onchange="scopingFilter(this.value)">${[['all','Tous les statuts'],['todo','À planifier'],['pending','Propositions préparées'],['confirmed','Confirmés'],['done','Réalisés'],['due','Urgents · J-14']].map(([v,label])=>`<option value="${v}" ${filter===v?'selected':''}>${label}</option>`).join('')}</select></div><div class="scope-items">${filtered.map(({f,record,client,trainer,date})=>{
+ return `<section class="scope-list card"><div class="scope-listhead"><h2>Dossiers de cadrage</h2><span>${filtered.length} dossier(s)</span></div><div class="scope-controls"><label class="scope-search"><span class="sr-only">Rechercher</span><input type="search" placeholder="Client, formation ou formateur…" value="${escapeText(state.scopingSearch||'')}" oninput="scopingSearch(this.value)"></label><select aria-label="Filtrer les calls" onchange="scopingFilter(this.value)">${[['all','Tous les statuts'],['todo','À planifier'],['pending','À confirmer avec le client'],['confirmed','Confirmés'],['done','Réalisés'],['due','Urgents · J-14']].map(([v,label])=>`<option value="${v}" ${filter===v?'selected':''}>${label}</option>`).join('')}</select></div><div class="scope-items">${filtered.map(({f,record,client,trainer,date})=>{
  const days=daysBefore(date),isUrgent=statusOf(f,record)==='due';const active=state.scopingSelected===f.id;
  return `<button class="scope-item ${active?'active':''}" onclick="scopingSelect('${escapeText(f.id)}')"><div class="scope-itemtop"><strong>${escapeText(client.name)}</strong>${markupPill(record.status)}</div><div class="scope-itemtitle">${escapeText(f.title)}</div><div class="scope-itemmeta"><span>${scopeIcon("calendar",14)} ${fmt(date)}${days!==null&&days>=0?` · J-${days}`:''}</span><span>${scopeIcon("profile",14)} ${escapeText(trainer?.name||'Formateur à staffer')}</span></div>${isUrgent?`<span class="scope-urgent">${scopeIcon("alert",14)} Cadrage à prioriser</span>`:''}<span class="scope-itemgo">Voir le cadrage ${scopeIcon("chevron",14)}</span></button>`}).join('')||'<p class="scope-empty">Aucun dossier pour ce filtre.</p>'}</div></section>`;
 }
@@ -130,22 +158,22 @@ function contactMarkup(f){
  <p class="scope-help">Les données viennent de la fiche Client du Hub. Aucune modification locale ne crée de contact distinct.</p></div>`;
 }
 
-function scopingMessageText(f,r){
- const c=clientRecord(f),contact=clientContact(f),hello=contact.name?' '+contact.name.split(/\s+/)[0]:'';
- return `Bonjour${hello}\n\nPour préparer au mieux votre formation « ${f.title} », nous vous proposons un petit call de cadrage de ${r.duration} min avec votre formateur.\n\nVoici quelques créneaux possibles :\n${r.proposals.map(s=>`• ${fmt(s.date)} · ${s.start}–${s.end}`).join('\n')}\n\nQuel créneau vous conviendrait le mieux ?\n\nMerci et belle journée !\nL’équipe Certif-IA`;
-}
 function availabilityMarkup(f,r){
  const trainer=formTrainer(f),mode=calendarMode(trainer),list=slotsFor(f,r,14),from=state.scopingStartDate||localDate();
- return `<div class="scope-sectionhead"><h3>Trouver un créneau</h3><small>Choisissez une date de départ</small></div>
+ const frozen=['confirmed','done','cancelled'].includes(r.status);
+ return `<div class="scope-sectionhead"><h3>Disponibilités du formateur</h3><small>Sélectionnez les créneaux à proposer au client</small></div>
  <div class="scope-availabilitytop"><span class="scope-availability ${mode.kind}">${escapeText(mode.label)}</span>
- <label class="scope-inline">À partir du <input class="scope-date-picker" type="date" value="${escapeText(from)}" min="${localDate()}" onchange="scopingSetStartDate(this.value)"></label>
- <label class="scope-inline">Durée <select id="scope-duration" onchange="scopingDuration(this.value)">${[15,30,45,60].map(n=>`<option ${r.duration===n?'selected':''} value="${n}">${n} min</option>`).join('')}</select></label></div>
- ${!trainer?'<p class="scope-warning">Aucun formateur confirmé. Affectez d’abord le formateur depuis Staffing assisté.</p><button class="secondary tiny" onclick="go(\'staffing\')">Ouvrir Staffing</button>':`<p class="scope-help">Les horaires déclarés sont indicatifs. Seuls les conflits connus sont bloquants, les calendriers non connectés restent non vérifiés.</p>
- <div class="scope-slotlist">${(state.scopingSlotsExpanded?list:list.slice(0,6)).map(slot=>`<button class="scope-slot" onclick="scopingChooseSlot('${slot.date}','${slot.start}','${slot.end}')"><span class="scope-slotdate"><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end}</small></span><span class="scope-slotstatus ${slot.mode}">${escapeText(slot.label)}</span><span class="scope-slotarrow">${scopeIcon("plus",16)}</span></button>`).join('')||'<p class="scope-empty">Aucun créneau sans conflit sur la période choisie.</p>'}</div>${list.length>6?`<button type="button" class="secondary tiny scope-see-more" aria-expanded="${Boolean(state.scopingSlotsExpanded)}" onclick="scopingToggleMoreSlots()">${state.scopingSlotsExpanded?"Voir moins":"Voir plus"} ${scopeIcon("chevron",15)} ${state.scopingSlotsExpanded?"":`(${list.length-6} autres)`}</button>`:""}`}
- ${r.proposals.length?`<div class="scope-proposals"><strong>Créneaux proposés (${r.proposals.length})</strong>
- ${r.proposals.map((slot,i)=>`<div><span>${fmt(slot.date)} · ${slot.start}–${slot.end}${slot.trainerAccepted?' · Accepté par le formateur':slot.trainerDeclined?' · Refusé par le formateur':''}</span><button class="scope-icon-button" onclick="scopingRemoveSlot(${i})" aria-label="Retirer ce créneau">×</button></div>`).join('')}</div>
- <div class="scope-smart-message"><div><strong>${scopeIcon("message",17)} Message prêt à envoyer</strong><p>Une proposition sympa, prête à copier comme pour le staffing WhatsApp.</p></div><div class="scope-message-preview">${escapeText(scopingMessageText(f,r))}</div><button class="primary tiny" onclick="scopingCopyMessage()">${scopeIcon("copy",15)} Copier le message</button></div>`:''}
- ${r.trainerSuggested?.length?`<div class="scope-proposals"><strong>Autres propositions du formateur</strong>${r.trainerSuggested.map((slot,i)=>`<div><span>${fmt(slot.date)} · ${slot.start}–${slot.end}</span><button class="secondary tiny" onclick="scopingAddTrainerSuggestion(${i})">Ajouter aux propositions</button></div>`).join('')}</div>`:''}`;
+ <label class="scope-inline">À partir du <input class="scope-date-picker" type="date" value="${escapeText(from)}" min="${localDate()}" onchange="scopingSetStartDate(this.value)" ${frozen?'disabled':''}></label>
+ <label class="scope-inline">Durée <select id="scope-duration" onchange="scopingDuration(this.value)" ${frozen?'disabled':''}>${[15,30,45,60].map(n=>`<option ${r.duration===n?'selected':''} value="${n}">${n} min</option>`).join('')}</select></label></div>
+ ${!trainer?'<p class="scope-warning">Aucun formateur confirmé. Affectez d’abord le formateur depuis Staffing assisté.</p><button class="secondary tiny" onclick="go(\'staffing\')">Ouvrir Staffing</button>':
+ `<p class="scope-help">Créneaux issus des disponibilités déclarées ou vérifiées du formateur. Les horaires inconnus ou simulés ne sont pas proposés comme disponibles.</p>
+ ${frozen?'<p class="scope-success">Le créneau du call est déjà confirmé. Consultez le suivi.</p>':`<div class="scope-slotlist">${(state.scopingSlotsExpanded?list:list.slice(0,6)).map(slot=>{
+ const selected=r.proposals.some(p=>p.date===slot.date&&p.start===slot.start&&p.end===slot.end);
+ return `<button class="scope-slot ${selected?'scope-slot-selected':''}" aria-pressed="${selected}" onclick="scopingChooseSlot('${slot.date}','${slot.start}','${slot.end}')"><span class="scope-slotdate"><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end}</small></span><span class="scope-slotstatus ${slot.mode}">${escapeText(slot.label)}</span><span class="scope-slotarrow">${scopeIcon(selected?'check':'plus',16)}</span></button>`}).join('')||'<p class="scope-empty">Aucune disponibilité déclarée ou vérifiée sur cette période. Demandez au formateur de compléter ses disponibilités dans son agenda.</p>'}</div>
+ ${list.length>6?`<button type="button" class="secondary tiny scope-see-more" aria-expanded="${Boolean(state.scopingSlotsExpanded)}" onclick="scopingToggleMoreSlots()">${state.scopingSlotsExpanded?'Voir moins':'Voir plus'} ${scopeIcon('chevron',15)}</button>`:''}`}`}
+ ${r.proposals.length?`<div class="scope-proposals"><strong>Créneaux retenus pour l'appel client (${r.proposals.length})</strong>
+ ${r.proposals.map((slot,i)=>`<div><span>${fmt(slot.date)} · ${slot.start}–${slot.end}</span>${frozen?'':`<button class="scope-icon-button" onclick="scopingRemoveSlot(${i})" aria-label="Retirer ce créneau">×</button>`}</div>`).join('')}</div>
+ ${!frozen?'<button class="primary scope-next-step" onclick="scopingSetTab(\'follow\')">Étape suivante : appeler le client</button>':''}`:''}`;
 }
 
 function scopeDocumentUrl(url){
@@ -185,10 +213,19 @@ function summaryMarkup(f,r){const trainer=formTrainer(f),client=clientRecord(f),
  return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${dates[0]?.people||'—'}</strong></div><div><span>Jalon J-14</span><strong>${days===null?'À préciser':days<=14&&r.status==='todo'?'À traiter':'Suivi actif'}</strong></div></div><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
 }
 function scheduleMarkup(r){
- return `<div class="scope-sectionhead"><h3>Confirmation du créneau</h3><small>Choisissez parmi les créneaux proposés</small></div>
- ${r.proposals.length?`<div class="scope-confirm-options">${r.proposals.map((slot,i)=>`<label class="scope-confirm-option"><input type="radio" name="scope-confirm-choice" value="${i}" ${r.confirmedProposalIndex===i||r.confirmedProposalIndex==null&&i===0?'checked':''}><span><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end}${slot.trainerAccepted?' · Accepté par le formateur':slot.trainerDeclined?' · Refusé par le formateur':' · Réponse formateur à vérifier'}</small></span></label>`).join('')}</div><div class="scope-actionrow"><button class="primary" onclick="scopingConfirm()">Valider ce créneau</button></div>`:'<p class="scope-empty">Ajoutez des créneaux proposés pour pouvoir en confirmer un.</p>'}
- ${r.status==='confirmed'?`<p class="scope-success">Confirmé le ${fmt(r.date)} de ${r.start} à ${r.end} · confirmation locale</p>`:''}
- <p class="scope-help">Aucune invitation n'est envoyée automatiquement. Vérifiez l'accord du client et du formateur avant validation.</p>`;
+ if(['confirmed','done'].includes(r.status)){
+  return `<div class="scope-sectionhead"><h3>Créneau confirmé</h3><small>Choix du client</small></div>
+   <p class="scope-success">${fmt(r.date)} · ${r.start}–${r.end}</p>
+   <p class="scope-help">La confirmation a été enregistrée dans le Hub et une notification interne destinée au formateur a été créée dans cette démonstration locale. Aucun push distant n'est envoyé.</p>`;
+ }
+ return `<div class="scope-sectionhead"><h3>Valider avec le client</h3><small>Après l'appel téléphonique</small></div>
+ ${r.proposals.length?`<div class="scope-confirm-options">${r.proposals.map((slot,i)=>`<label class="scope-confirm-option">
+ <input type="radio" name="scope-confirm-choice" value="${i}" ${r.confirmedProposalIndex===i||r.confirmedProposalIndex==null&&i===0?'checked':''}>
+ <span><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end} · ${escapeText(slot.label||'Disponible selon le formateur')}</small></span></label>`).join('')}</div>
+ <label class="scope-client-check"><input type="checkbox" id="scope-client-agreed"><span>J'ai appelé le client et obtenu son accord pour le créneau sélectionné.</span></label>
+ <div class="scope-actionrow"><button class="primary" onclick="scopingConfirm()">Valider le créneau confirmé avec le client</button></div>
+ <p class="scope-help">Cette validation conservera un seul créneau et créera une notification dans l'espace Formateur du Hub (démonstration locale, sans push externe).</p>`:
+ '<p class="scope-empty">Sélectionnez d’abord des disponibilités du formateur dans l’onglet Planifier.</p>'}`;
 }
 
 function notesMarkup(f,r){
@@ -264,28 +301,26 @@ window.downloadScopingNote=async (formationId,trainerId)=>{
 };
 
 function detailMarkup(f,r){
- const tabs=[['plan','Planifier'],['follow','Suivi'],['prep','Préparer'],['notes','Compte rendu']];
- const active=state.scopingDetailTab|| (r.status==='pending'||r.status==='confirmed'?'follow':'plan');
- const responded=r.proposals.filter(p=>p.trainerAccepted||p.trainerDeclined).length;
- const accepted=r.proposals.filter(p=>p.trainerAccepted).length;
- const next=r.status==='todo'?'Choisir des créneaux':r.status==='pending'?(accepted?'Confirmer un créneau':'Attendre la réponse du formateur'):r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
+ const tabs=[['plan','Planifier'],['follow','Confirmer'],['prep','Préparer'],['notes','Compte rendu']];
+ const active=state.scopingDetailTab||(r.status==='pending'?'follow':'plan');
+ const next=r.status==='todo'?'Choisir des disponibilités du formateur':r.status==='pending'?'Appeler le client et confirmer son choix':r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
  return `<section class="scope-detail card">
  <button type="button" class="scope-back-mobile" onclick="scopingBackToList()">${scopeIcon('chevron',16)} Tous les calls</button>
  ${summaryMarkup(f,r)}
- <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.proposals.length} proposition(s) · ${responded} réponse(s) · ${accepted} acceptée(s)</small></div>
+ <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.status==='confirmed'?'Un seul créneau validé':r.proposals.length+' disponibilité(s) sélectionnée(s) · client à contacter'}</small></div>
  <div class="scope-v3-tabs" role="tablist" aria-label="Étapes du cadrage">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${active===key}" class="${active===key?'active':''}" onclick="scopingSetTab('${key}')">${label}</button>`).join('')}</div>
  <div class="scope-content scope-v3-content">
- ${active==='plan'?`<section>${contactMarkup(f)}</section><section>${availabilityMarkup(f,r)}</section>`:''}
- ${active==='follow'?`<section><div class="scope-sectionhead"><h3>Suivi des propositions</h3><small>${r.proposals.length} créneau(x) · ${responded} réponse(s)</small></div>
- <p class="scope-help">${r.status==='confirmed'?'Un créneau est confirmé.':accepted?'Le formateur a accepté un créneau. Il reste à le confirmer.':r.proposals.length?(r.sentAt?'Propositions transmises (déclaration manuelle). Réponse attendue du formateur.':'Créneaux préparés, mais envoi non confirmé. Utilisez « Déclarer l’envoi » après avoir transmis les propositions.'):'Aucune proposition préparée.'}</p>
+ ${active==='plan'?`<section>${availabilityMarkup(f,r)}</section>`:''}
+ ${active==='follow'?`<section><div class="scope-sectionhead"><h3>Contacter le client</h3><small>Étape téléphonique</small></div>
+ <p class="scope-help">Appelez le client avec les créneaux sélectionnés, puis confirmez ci-dessous le seul créneau retenu.</p>
+ ${contactMarkup(f)}
  ${scheduleMarkup(r)}
- ${r.status==='pending'&&r.proposals.length&&!r.sentAt?`<div class="scope-follow-nudge"><div><strong>Propositions prêtes</strong><p>La copie du message ne prouve pas son envoi. Confirmez-le manuellement une fois le formateur contacté.</p></div><button class="primary" onclick="scopingDeclareSent()">Déclarer l’envoi</button></div>`:''}
- ${r.status==='pending'&&r.proposals.length&&r.sentAt&&!accepted?`<div class="scope-follow-nudge"><div><strong>Une réponse manque ?</strong><p>Préparez un rappel à transmettre au formateur. Aucune notification push n’est connectée.</p></div><button type="button" class="secondary" onclick="scopingRemind()">${scopeIcon('send',16)} Préparer une relance</button></div>`:''}
  </section>${historyMarkup(r)}`:''}
  ${active==='prep'?`<section>${documentsMarkup(f)}</section>${scopingNotePanel(f.id)}`:''}
  ${active==='notes'?`<section>${notesMarkup(f,r)}</section>${historyMarkup(r)}`:''}
  </div></section>`;
 }
+
 function scopeFocusDetailOnMobile(){
  if(typeof window==='undefined'||!window.matchMedia?.('(max-width:740px)').matches)return;
  window.scrollTo({top:0,behavior:'auto'});
@@ -298,8 +333,6 @@ function persist(d,text){d.r.history.push({at:new Date().toISOString(),text});ca
 function notify(text){if(typeof flash==='function')flash(text);}
 window.scopingBackToList=()=>{state.scopingMobileDetail=false;render();scopeFocusDetailOnMobile()};
 window.scopingSetTab=tab=>{if(!['plan','follow','prep','notes'].includes(tab))return;state.scopingDetailTab=tab;render();scopeFocusDetailOnMobile()};
-window.scopingDeclareSent=()=>{const d=getSelected();if(!d||d.r.status!=='pending'||!d.r.proposals.length)return; if(!window.confirm('Confirmer que les propositions ont réellement été transmises au formateur ?'))return;d.r.sentAt=new Date().toISOString();persist(d,'Transmission des propositions déclarée par l’AMO (manuelle, aucun envoi automatique)')};
-window.scopingRemind=()=>{const d=getSelected();if(!d||d.r.status!=='pending'||!d.r.proposals.length||!d.r.sentAt)return;const trainer=formTrainer(d.f);const msg='Bonjour '+(trainer?.name?.split(' ')[0]||'')+', les propositions de créneaux pour le call de cadrage '+clientRecord(d.f).name+' attendent votre réponse. Peux-tu consulter ton espace Certif-IA ?';if(navigator.clipboard?.writeText){navigator.clipboard.writeText(msg).then(()=>notify('Relance copiée · aucun push envoyé')).catch(()=>notify('Copie indisponible'))}else notify(msg+' · Aucun push envoyé')};
 window.amoScopingStatus=id=>callStore.read(id)?.status||'todo';
 window.openAmoScoping=id=>{
  if(state.role!=='amo'||!formations.some(f=>f.id===id))return;
@@ -313,24 +346,50 @@ window.scopingToggleMoreSlots=()=>{state.scopingSlotsExpanded=!state.scopingSlot
 window.scopingDuration=n=>{const d=getSelected();if(!d||![15,30,45,60].includes(Number(n)))return;d.r.duration=Number(n);state.scopingSlotsExpanded=false;callStore.write(d.r);render()};
 window.scopingSaveContact=()=>notify('Modifiez les coordonnées depuis la fiche Client : elles apparaîtront ici automatiquement.');
 
-window.scopingChooseSlot=(date,start,end)=>{const d=getSelected();if(!d)return;if(['confirmed','done','cancelled'].includes(d.r.status))return notify('Ce call est clôturé ou confirmé.');const slot=slotsFor(d.f,d.r,14).find(x=>x.date===date&&x.start===start&&x.end===end);if(!slot)return notify('Créneau occupé ou devenu indisponible.');if(d.r.proposals.some(x=>x.date===date&&x.start===start))return notify('Créneau déjà sélectionné.');d.r.proposals.push(slot);d.r.sentAt=null;if(!d.r.date){d.r.date=date;d.r.start=start;d.r.end=end;}d.r.status='pending';persist(d,'Proposition de créneau préparée : '+fmt(date)+' '+start+'–'+end)};
-window.scopingRemoveSlot=i=>{const d=getSelected();if(!d||!d.r.proposals[i]||['confirmed','done','cancelled'].includes(d.r.status))return;d.r.proposals.splice(i,1);d.r.sentAt=null;if(!d.r.proposals.length&&d.r.status==='pending')d.r.status='todo';persist(d,'Créneau proposé retiré')};
-window.scopingCopyMessage=()=>{const d=getSelected();if(!d||!d.r.proposals.length)return;
- const msg=scopingMessageText(d.f,d.r);
- if(navigator.clipboard?.writeText)navigator.clipboard.writeText(msg).then(()=>notify('Message prêt à coller · aucun envoi effectué')).catch(()=>notify('Copie indisponible'));
- else{const box=document.createElement('textarea');box.value=msg;document.body.append(box);box.select();try{document.execCommand('copy');notify('Message copié')}catch(e){notify('Copie indisponible')}box.remove()}
+window.scopingChooseSlot=(date,start,end)=>{
+ const d=getSelected();if(!d||['confirmed','done','cancelled'].includes(d.r.status))return;
+ const index=d.r.proposals.findIndex(p=>p.date===date&&p.start===start&&p.end===end);
+ if(index>=0){d.r.proposals.splice(index,1);if(!d.r.proposals.length)d.r.status='todo';return persist(d,'Disponibilité retirée de la sélection');}
+ const slot=slotsFor(d.f,d.r,14).find(x=>x.date===date&&x.start===start&&x.end===end);
+ if(!slot)return notify('Ce créneau n’est plus disponible selon l’agenda du formateur.');
+ if(d.r.proposals.length>=6)return notify('Sélectionnez au maximum six créneaux.');
+ d.r.proposals.push(slot);d.r.status='pending';d.r.clientResponse='unknown';
+ persist(d,'Disponibilité sélectionnée pour appeler le client : '+fmt(date)+' '+start+'–'+end);
 };
-
-window.scopingConfirm=()=>{const d=getSelected();if(!d||d.r.status!=='pending')return;
+window.scopingRemoveSlot=i=>{
+ const d=getSelected();if(!d||!d.r.proposals[i]||['confirmed','done','cancelled'].includes(d.r.status))return;
+ d.r.proposals.splice(i,1);if(!d.r.proposals.length)d.r.status='todo';
+ persist(d,'Disponibilité retirée de la sélection');
+};
+window.scopingConfirm=()=>{
+ const d=getSelected();if(!d||d.r.status!=='pending')return;
+ if(!document.getElementById('scope-client-agreed')?.checked)return notify('Confirmez d’abord que le client a accepté ce créneau par téléphone.');
  const selected=document.querySelector('input[name="scope-confirm-choice"]:checked');
- const index=Number(selected?.value);const slot=selected&&d.r.proposals[index];
- if(!slot)return notify('Sélectionnez un créneau parmi les propositions.');
- if(slot.trainerDeclined)return notify('Ce créneau a été refusé par le formateur.');
- if(!slot.trainerAccepted)return notify('Le formateur doit d’abord accepter ce créneau dans son espace.');
+ const index=Number(selected?.value),slot=selected&&d.r.proposals[index];
+ if(!slot)return notify('Sélectionnez le créneau accepté par le client.');
  if(slot.date<localDate())return notify('Le créneau choisi est passé.');
- const trainer=formTrainer(d.f);if(!trainer||(slot.respondedBy!=null&&slot.respondedBy!==trainer.id)||trainerBusy(trainer,slot.date,slot.start,slot.end,d.f.id))return notify('Le créneau est désormais occupé.');
- d.r.date=slot.date;d.r.start=slot.start;d.r.end=slot.end;d.r.confirmedProposalIndex=index;d.r.status='confirmed';d.r.trainerId=trainer.id;
- persist(d,'Créneau validé : '+fmt(slot.date)+' · '+slot.start+'–'+slot.end+' (aucune invitation envoyée)');
+ const trainer=formTrainer(d.f);
+ if(!trainer||trainer.id!==slot.trainerId)return notify('Le formateur affecté a changé : sélectionnez de nouvelles disponibilités.');
+ if(trainerBusy(trainer,slot.date,slot.start,slot.end,d.f.id))return notify('Ce créneau vient d’être occupé. Choisissez-en un autre.');
+ const check=window.agendaV2Check?.({date:slot.date,start:slot.start,end:slot.end},trainer.id,{ignoreCall:d.f.id});
+ if(!check||!['verified','preference'].includes(check.state))return notify('La disponibilité du formateur n’est plus déclarée ou vérifiée.');
+ if(!window.confirm('Valider définitivement ce créneau avec le client ? Le formateur recevra une notification interne dans cette démonstration locale.'))return;
+ d.r.date=slot.date;d.r.start=slot.start;d.r.end=slot.end;d.r.confirmedProposalIndex=0;
+ d.r.proposals=[{...slot,trainerAccepted:true,respondedBy:trainer.id}];
+ d.r.status='confirmed';d.r.trainerId=trainer.id;d.r.clientResponse='accepted';
+ d.r.clientConfirmedAt=new Date().toISOString();
+ const event=['scoping-confirmed',d.f.id,slot.date,slot.start].join(':');
+ db.operationalNotices ||= {};
+ const recipient='trainer-'+trainer.id;
+ const inbox=db.operationalNotices[recipient] ||= {};
+ if(!inbox[event])inbox[event]={
+   event,type:'action',title:'Call de cadrage confirmé',
+   detail:clientRecord(d.f).name+' · '+fmt(slot.date)+' · '+slot.start+'–'+slot.end,
+   target:['scoping',d.f.id],at:d.r.clientConfirmedAt,read:false
+ };
+ persist(d,'Accord du client confirmé : '+fmt(slot.date)+' · '+slot.start+'–'+slot.end+
+   ' · notification interne créée pour le formateur (données locales, aucun push externe)');
+ notify('Créneau confirmé · notification interne créée dans cette démo locale');
 };
 
 window.scopingMarkDone=()=>{const d=getSelected();if(!d)return;if(d.r.status!=='confirmed')return notify('Confirmez d’abord la date du call.');d.r.status='done';persist(d,'Call marqué comme réalisé')};
@@ -371,31 +430,37 @@ window.scopingAddTrainerSuggestion=i=>{const d=getSelected();if(!d||!['todo','pe
 };
 
 function trainerCalls(id){
- return allCalls().filter(x=>(x.record.trainerId??x.trainer?.id)===id&&x.record.status!=='cancelled');
+ return allCalls().filter(x=>(x.record.trainerId??x.trainer?.id)===id&&['confirmed','done'].includes(x.record.status));
 }
 function getTrainerCall(){
  if(state.role!=='formateur')return null;
  const all=trainerCalls(state.trainerId);
- const chosen=all.find(x=>x.f.id===state.scopingTrainerSelected)||all[0];
- return chosen||null;
+ return all.find(x=>x.f.id===state.scopingTrainerSelected)||all[0]||null;
 }
 function trainerCallPage(){
  const assigned=trainerCalls(state.trainerId);
- const pending=assigned.filter(x=>x.record.status==='pending').length;
- const confirmed=assigned.filter(x=>x.record.status==='confirmed').length;
  const selected=getTrainerCall();
- return `<div class="scope-root scope-trainer-root"><header class="scope-hero"><div><span class="scope-eyebrow">ESPACE FORMATEUR</span><h1>Mes calls de cadrage<span>.</span></h1><p>Consultez les propositions de créneaux, acceptez une disponibilité ou suggérez une autre date.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>
- <div class="scope-statgrid"><div class="scope-stat"><span>À répondre</span><strong>${pending}</strong><small>Propositions de call</small></div><div class="scope-stat"><span>Confirmés</span><strong>${confirmed}</strong><small>Calls planifiés</small></div></div>
- <div class="scope-layout"><section class="scope-list card"><div class="scope-listhead"><h2>Mes formations</h2><span>${assigned.length} dossier(s)</span></div><div class="scope-items">${assigned.map(({f,record,client,date})=>`<button class="scope-item ${f.id===selected?.f.id?'active':''}" onclick="scopingTrainerSelect('${escapeText(f.id)}')"><div class="scope-itemtop"><strong>${escapeText(client.name)}</strong>${markupPill(record.status)}</div><div class="scope-itemtitle">${escapeText(f.title)}</div><div class="scope-itemmeta">${scopeIcon("calendar",15)} Formation : ${fmt(date)}</div><span class="scope-itemgo">Voir les créneaux ${scopeIcon("chevron",14)}</span></button>`).join('')||'<p class="scope-empty">Aucun call de cadrage associé à vos missions.</p>'}</div></section>
- ${selected?`<section class="scope-detail card"><div class="scope-detailtitle"><div><span class="scope-eyebrow">PROPOSITIONS DE CALL</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div><div class="scope-content"><section><div class="scope-sectionhead"><h3>Créneaux proposés par l'AMO</h3><small>${selected.record.proposals.length} proposition(s)</small></div>
- <p class="scope-help">Indiquez le créneau qui vous convient. L'AMO devra ensuite confirmer avec le client.</p>
- <div class="scope-trainer-options">${selected.record.proposals.map((slot,i)=>`<div class="scope-trainer-option"><div><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end}</small><span>${slot.trainerAccepted?'Accepté':slot.trainerDeclined?'Refusé':'En attente de réponse'}</span></div><div class="scope-actionrow"><button class="primary tiny" ${selected.record.status!=='pending'||slot.date<localDate()?'disabled':''} onclick="scopingTrainerRespond(${i},true)">Accepter</button><button class="secondary tiny" ${selected.record.status!=='pending'||slot.date<localDate()?'disabled':''} onclick="scopingTrainerRespond(${i},false)">Refuser</button></div></div>`).join('')||'<p class="scope-empty">Aucun créneau proposé pour le moment.</p>'}</div></section>
- ${['todo','pending'].includes(selected.record.status)?`<section><div class="scope-sectionhead"><h3>Proposer une autre disponibilité</h3><small>Si aucune proposition ne convient</small></div><div class="scope-trainer-alternative"><label class="scope-field"><span>Date</span><input type="date" id="scope-alt-date" min="${localDate()}"></label><label class="scope-field"><span>Début</span><input type="time" id="scope-alt-start" value="10:00"></label><label class="scope-field"><span>Fin</span><input type="time" id="scope-alt-end" value="10:30"></label><button class="secondary" onclick="scopingTrainerSuggest()">Soumettre à l'AMO</button></div></section>`:''}
- ${selected.record.status==='confirmed'?`<section class="scope-success">Call confirmé le ${fmt(selected.record.date)} à ${selected.record.start}</section>`:''}
- ${scopingNotePanel(selected.f.id,true)}</div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochaines propositions de calls apparaîtront ici.</p></section>'}</div>
- <p class="scope-footnote">Réponses enregistrées dans cette démonstration locale. Une synchronisation backend sera nécessaire pour partager les réponses entre plusieurs comptes et appareils.</p></div>`;
+ const confirmed=assigned.filter(x=>x.record.status==='confirmed').length;
+ return `<div class="scope-root scope-trainer-root ${state.scopingTrainerMobileDetail?'scope-v3-detail-open':''}">
+ <header class="scope-hero"><div><span class="scope-eyebrow">ESPACE FORMATEUR</span><h1>Call de cadrage<span>.</span></h1>
+ <p>Retrouvez uniquement les créneaux confirmés avec les clients. Vos disponibilités se gèrent depuis votre agenda.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>
+ <div class="scope-statgrid"><div class="scope-stat"><span>Confirmés</span><strong>${confirmed}</strong><small>Calls à venir</small></div>
+ <div class="scope-stat"><span>Réalisés</span><strong>${assigned.filter(x=>x.record.status==='done').length}</strong><small>Calls passés</small></div></div>
+ <div class="scope-layout"><section class="scope-list card"><div class="scope-listhead"><h2>Mes calls confirmés</h2><span>${assigned.length} dossier(s)</span></div>
+ <div class="scope-items">${assigned.map(({f,record,client,date})=>`<button class="scope-item ${f.id===selected?.f.id?'active':''}" onclick="scopingTrainerSelect('${escapeText(f.id)}')">
+ <div class="scope-itemtop"><strong>${escapeText(client.name)}</strong>${markupPill(record.status)}</div>
+ <div class="scope-itemtitle">${escapeText(f.title)}</div><div class="scope-itemmeta">${scopeIcon('calendar',15)} ${fmt(record.date)} · ${record.start}–${record.end}</div>
+ <span class="scope-itemgo">Consulter le call ${scopeIcon('chevron',14)}</span></button>`).join('')||'<p class="scope-empty">Aucun call confirmé pour le moment. Complétez vos disponibilités dans votre agenda pour permettre à l’AMO de vous proposer un call.</p>'}</div></section>
+ ${selected?`<section class="scope-detail card">
+ <button type="button" class="scope-back-mobile" onclick="scopingTrainerBackToList()">${scopeIcon('chevron',16)} Mes calls</button>
+ <div class="scope-detailtitle"><div><span class="scope-eyebrow">CRÉNEAU CONFIRMÉ PAR LE CLIENT</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div>
+ <div class="scope-content"><section><p class="scope-success">Call confirmé le ${fmt(selected.record.date)} de ${selected.record.start} à ${selected.record.end}</p>
+ <p class="scope-help">Le créneau a été retenu par l’AMO après son appel au client. Cette confirmation est enregistrée dans la démonstration locale ; aucun push externe n’a été envoyé.</p></section>
+ ${scopingNotePanel(selected.f.id,true)}</div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
+ <p class="scope-footnote">Données de démonstration locales : une synchronisation serveur sera nécessaire pour partager les confirmations entre appareils et envoyer de vraies notifications.</p></div>`;
 }
-window.scopingTrainerSelect=id=>{if(state.role!=='formateur')return;state.scopingTrainerSelected=id;render();scopeFocusDetailOnMobile()};
+window.scopingTrainerSelect=id=>{if(state.role!=='formateur'||!trainerCalls(state.trainerId).some(x=>x.f.id===id))return;state.scopingTrainerSelected=id;state.scopingTrainerMobileDetail=true;render();scopeFocusDetailOnMobile()};
+window.scopingTrainerBackToList=()=>{state.scopingTrainerMobileDetail=false;render();scopeFocusDetailOnMobile()};
 window.scopingTrainerRespond=(index,yes)=>{const current=getTrainerCall();if(!current)return;const r=current.record,slot=r.proposals[index];if(!slot||r.status!=='pending'||slot.date<localDate()||typeof yes!=='boolean')return;
  if(yes&&trainerBusy(current.trainer,slot.date,slot.start,slot.end,current.f.id))return notify('Créneau désormais occupé.');
  slot.trainerAccepted=yes;slot.trainerDeclined=!yes;slot.respondedBy=state.trainerId;
