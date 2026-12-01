@@ -306,7 +306,7 @@ window.downloadScopingNote=async (formationId,trainerId)=>{
 
 function detailMarkup(f,r){
  const tabs=[['plan','Planifier'],['follow','Confirmer'],['prep','Préparer'],['notes','Compte rendu']];
- const active=state.scopingDetailTab||(r.status==='pending'?'follow':'plan');
+ const active=state.scopingDetailTab||(r.status==='done'?'notes':r.status==='confirmed'?'prep':r.status==='pending'?'follow':'plan');
  const next=r.status==='todo'?'Choisir des disponibilités du formateur':r.status==='pending'?'Appeler le client et confirmer son choix':r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
  return `<section class="scope-detail card">
  <button type="button" class="scope-back-mobile" onclick="scopingBackToList()">${scopeIcon('chevron',16)} Tous les calls</button>
@@ -340,10 +340,10 @@ window.scopingSetTab=tab=>{if(!['plan','follow','prep','notes'].includes(tab))re
 window.amoScopingStatus=id=>callStore.read(id)?.status||'todo';
 window.openAmoScoping=id=>{
  if(state.role!=='amo'||!formations.some(f=>f.id===id))return;
- state.scopingSearch='';state.scopingFilter='all';state.scopingSelected=id;state.scopingSlotsExpanded=false;state.scopingMobileDetail=true;state.scopingDetailTab='follow';
+ state.scopingSearch='';state.scopingFilter='all';state.scopingSelected=id;state.scopingSlotsExpanded=false;state.scopingMobileDetail=true;const record=callFor(formations.find(f=>f.id===id));state.scopingDetailTab=record.status==='done'?'notes':record.status==='confirmed'?'prep':record.status==='pending'?'follow':'plan';
  go(PAGE);scopeFocusDetailOnMobile();
 };
-window.scopingSelect=id=>{if(!formations.some(f=>f.id===id))return;state.scopingSelected=id;state.scopingSlotsExpanded=false;state.scopingMobileDetail=true;const r=callFor(formations.find(f=>f.id===id));state.scopingDetailTab=r.status==='todo'?'plan':'follow';render();scopeFocusDetailOnMobile();};
+window.scopingSelect=id=>{if(!formations.some(f=>f.id===id))return;state.scopingSelected=id;state.scopingSlotsExpanded=false;state.scopingMobileDetail=true;const r=callFor(formations.find(f=>f.id===id));state.scopingDetailTab=r.status==='done'?'notes':r.status==='confirmed'?'prep':r.status==='pending'?'follow':'plan';render();scopeFocusDetailOnMobile();};
 window.scopingSearch=v=>{state.scopingSearch=v;const el=document.activeElement;const pos=el?.selectionStart;render();const input=document.querySelector('.scope-search input');if(input){input.focus();try{input.setSelectionRange(pos,pos)}catch(e){}}};
 window.scopingFilter=v=>{state.scopingFilter=v;render()};
 window.scopingToggleMoreSlots=()=>{state.scopingSlotsExpanded=!state.scopingSlotsExpanded;render()};
