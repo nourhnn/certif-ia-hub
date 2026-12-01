@@ -412,12 +412,36 @@ window.scopingSaveNotes=()=>{const d=getSelected();if(!d)return;
  d.r.notes=document.getElementById('scope-notes')?.value||'';
  d.r.hubspotSync='not-configured';persist(d,'Brouillon du compte rendu enregistré · synchronisation HubSpot non configurée');
 };
-window.scopingCopyHubspotNote=()=>{const d=getSelected();if(!d)return;
+window.scopingCopyHubspotNote=async ()=>{
+ const d=getSelected();if(!d)return;
  const value=document.getElementById('scope-notes')?.value||'';
- if(!value.trim())return notify('Renseignez le compte rendu avant de le copier.');
- const note=`Compte rendu de cadrage · ${clientRecord(d.f).name} · ${d.f.title}\n\n${value}`;
- if(navigator.clipboard?.writeText)navigator.clipboard.writeText(note).then(()=>notify('Compte rendu copié pour HubSpot · pas encore synchronisé')).catch(()=>notify('Copie impossible'));
- else{const box=document.createElement('textarea');box.value=note;document.body.append(box);box.select();try{document.execCommand('copy');notify('Compte rendu copié')}catch(e){notify('Copie impossible')}box.remove()}
+ const trainer=formTrainer(d.f);
+ let attachment='';
+ if(trainer){
+  try{
+   const record=await documentStorage('readonly',files=>files.get(scopingNoteKey(d.f.id,trainer.id)));
+   if(record)attachment='Note du formateur à joindre dans HubSpot : '+record.name+
+     ' (déposée le '+DATE_FORMAT.format(new Date(record.at))+')';
+  }catch{
+   attachment='Note du formateur : vérifier le fichier déposé dans la rubrique Compte rendu.';
+  }
+ }
+ if(!value.trim()&&!attachment)return notify('Ajoutez une synthèse ou attendez le dépôt de la note du formateur.');
+ const note=['Compte rendu de cadrage · '+clientRecord(d.f).name+' · '+d.f.title,
+  'Date du call : '+fmt(d.r.date)+(d.r.start?' · '+d.r.start:''),
+  trainer?'Formateur : '+trainer.name:'',
+  value.trim()?'Synthèse AMO :\n'+value.trim():'',
+  attachment,
+  attachment?'Le fichier doit être téléchargé et ajouté manuellement comme pièce jointe dans HubSpot.':''
+ ].filter(Boolean).join('\n\n');
+ try{
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(note);
+  else{
+   const box=document.createElement('textarea');box.value=note;document.body.append(box);box.select();
+   const success=document.execCommand('copy');box.remove();if(!success)throw Error('copy refused');
+  }
+  notify(attachment?'Texte et référence du fichier copiés · pièce jointe à ajouter dans HubSpot':'Compte rendu copié pour HubSpot · aucune synchronisation automatique');
+ }catch{notify('Copie impossible dans ce navigateur.');}
 };
 window.scopingSetStartDate=value=>{if(!/^\d{4}-\d\d-\d\d$/.test(value)||value<localDate())return notify('Choisissez une date valide à partir d’aujourd’hui.');state.scopingStartDate=value;state.scopingSlotsExpanded=false;render()};
 window.scopingOpenDeliverable=(id,category)=>{if(state.role!=='amo'||!['AUDIT','CADRAGE'].includes(category))return;
