@@ -1,0 +1,150 @@
+/* Certif-IA Hub — interface foundations · iteration 1
+   Apple HIG principles: clarity, hierarchy, predictable interaction.
+   Visual identity remains Certif-IA; no change to routing or business logic. */
+:root[data-proposal] {
+  --cia-radius-card:18px;
+  --cia-radius-control:12px;
+  --cia-radius-sheet:25px;
+  --cia-ease:cubic-bezier(.22,1,.36,1);
+  --cia-focus:#9b79ff;
+  --cia-shadow:0 3px 14px rgba(37,24,68,.045);
+}
+:root[data-proposal][data-hub-tone="dark"] {
+  --cia-shadow:0 4px 18px rgba(0,0,0,.12);
+}
+:root[data-proposal] body {
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+:root[data-proposal] .main{max-width:1460px}
+:root[data-proposal] :is(.headline,.section-title,.scope-hero h1){
+  letter-spacing:-.035em;
+  text-wrap:balance;
+}
+:root[data-proposal] :is(.subtitle,.section-caption){line-height:1.55}
+:root[data-proposal] :is(.card,.trainer-card,.table-wrap,.agenda-shell,.ops-job,.ops-proposal,.ops-notice,.scope-list,.scope-detail){
+  border-radius:var(--cia-radius-card);
+  box-shadow:var(--cia-shadow);
+}
+:root[data-proposal] :is(.card,.trainer-card,.ops-job,.ops-proposal,.ops-notice) {
+  transition:border-color .2s var(--cia-ease),box-shadow .2s var(--cia-ease),transform .2s var(--cia-ease);
+}
+@media(hover:hover) and (pointer:fine){
+  :root[data-proposal] :is(.trainer-card,.ops-job,.ops-proposal,.click-row):hover{
+    border-color:var(--pd-accent,#7134f5);
+  }
+}
+:root[data-proposal] :is(button.primary,button.secondary,.btn,.ops-tabs button,.mobile-more-list button) {
+  border-radius:var(--cia-radius-control);
+  transition:background-color .2s var(--cia-ease),border-color .2s var(--cia-ease),color .2s var(--cia-ease),transform .2s var(--cia-ease);
+}
+:root[data-proposal] :is(button.primary,button.secondary,.btn):not(:disabled):active{
+  transform:scale(.985);
+}
+:root[data-proposal] :is(button,a,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid var(--cia-focus);
+  outline-offset:3px;
+}
+:root[data-proposal] :is(input,select,textarea,.field.search){
+  border-radius:var(--cia-radius-control);
+}
+:root[data-proposal] :is(.tbl th,.tbl td){line-height:1.45}
+:root[data-proposal] .table-wrap{overflow:auto}
+:root[data-proposal] .tbl thead th{
+  background:var(--pd-subtle,#f4f1fa);
+  color:var(--pd-muted,#777);
+  position:sticky;
+  top:0;
+  z-index:1;
+}
+:root[data-proposal] .tbl tbody tr{transition:background-color .15s var(--cia-ease)}
+:root[data-proposal] .ops-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+:root[data-proposal] .ops-tabs::-webkit-scrollbar{display:none}
+:root[data-proposal] .ops-tabs button{white-space:nowrap;flex-shrink:0}
+:root[data-proposal] :is(.modal,.mobile-more-sheet){border-radius:var(--cia-radius-sheet)}
+:root[data-proposal] .scope-hero{
+  border-radius:22px;
+  padding:clamp(18px,2.4vw,30px);
+}
+:root[data-proposal] .scope-stat{border-radius:16px}
+:root[data-proposal] .scope-item{border-radius:13px}
+:root[data-proposal] .scope-slotlist button{touch-action:manipulation}
+@media(max-width:800px){
+  :root[data-proposal] .main{padding-left:clamp(12px,3vw,22px);padding-right:clamp(12px,3vw,22px)}
+  :root[data-proposal] :is(.cards,.trainer-grid){gap:10px}
+  :root[data-proposal] .toolbar{align-items:stretch}
+  :root[data-proposal] .toolbar :is(input,select){min-width:0;max-width:100%}
+}
+@media(max-width:640px){
+  :root[data-proposal] {--cia-radius-card:17px;--cia-radius-control:12px}
+  :root[data-proposal] body{overscroll-behavior-x:none}
+  :root[data-proposal] .main{padding:17px 14px calc(100px + env(safe-area-inset-bottom,0px))}
+  :root[data-proposal] .headline{font-size:clamp(25px,7vw,34px);letter-spacing:-.05em}
+  :root[data-proposal] .subtitle{font-size:12px;margin-bottom:16px}
+  :root[data-proposal] .section-title{font-size:16px}
+  :root[data-proposal] :is(.card,.trainer-card){padding:15px}
+  :root[data-proposal] .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-proposal] :is(.cards,.trainer-grid,.two-col,.detail-grid){min-width:0}
+  :root[data-proposal] .mobile-app-head{
+    border-bottom:1px solid var(--pd-line,#e7e5f0);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+  }
+  :root[data-proposal] .mobile-head-center strong{letter-spacing:-.025em}
+  :root[data-proposal] .mobile-dock{
+    box-shadow:0 -7px 25px rgba(30,20,65,.055);
+    border-top:1px solid var(--pd-line,#e7e5f0);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+  }
+  :root[data-proposal] .mobile-dock-item{
+    min-width:0;
+    min-height:49px;
+    touch-action:manipulation;
+  }
+  :root[data-proposal] .mobile-dock-item.is-active .mobile-dock-icon{
+    border-radius:12px;
+    background:var(--pd-accent-soft,#ede7ff);
+    color:var(--pd-accent,#7134f5);
+  }
+  :root[data-proposal] .mobile-sheet-overlay{
+    backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+  }
+  :root[data-proposal] .mobile-more-sheet{
+    border-radius:26px 26px 0 0;
+    padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  }
+  :root[data-proposal] .mobile-more-list{display:grid;gap:8px}
+  :root[data-proposal] .mobile-more-list button{
+    min-height:57px;
+    border-radius:14px;
+    padding:10px 12px;
+  }
+  :root[data-proposal] .mobile-more-list button .more-section-icon{border-radius:11px}
+  :root[data-proposal] :is(button.primary,button.secondary,.btn){min-height:42px}
+  :root[data-proposal] .scope-root{gap:13px;padding-bottom:20px}
+  :root[data-proposal] .scope-hero{border-radius:17px;padding:18px}
+  :root[data-proposal] .scope-hero h1{font-size:27px;line-height:1.14}
+  :root[data-proposal] .scope-list{position:static}
+  :root[data-proposal] .scope-list,.scope-detail{border-radius:17px}
+  :root[data-proposal] .scope-items{max-height:none;overflow:visible}
+  :root[data-proposal] .scope-statgrid{gap:8px}
+  :root[data-proposal] .scope-stat{padding:11px}
+  :root[data-proposal] .scope-stat>strong{font-size:24px}
+  :root[data-proposal] .scope-stat>span{font-size:11px}
+  :root[data-proposal] .scope-detailtitle{gap:10px;flex-wrap:wrap}
+  :root[data-proposal] .scope-slotlist{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-proposal] :is(.scope-actionrow,.action-wrap){gap:9px}
+  :root[data-proposal] :is(.scope-controls input,.scope-controls select){font-size:16px}
+}
+@media(max-width:360px){
+  :root[data-proposal] .main{padding-left:10px;padding-right:10px}
+  :root[data-proposal] .scope-slotlist{grid-template-columns:minmax(0,1fr)}
+  :root[data-proposal] .scope-statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  :root[data-proposal] :is(.card,.trainer-card,.ops-job,.ops-proposal,.ops-notice,button.primary,button.secondary,.btn){
+    transition:none!important;
+  }
+}
