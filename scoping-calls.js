@@ -409,31 +409,37 @@ window.scopingAddTrainerSuggestion=i=>{const d=getSelected();if(!d||!['todo','pe
 };
 
 function trainerCalls(id){
- return allCalls().filter(x=>(x.record.trainerId??x.trainer?.id)===id&&x.record.status!=='cancelled');
+ return allCalls().filter(x=>(x.record.trainerId??x.trainer?.id)===id&&['confirmed','done'].includes(x.record.status));
 }
 function getTrainerCall(){
  if(state.role!=='formateur')return null;
  const all=trainerCalls(state.trainerId);
- const chosen=all.find(x=>x.f.id===state.scopingTrainerSelected)||all[0];
- return chosen||null;
+ return all.find(x=>x.f.id===state.scopingTrainerSelected)||all[0]||null;
 }
 function trainerCallPage(){
  const assigned=trainerCalls(state.trainerId);
- const pending=assigned.filter(x=>x.record.status==='pending').length;
- const confirmed=assigned.filter(x=>x.record.status==='confirmed').length;
  const selected=getTrainerCall();
- return `<div class="scope-root scope-trainer-root"><header class="scope-hero"><div><span class="scope-eyebrow">ESPACE FORMATEUR</span><h1>Mes calls de cadrage<span>.</span></h1><p>Consultez les propositions de créneaux, acceptez une disponibilité ou suggérez une autre date.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>
- <div class="scope-statgrid"><div class="scope-stat"><span>À répondre</span><strong>${pending}</strong><small>Propositions de call</small></div><div class="scope-stat"><span>Confirmés</span><strong>${confirmed}</strong><small>Calls planifiés</small></div></div>
- <div class="scope-layout"><section class="scope-list card"><div class="scope-listhead"><h2>Mes formations</h2><span>${assigned.length} dossier(s)</span></div><div class="scope-items">${assigned.map(({f,record,client,date})=>`<button class="scope-item ${f.id===selected?.f.id?'active':''}" onclick="scopingTrainerSelect('${escapeText(f.id)}')"><div class="scope-itemtop"><strong>${escapeText(client.name)}</strong>${markupPill(record.status)}</div><div class="scope-itemtitle">${escapeText(f.title)}</div><div class="scope-itemmeta">${scopeIcon("calendar",15)} Formation : ${fmt(date)}</div><span class="scope-itemgo">Voir les créneaux ${scopeIcon("chevron",14)}</span></button>`).join('')||'<p class="scope-empty">Aucun call de cadrage associé à vos missions.</p>'}</div></section>
- ${selected?`<section class="scope-detail card"><div class="scope-detailtitle"><div><span class="scope-eyebrow">PROPOSITIONS DE CALL</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div><div class="scope-content"><section><div class="scope-sectionhead"><h3>Créneaux proposés par l'AMO</h3><small>${selected.record.proposals.length} proposition(s)</small></div>
- <p class="scope-help">Indiquez le créneau qui vous convient. L'AMO devra ensuite confirmer avec le client.</p>
- <div class="scope-trainer-options">${selected.record.proposals.map((slot,i)=>`<div class="scope-trainer-option"><div><strong>${fmt(slot.date)}</strong><small>${slot.start} – ${slot.end}</small><span>${slot.trainerAccepted?'Accepté':slot.trainerDeclined?'Refusé':'En attente de réponse'}</span></div><div class="scope-actionrow"><button class="primary tiny" ${selected.record.status!=='pending'||slot.date<localDate()?'disabled':''} onclick="scopingTrainerRespond(${i},true)">Accepter</button><button class="secondary tiny" ${selected.record.status!=='pending'||slot.date<localDate()?'disabled':''} onclick="scopingTrainerRespond(${i},false)">Refuser</button></div></div>`).join('')||'<p class="scope-empty">Aucun créneau proposé pour le moment.</p>'}</div></section>
- ${['todo','pending'].includes(selected.record.status)?`<section><div class="scope-sectionhead"><h3>Proposer une autre disponibilité</h3><small>Si aucune proposition ne convient</small></div><div class="scope-trainer-alternative"><label class="scope-field"><span>Date</span><input type="date" id="scope-alt-date" min="${localDate()}"></label><label class="scope-field"><span>Début</span><input type="time" id="scope-alt-start" value="10:00"></label><label class="scope-field"><span>Fin</span><input type="time" id="scope-alt-end" value="10:30"></label><button class="secondary" onclick="scopingTrainerSuggest()">Soumettre à l'AMO</button></div></section>`:''}
- ${selected.record.status==='confirmed'?`<section class="scope-success">Call confirmé le ${fmt(selected.record.date)} à ${selected.record.start}</section>`:''}
- ${scopingNotePanel(selected.f.id,true)}</div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochaines propositions de calls apparaîtront ici.</p></section>'}</div>
- <p class="scope-footnote">Réponses enregistrées dans cette démonstration locale. Une synchronisation backend sera nécessaire pour partager les réponses entre plusieurs comptes et appareils.</p></div>`;
+ const confirmed=assigned.filter(x=>x.record.status==='confirmed').length;
+ return `<div class="scope-root scope-trainer-root ${state.scopingTrainerMobileDetail?'scope-v3-detail-open':''}">
+ <header class="scope-hero"><div><span class="scope-eyebrow">ESPACE FORMATEUR</span><h1>Call de cadrage<span>.</span></h1>
+ <p>Retrouvez uniquement les créneaux confirmés avec les clients. Vos disponibilités se gèrent depuis votre agenda.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>
+ <div class="scope-statgrid"><div class="scope-stat"><span>Confirmés</span><strong>${confirmed}</strong><small>Calls à venir</small></div>
+ <div class="scope-stat"><span>Réalisés</span><strong>${assigned.filter(x=>x.record.status==='done').length}</strong><small>Calls passés</small></div></div>
+ <div class="scope-layout"><section class="scope-list card"><div class="scope-listhead"><h2>Mes calls confirmés</h2><span>${assigned.length} dossier(s)</span></div>
+ <div class="scope-items">${assigned.map(({f,record,client,date})=>`<button class="scope-item ${f.id===selected?.f.id?'active':''}" onclick="scopingTrainerSelect('${escapeText(f.id)}')">
+ <div class="scope-itemtop"><strong>${escapeText(client.name)}</strong>${markupPill(record.status)}</div>
+ <div class="scope-itemtitle">${escapeText(f.title)}</div><div class="scope-itemmeta">${scopeIcon('calendar',15)} ${fmt(record.date)} · ${record.start}–${record.end}</div>
+ <span class="scope-itemgo">Consulter le call ${scopeIcon('chevron',14)}</span></button>`).join('')||'<p class="scope-empty">Aucun call confirmé pour le moment. Complétez vos disponibilités dans votre agenda pour permettre à l’AMO de vous proposer un call.</p>'}</div></section>
+ ${selected?`<section class="scope-detail card">
+ <button type="button" class="scope-back-mobile" onclick="scopingTrainerBackToList()">${scopeIcon('chevron',16)} Mes calls</button>
+ <div class="scope-detailtitle"><div><span class="scope-eyebrow">CRÉNEAU CONFIRMÉ PAR LE CLIENT</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div>
+ <div class="scope-content"><section><p class="scope-success">Call confirmé le ${fmt(selected.record.date)} de ${selected.record.start} à ${selected.record.end}</p>
+ <p class="scope-help">Le créneau a été retenu par l’AMO après son appel au client. Cette confirmation est enregistrée dans la démonstration locale ; aucun push externe n’a été envoyé.</p></section>
+ ${scopingNotePanel(selected.f.id,true)}</div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
+ <p class="scope-footnote">Données de démonstration locales : une synchronisation serveur sera nécessaire pour partager les confirmations entre appareils et envoyer de vraies notifications.</p></div>`;
 }
-window.scopingTrainerSelect=id=>{if(state.role!=='formateur')return;state.scopingTrainerSelected=id;render();scopeFocusDetailOnMobile()};
+window.scopingTrainerSelect=id=>{if(state.role!=='formateur'||!trainerCalls(state.trainerId).some(x=>x.f.id===id))return;state.scopingTrainerSelected=id;state.scopingTrainerMobileDetail=true;render();scopeFocusDetailOnMobile()};
+window.scopingTrainerBackToList=()=>{state.scopingTrainerMobileDetail=false;render();scopeFocusDetailOnMobile()};
 window.scopingTrainerRespond=(index,yes)=>{const current=getTrainerCall();if(!current)return;const r=current.record,slot=r.proposals[index];if(!slot||r.status!=='pending'||slot.date<localDate()||typeof yes!=='boolean')return;
  if(yes&&trainerBusy(current.trainer,slot.date,slot.start,slot.end,current.f.id))return notify('Créneau désormais occupé.');
  slot.trainerAccepted=yes;slot.trainerDeclined=!yes;slot.respondedBy=state.trainerId;
