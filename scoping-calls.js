@@ -253,7 +253,7 @@ function scopingNotePanel(formationId,trainer=false){
    <label class="scope-field scope-trainer-text-field"><span>Rédiger ma note de cadrage</span><textarea name="noteText" rows="7" maxlength="12000" placeholder="Objectifs de la formation, attentes du client, points abordés, décisions, prochaines étapes…">${escapeText(trainerText)}</textarea></label>
    <div class="scope-note-upload-label">Ajouter un document <span>Facultatif · PDF ou Word (.docx), 10 Mo maximum</span></div>
    <label class="scope-note-upload-drop" for="scope-note-upload-input">
-     <span class="scope-note-upload-icon">${scopeIcon('upload',22)}</span>
+     <span class="scope-note-upload-icon">${scopeIcon('docs',22)}</span>
      <strong>Choisir un fichier</strong>
      <small id="scope-note-upload-name">PDF ou Word · aucun fichier sélectionné</small>
    </label>
@@ -280,7 +280,7 @@ async function loadScopingNotes(){
    panel.innerHTML=notes.filter(({id,record})=>record&&canReadScopingNote(formationId,id)).map(({id,record})=>
      `<div class="scope-note-file"><div><strong>${escapeText(record.name)}</strong><small>${state.role==='amo'?escapeText(trainerById(id)?.name)+' · ':''}Déposée le ${DATE_FORMAT.format(new Date(record.at))}</small></div>
      <button class="secondary tiny" onclick="downloadScopingNote('${escapeText(formationId)}',${id})">${mobileIcon('download',16)} Télécharger la note</button></div>`
-   ).join('')||'<p class="scope-empty">Aucune note déposée.</p>';
+   ).join('')||'<p class="scope-empty">Aucun fichier joint pour le moment.</p>';
  }catch{
    if(panel.isConnected)panel.textContent='Impossible de consulter les dépôts dans ce navigateur.';
  }
