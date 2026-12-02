@@ -87,3 +87,7 @@ Contrats Proposal, Availability, TrainerFeedback, ExternalReference et BusinessS
 ## Sprint 2B — Contrats API et adaptateurs normalisés
 
 Matrice proposée des sources de vérité dans docs/integration-contracts.md. Cinq mappers typés HubSpot, Notion, Drive, Agenda et Typeform, sans appels externes. Le fournisseur API injecté implémente le même contrat de lecture que le fournisseur démo ; aucun endpoint ni authentification réelle. Sept tests supplémentaires couvrent le mapping, les échelles, la confidentialité des créneaux, les erreurs et l'interchangeabilité. Champs réels et décisions métier restent à valider. Aucun changement de l'interface.
+
+## Sprint 2B — Rapprochement et reprises
+
+Moteur pur de rapprochement des enregistrements externes, clés idempotentes, ordre des versions, protection des modifications locales, erreurs temporaires avec backoff et budget, import paginé d'une page et checkpoint contractuel. Ajout de trois fonctions KPI explicites. Douze tests ajoutés. Pas d'écriture persistante, pas de synchronisation réelle, pas de migration des KPI affichés. Build et recette à confirmer.

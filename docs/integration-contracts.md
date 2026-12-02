@@ -29,3 +29,11 @@ Un score individuel de recommandation de 0 à 10 n’est pas le NPS statistique 
 ## Synchronisation
 
 Prévoir des clés d'idempotence source + type + ID externe, une version de record et une journalisation sans contenu sensible. Aucun écrasement automatique des décisions internes. La gestion opérationnelle des conflits, suppressions et reprises reste à implémenter au lot 2B.07.
+
+## Moteur de rapprochement (prototype pur, non connecté)
+
+Le module sync.ts propose un rapprochement sans effet réseau ni écriture persistante. Il distingue insertion, mise à jour, répétition identique, version obsolète, conflit et rejet. Une modification locale ou un contenu différent à version égale déclenche une décision de conflit, sans écrasement. Les identifiants externes et la propriété de la source sont vérifiés. Les erreurs temporaires seules peuvent être retentées, avec budget borné et respect de Retry-After dans la limite de la politique ; les erreurs d'autorisation restent bloquantes. Une page importée retourne le curseur suivant, les décisions et le nombre de données invalides.
+
+Avant un usage réel, stocker atomiquement les données, conflits, rejets détaillés et curseurs ; résoudre les références métier ; sécuriser les accès ; définir suppressions et réconciliations manuelles ; ajouter un journal persistant, les limites de pagination globales et les tests avec les véritables fournisseurs. Pas de synchronisation automatique active.
+
+Les fonctions de KPI distinguent moyenne recommandation /10, satisfaction /5 et NPS statistique. Le libellé et les calculs historiques de l'interface ne sont pas modifiés tant que la définition métier n'est pas validée.
