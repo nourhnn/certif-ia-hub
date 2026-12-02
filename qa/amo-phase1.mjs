@@ -181,12 +181,17 @@ try {
           localStorage.setItem('certifia-hub-theme',theme);
         }, theme);
         await screen.reload({waitUntil:'domcontentloaded'});
+        await screen.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
         await main(screen).locator('h1').first().waitFor();
         if (name === 'home') {
-          const day = screen.locator('#main-content [data-preview-day]').first();
-          await day.click();
-          assert.equal(await day.getAttribute('aria-pressed'),'true');
-          await button(screen,'Ouvrir le planning').click();
+          if(width<=640){
+            await main(screen).getByRole('button',{name:'Agenda',exact:true}).click();
+          }else{
+            const day = screen.locator('#main-content [data-preview-day]').first();
+            await day.click();
+            assert.equal(await day.getAttribute('aria-pressed'),'true');
+            await button(screen,'Ouvrir le planning').click();
+          }
           await screen.waitForURL('**/planning');
           await route(screen,'interne/home');
         }

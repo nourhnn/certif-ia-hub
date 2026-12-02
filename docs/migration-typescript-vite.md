@@ -103,3 +103,7 @@ Inventaire des dépendances et des branches dans docs/technical-audit.md. Job CI
 Run 46998160470 : recette Quality réussie, dont PWA hors ligne Chromium. 59 tests unitaires et 9 tests navigateur réussis, WebKit offline exclu. Audit npm 46998447860 en échec (2 critiques, 1 modérée), diagnostic détaillé ajouté au job. Étape sécurité/dépendances reste ouverte.
 
 Mise à niveau ciblée de Vitest vers 5.1.2, version proposée par npm audit pour les trois vulnérabilités signalées. Build, tests et audit à rejouer avant validation.
+
+## Recette des parcours V3
+
+Run 46998764432 : 59 tests unitaires avec Vitest 5.1.2, audit npm zéro vulnérabilité, Operations réussie. QA AMO adapte la navigation Agenda au rendu mobile <=640px et attend le bootstrap après reload. QA Staffing prépare des disponibilités datées et teste le flux V3 client-first : sélection AMO, aucune proposition non confirmée visible côté formateur, confirmation client unique, dépôt et téléchargement du compte rendu. L'ancien scénario de négociation formateur correspondait à une version antérieure et ne représente plus le flux exposé par le produit. Aucun changement métier. Nouvelle CI requise.

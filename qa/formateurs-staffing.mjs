@@ -106,27 +106,27 @@ try{
 
   await page.evaluate(({formationId,trainerId})=>{
     db.assignments.push({id:'qa-confirmed',trainerId,sessionId:901,status:'Confirmée'});
+    // Explicit weekday availability within the 14-day planning horizon.
+    for(let i=1;i<=12;i++){const date=shiftDate(parisToday(),i);if([0,6].includes(new Date(date+'T12:00:00').getDay()))continue;db.availability.push({id:'qa-scope-'+i,trainerId,date,start:'08:00',end:'18:00',status:'Disponible',source:'QA'});}
     openAmoScoping(formationId);
   },data);
+  await page.getByRole('tab',{name:'Planifier',exact:true}).click();
   let slots=page.locator('.scope-slot');
   assert.equal(await slots.count(),6);
   await button(page,/Voir plus/).click();
   assert.ok(await slots.count()>6);
   await slots.nth(0).click();
   await slots.nth(1).click();
+  // V3: client-first flow; the trainer sees only confirmed calls.
   await page.evaluate(id=>{setRole('trainer-'+id);go('trainer-scoping');},data.trainerId);
-  await button(page,'Refuser').first().click();
-  await button(page,'Accepter').last().click();
-  await page.getByText('Refusé',{exact:true}).waitFor();
-  await page.getByText('Accepté',{exact:true}).waitFor();
-  const alternate=await page.evaluate(()=>shiftDate(parisToday(),17));
-  await page.locator('#scope-alt-date').fill(alternate);
-  await button(page,/Soumettre à l.AMO/).click();
-  await page.getByText('Créneau alternatif proposé à l’AMO dans la démonstration',{exact:true}).waitFor();
+  assert.equal(await page.getByText('Aucun call confirmé pour le moment.',{exact:false}).count(),1);
+  assert.equal(await page.locator('#scope-alt-date').count(),0);
   await page.evaluate(id=>{setRole('amo');openAmoScoping(id);},data.formationId);
-  await button(page,'Ajouter aux propositions').click();
+  await page.getByRole('tab',{name:'Confirmer',exact:true}).click();
+  assert.equal(await page.locator('input[name="scope-confirm-choice"]').count(),2);
   await page.locator('input[name="scope-confirm-choice"]').nth(1).check();
-  await button(page,'Valider ce créneau').click();
+  page.once('dialog',dialog=>dialog.accept());
+  await button(page,'Valider le créneau confirmé avec le client').click();
   assert.equal(await page.evaluate(id=>amoScopingStatus(id),data.formationId),'confirmed');
   await page.evaluate(id=>{setRole('trainer-'+id);go('trainer-scoping');},data.trainerId);
   await page.getByText(/Call confirmé le/).waitFor();
@@ -134,11 +134,12 @@ try{
   const note=page.locator('.scope-note');
   for(const filename of ['cadrage.pdf','cadrage-final.pdf']){
     await note.locator('input[type="file"]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nNote de cadrage')});
-    await button(note,'Déposer la note').click();
+    await button(note,'Enregistrer mon compte rendu').click();
     await note.getByText(filename,{exact:true}).waitFor();
   }
   assert.equal(await note.getByText('cadrage.pdf',{exact:true}).count(),0);
   await page.evaluate(id=>{setRole('amo');openAmoScoping(id);},data.formationId);
+  await page.getByRole('tab',{name:'Compte rendu',exact:true}).click();
   await note.getByText('cadrage-final.pdf',{exact:true}).waitFor();
   const downloaded=page.waitForEvent('download');
   await button(note,'Télécharger la note').click();
