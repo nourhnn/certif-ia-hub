@@ -4,17 +4,19 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && npm test && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "dev:api": "node server-local.mjs"
+    "dev:api": "node server-local.mjs",
+    "test": "vitest run"
   },
   "devDependencies": {
     "vite": "^6.4.0",
     "typescript": "~5.9.3",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "vitest": "^3.2.0"
   },
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   }
 }

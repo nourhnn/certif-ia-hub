@@ -35,3 +35,7 @@ Dashboard, formations, staffing, livrables, portail formateur et recherche sont 
 ## Composants typés et utilitaires
 
 Les fonctions HTML badge, intro, cardTitle, metric, eventButton, progress, mapsUrl, linkSafe, money et escapeHtml sont extraites dans des modules TypeScript avec imports explicites. Le formatage de dates et le début de semaine rejoignent domain/dates.ts. Les fonctions globales ne sont plus que des adaptateurs pour ces règles. Les événements inline restent à migrer. Build et recette à vérifier.
+
+## Typage des migrations et tests automatisés
+
+Les migrations V1 sont désormais typées dans migrations.ts ; les règles de staffing ont un module de domaine explicite. Vitest exécute 14 tests ciblés au build (dates, notes, sessions, échéances, staffing, stockage). Node est limité à la majeure 22. Ces tests ne remplacent pas la recette navigateur et ne démontrent pas à eux seuls la compatibilité des migrations historiques.

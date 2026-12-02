@@ -199,8 +199,8 @@ function trainerById(id){
   return {...merged,missions:completedTrainerMissionCount(trainer.id)};
 }
 function activeAssignments(id){return window.HubQueries.activeAssignments(db.assignments,id)}
-function openCount(s){return Math.max(0,s.required-activeAssignments(s.id).length)}
-function staffingLabel(s){let done=activeAssignments(s.id).length;if(s.status==='Réalisée')return 'Réalisée';if(done>=s.required)return 'Staffing complet';if(done>0)return 'Staffing partiel';if(db.proposals.some(p=>p.sessionId===s.id&&['Prête','Autorisée à l’envoi','Envoyée','Acceptée'].includes(p.status)))return 'Propositions en cours';return 'À staffer'}
+function openCount(s){return window.HubDomain.openCount(s,db.assignments)}
+function staffingLabel(s){return window.HubDomain.staffingLabel(s,db.assignments,db.proposals)}
 function filtersBar(placeholder,options,fn='onSearch'){return `<div class="toolbar"><div class="filters"><input class="field search" aria-label="Rechercher" placeholder="${esc(placeholder)}" value="${esc(state.search)}" oninput="${fn}(this.value)"><select class="field" aria-label="Filtrer" onchange="onFilter(this.value)">${options.map(([k,v])=>`<option value="${esc(k)}" ${state.filter===k?'selected':''}>${esc(v)}</option>`).join('')}</select></div><span class="badge purple">Données fictives</span></div>`}
 function onSearch(v){state.search=v;let input=document.activeElement;let pos=input?.selectionStart;render();let out=document.querySelector('.field.search');if(out){out.focus();try{out.setSelectionRange(pos,pos)}catch(e){}}}
 function onFilter(v){state.filter=v;render()}

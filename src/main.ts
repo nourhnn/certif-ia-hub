@@ -2,16 +2,17 @@ import * as components from './components/primitives';
 import { escapeHtml } from './utils/html';
 import * as queries from './data/repositories/queries';
 import * as core from './core/state';
-import * as migrations from './data/demo/migrations.js';
+import * as migrations from './data/demo/migrations';
 import * as demo from './data/demo/fixtures';
 import * as storage from './data/storage/local';
 import * as dates from './domain/dates';
 import * as ratings from './domain/ratings';
 import * as sessions from './domain/sessions';
+import * as staffing from './domain/staffing';
 import * as documents from './domain/documents';
 
 // Temporary compatibility boundary: the legacy scripts call the same typed rules.
-const domain = Object.freeze({...dates,...ratings,...sessions,...documents});
+const domain = Object.freeze({...dates,...ratings,...sessions,...documents,...staffing});
 Object.defineProperty(window,'HubDomain',{value:domain,configurable:false,writable:false});
 
 Object.defineProperty(window,'HubDemoData',{value:demo,configurable:false,writable:false});
