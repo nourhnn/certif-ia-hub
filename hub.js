@@ -91,7 +91,21 @@ function installCoherentHistory(){
   db.coherentHistoryV1=true;
   save();
 }
-function initV17(){installDemoTestData();installCoherentHistory();if(!db.coherenceV1){const p=db.proposals.find(p=>p.id==='P1'&&p.status==='Envoyée'&&p.expires==='2026-11-15');const s=p&&sessionById(p.sessionId);if(s){p.expires=shiftDate(s.date,-1);p.created=shiftDate(s.date,-3);}db.coherenceV1=true;save();}if(!db.staffingDemoSlots){db.staffingDemoSlots=true;const sample=[[1,102],[6,102],[4,104]];for(const [trainerId,sessionId] of sample){const session=sessionById(sessionId);if(session&&!db.availability.some(a=>a.trainerId===trainerId&&a.date===session.date))db.availability.push({id:'AV-demo-'+trainerId+'-'+sessionId,trainerId,date:session.date,start:session.start,end:session.end,status:'Disponible',source:'déclaration démo'})}}if(!db.reminders)db.reminders=[];if(!db.feedback)db.feedback=[];if(!db.notifLog)db.notifLog=[];if(!db.internalReviews)db.internalReviews=[];for(const d of db.deliverables){if(d.status==='Correction demandée')d.status='Refusé';for(const v of d.versions||[])if(v.status==='Correction demandée')v.status='Refusé';if(!d.dueDate){const se=sessionById(d.sessionId);d.dueDate=documentDeadline(se,docCategory(d));}}}
+function installDocumentCoherence(){
+ if(db.documentCoherenceV1)return;
+ for(const h of historyScenarios){
+   const s=sessionById(h.id);if(!s||s.status!=='Réalisée')continue;
+   if(!db.deliverables.some(d=>d.sessionId===h.id&&docCategory(d)==='CADRAGE')){
+     const dueDate=documentDeadline(s,'CADRAGE');
+     db.deliverables.push({id:'DH'+h.id+'-CADRAGE',formationId:s.formationId,sessionId:s.id,title:'Cadrage (Audit)',type:'CADRAGE',owner:'interne',status:'Validé',dueDate,versions:[{number:1,filename:'CADRAGE-demo-'+h.id+'.pdf',status:'Validé',at:shiftDate(dueDate,-1)+'T10:00:00.000Z',uploader:'amo'}]});
+   }
+   db.trainerFeedback??=[];
+   if(!feedbackRecord(s.id,1,h.trainerId))db.trainerFeedback.push({sessionId:s.id,day:1,trainerId:h.trainerId,source:'Retour fictif de démonstration.',summary:'Atelier réalisé ; exemple de retour simulé.',sentAt:s.date+'T17:00:00.000Z'});
+ }
+ for(const s of db.sessions)syncDocumentDeadlines(s,true);
+ db.documentCoherenceV1=true;save();
+}
+function initV17(){installDemoTestData();installCoherentHistory();installDocumentCoherence();if(!db.coherenceV1){const p=db.proposals.find(p=>p.id==='P1'&&p.status==='Envoyée'&&p.expires==='2026-11-15');const s=p&&sessionById(p.sessionId);if(s){p.expires=shiftDate(s.date,-1);p.created=shiftDate(s.date,-3);}db.coherenceV1=true;save();}if(!db.staffingDemoSlots){db.staffingDemoSlots=true;const sample=[[1,102],[6,102],[4,104]];for(const [trainerId,sessionId] of sample){const session=sessionById(sessionId);if(session&&!db.availability.some(a=>a.trainerId===trainerId&&a.date===session.date))db.availability.push({id:'AV-demo-'+trainerId+'-'+sessionId,trainerId,date:session.date,start:session.start,end:session.end,status:'Disponible',source:'déclaration démo'})}}if(!db.reminders)db.reminders=[];if(!db.feedback)db.feedback=[];if(!db.notifLog)db.notifLog=[];if(!db.internalReviews)db.internalReviews=[];for(const d of db.deliverables){if(d.status==='Correction demandée')d.status='Refusé';for(const v of d.versions||[])if(v.status==='Correction demandée')v.status='Refusé';if(!d.dueDate){const se=sessionById(d.sessionId);d.dueDate=documentDeadline(se,docCategory(d));}}}
 function clientById(id){return clients.find(c=>c.id===id)}
 function assignedTrainersOfClient(id){let sessionsForClient=db.sessions.filter(x=>formOf(x)?.clientId===id).map(x=>x.id);let ids=[...new Set(db.assignments.filter(x=>sessionsForClient.includes(x.sessionId)&&['Confirmée','Réalisée'].includes(x.status)).map(x=>x.trainerId))];return ids.map(trainerById).filter(Boolean)}
 function trainerProfileField(id){return trainerDetails[id]||{domain:'Non renseigné',experience:[],knowledge:[],strengths:[],improvements:[],llm:[],activity:'Inconnu',nps:null}}
@@ -880,19 +894,34 @@ function syncDocumentDeadlines(session,force=false){
 function documentRequiredSlots(session,trainerId=null){
   if(!session||session.status==='Annulée')return [];
   const docs=db.deliverables.filter(d=>d.sessionId===session.id&&(trainerId===null||d.owner==='interne'||d.trainerId===trainerId));
+  const assigned=[...new Set(db.assignments.filter(a=>a.sessionId===session.id&&['Confirmée','Réalisée','À revalider'].includes(a.status)).map(a=>a.trainerId))];
+  const slot=(type,title,owner,tid)=>({title,type,formationId:session.formationId,sessionId:session.id,owner,trainerId:tid,versions:[],status:'À fournir',dueDate:documentDeadline(session,type)});
   return documentColumns.flatMap(([type,title])=>{
     const existing=docs.filter(d=>docCategory(d)===type);
-    if(existing.length)return existing;
-    const owner=['PROGRAMME','SUPPORT'].includes(type)?'formateur':'interne';
-    return [{title,type,formationId:session.formationId,sessionId:session.id,owner,trainerId:owner==='formateur'?trainerId:undefined,versions:[],status:'À fournir',dueDate:documentDeadline(session,type)}];
+    if(!['PROGRAMME','SUPPORT'].includes(type))return existing.length?existing:[slot(type,title,'interne')];
+    const expected=trainerId===null?assigned:[trainerId];
+    if(!expected.length)return existing.length?existing:[slot(type,title,'formateur')];
+    return [...existing,...expected.filter(tid=>!existing.some(d=>d.owner==='formateur'&&d.trainerId===tid)).map(tid=>slot(type,title,'formateur',tid))];
   }).concat(docs.filter(d=>!documentColumns.some(([key])=>key===docCategory(d))));
+}
+function formationDocumentSlots(f,person=false){
+  return db.sessions.filter(s=>s.formationId===f.id&&s.status!=='Annulée'&&(!person||trainerSessionAccess(s.id))).flatMap(s=>documentRequiredSlots(s,person?state.trainerId:null));
 }
 function docCategory(d){const type=(d.type||'').toUpperCase(),title=(d.title||'').toLowerCase();if(type==='CADRAGE'||title.includes('cadrage'))return 'CADRAGE';if(type==='AUDIT')return 'AUDIT';if(type==='PROGRAMME')return 'PROGRAMME';if(type==='SUPPORT')return 'SUPPORT';if(type==='BILANS'||type==='BILAN')return 'BILANS';return type;}
 function docConformity(d){if(d?.status==='Non applicable')return 'na';if(['Refusé','Correction demandée'].includes(d?.status))return 'refused';if(!d||!d.versions?.length||d.status==='À fournir')return 'miss';const file=d.versions.at(-1).filename||'';if(docCategory(d)==='PROGRAMME'&&!/\.pdf$/i.test(file))return 'part';return 'ok';}
-function documentMatrix(f,person=false){let ds=db.deliverables.filter(d=>d.formationId===f.id&&(!person||(d.owner==='formateur'&&d.trainerId===state.trainerId)));let cols=(person?[...new Set(ds.map(docCategory))].map(key=>documentColumns.find(c=>c[0]===key)||[key,key]):documentColumns);return cols.map(([key,label])=>{const matches=ds.filter(d=>docCategory(d)===key);
-  const d=['refused','miss','part','ok','na'].map(status=>matches.find(item=>docConformity(item)===status)).find(Boolean);
-  return {key,label,d,status:docConformity(d)};});}
-function docStatsFor(f,person=false){let matrix=documentMatrix(f,person);let applicable=matrix.filter(x=>x.status!=='na').length;let conform=matrix.filter(x=>x.status==='ok').length;let toCheck=matrix.filter(x=>x.d?.versions?.length&&x.d.status!=='Validé').length;let verified=matrix.filter(x=>x.d?.status==='Validé').length;return {matrix,conform,toCheck,verified,missing:matrix.filter(x=>x.status==='miss').length,percentage:applicable?Math.round(100*conform/applicable):0};}
+function documentMatrix(f,person=false){
+  const ds=formationDocumentSlots(f,person);
+  return documentColumns.map(([key,label])=>{
+    const matches=ds.filter(d=>docCategory(d)===key);
+    const d=['refused','miss','part','ok','na'].map(status=>matches.find(item=>docConformity(item)===status)).find(Boolean);
+    return {key,label,d,status:d?docConformity(d):'na'};
+  });
+}
+function docStatsFor(f,person=false){
+  const matrix=documentMatrix(f,person), docs=formationDocumentSlots(f,person).filter(d=>docConformity(d)!=='na');
+  const conform=docs.filter(d=>docConformity(d)==='ok').length;
+  return {matrix,conform,toCheck:docs.filter(d=>docConformity(d)==='ok'&&d.status!=='Validé').length,verified:docs.filter(d=>docConformity(d)==='ok'&&d.status==='Validé').length,missing:docs.filter(d=>['miss','refused','part'].includes(docConformity(d))).length,percentage:docs.length?Math.round(100*conform/docs.length):0};
+}
 function matrixStatus(x){let icon=x.status==='na'?'—':x.status==='ok'?mobileIcon('check',15):x.status==='part'?'~':mobileIcon('close',15),word=x.status==='na'?'Non applicable':x.status==='refused'?'Refusé':x.status==='ok'?'Présent et conforme':x.status==='part'?'Présent, format non conforme':'Manquant';return `<span class="v19-marker ${x.status}" title="${esc(x.label+': '+word)}" aria-label="${esc(x.label+': '+word)}">${icon}</span>`;}
 function deliverableTitle(doc) {
   return doc.id?`<button type="button" class="document-title document-link" onclick="openModal('document-preview','${esc(doc.id)}')">${esc(doc.title)}</button>`:`<strong>${esc(doc.title)}</strong>`;
@@ -951,22 +980,28 @@ function testReminderAfter48h(){
 }
 function docFolder(id,person=false){
  const f=formations.find(x=>x.id===id);if(!f)return '<div class="empty">Dossier introuvable.</div>';
- const docs=db.deliverables.filter(d=>d.formationId===id&&(!person||(d.owner==='formateur'&&d.trainerId===state.trainerId)));
  const st=docStatsFor(f,person);
- const top=`<div class="folder-header"><strong>${esc(clientOf(f).name)} · ${esc(f.title)}<small class="item-sub"> · ${formationDates(f.id)}</small></strong><span>${st.percentage}% conformes</span></div>${progress(st.percentage,'Dossier '+clientOf(f).name)}<div class="v19-inline-counts"><span>${st.missing} manquant(s)</span><span>${st.toCheck} à vérifier</span><span>${st.verified} validé(s)</span></div>`;
- const documentItem=d=>({d,key:docCategory(d),label:d.title,status:docConformity(d)});
- const items=person?docs.map(documentItem):[
-   ...st.matrix.flatMap(item=>{
-     const category=docs.filter(d=>docCategory(d)===item.key);
-     return category.length?category.map(documentItem):[item];
-   }),
-   ...docs.filter(d=>!st.matrix.some(item=>item.key===docCategory(d))).map(documentItem)
- ];
- return top+items.map(item=>{const d=item.d;let detail=d?.versions.at(-1),isOwner=d?.owner==='formateur'&&d.trainerId===state.trainerId;
- return `<div class="doc-row"><span>${matrixStatus(item)}</span><div class="grow">${d?deliverableTitle(d):`<strong>${esc(item.label)}</strong>`}<div class="item-sub">${d?fmtDate(sessionById(d.sessionId)?.date)+' · ':''}${d?esc(d.status)+' · '+d.versions.length+' version(s) · Échéance '+fmtDate(d.dueDate):'Aucun livrable référencé dans cette catégorie'}</div>${detail?`<div class="item-sub">Dernière version : ${esc(detail.filename)}</div>`:''}</div><div class="action-wrap">${person?(isOwner?`<button class="secondary tiny" onclick="openModal('upload','${d.id}')">Déposer</button>`:''):d?`<button class="secondary tiny" onclick="openModal('upload-internal','${d.id}')">Déposer</button>${d.versions.length?`<button class="secondary tiny" onclick="openModal('review','${d.id}')">Vérifier</button>`:''}${d.owner==='formateur'&&d.status==='À fournir'?`<button class="secondary tiny" onclick="simulatePwaReminder('${d.id}')">Rappel PWA</button>`:''}`:`<button class="secondary tiny" onclick="prepareMissingDoc('${f.id}','${item.key}')">Créer et déposer</button>`}</div></div>`;
- }).join('')+(person?'':amoTrainerFeedback(id))+`<p class="footnote">Les fichiers déposés sont conservés dans ce navigateur.</p>`;
+ const top=`<div class="folder-header"><strong>${esc(clientOf(f).name)} · ${esc(f.title)}<small class="item-sub"> · ${formationDates(f.id)}</small></strong><span>${st.percentage}% conformes</span></div>${progress(st.percentage,'Dossier '+clientOf(f).name)}<div class="v19-inline-counts"><span>${st.missing} à fournir ou corriger</span><span>${st.toCheck} à vérifier</span><span>${st.verified} validé(s)</span></div>`;
+ const sessions=db.sessions.filter(s=>s.formationId===id&&s.status!=='Annulée'&&(!person||trainerSessionAccess(s.id))).sort((a,b)=>a.date.localeCompare(b.date));
+ return top+sessions.map(s=>`<section class="mission-documents">${cardTitle('Session du '+fmtDate(s.date))}${documentRequiredSlots(s,person?state.trainerId:null).map(d=>{
+   if(person)return trainerSessionDocumentRow(d);
+   const item={d,key:docCategory(d),label:d.title,status:docConformity(d)},latest=d.versions.at(-1);
+   const create=`prepareMissingDoc('${f.id}','${item.key}',${s.id},${d.trainerId??'null'})`;
+   return `<div class="doc-row"><span>${matrixStatus(item)}</span><div class="grow">${deliverableTitle(d)}<div class="item-sub">${esc(d.status)} · ${d.trainerId?esc(trainerById(d.trainerId)?.name)+' · ':''}${d.versions.length} version(s) · Échéance ${fmtDate(d.dueDate)}</div>${latest?`<div class="item-sub">Dernière version : ${esc(latest.filename)}</div>`:''}</div><div class="action-wrap">${d.id?`<button class="secondary tiny" onclick="openModal('upload-internal','${d.id}')">Déposer</button>${d.versions.length?`<button class="secondary tiny" onclick="openModal('review','${d.id}')">Vérifier</button>`:''}${d.owner==='formateur'&&d.status==='À fournir'?`<button class="secondary tiny" onclick="simulatePwaReminder('${d.id}')">Rappel PWA</button>`:''}`:`<button class="secondary tiny" onclick="${create}">Créer et déposer</button>`}</div></div>`;
+ }).join('')}</section>`).join('')+(person?'':amoTrainerFeedback(id))+'<p class="footnote">Les fichiers déposés sont conservés dans ce navigateur.</p>';
 }
-function prepareMissingDoc(id,key,sessionId){if(state.role==='formateur')return flash('Accès réservé à l’équipe interne');let f=formations.find(x=>x.id===id),type=documentColumns.find(x=>x[0]===key);if(!f||!type||(sessionId&&sessionById(sessionId)?.formationId!==id))return flash('Type inconnu');let existing=db.deliverables.find(d=>d.formationId===id&&(!sessionId||d.sessionId===sessionId)&&docCategory(d)===key);if(existing)return openModal('upload-internal',existing.id);let did='D'+(Math.max(0,...db.deliverables.map(d=>Number(String(d.id).slice(1))||0))+1);db.deliverables.push({id:did,formationId:id,sessionId:sessionId||f.sessionIds[0],title:type[1],type:key,owner:'interne',status:'À fournir',versions:[]});log('Livrable manquant créé en démo',`${did} · ${key}`);openModal('upload-internal',did);}
+function prepareMissingDoc(id,key,sessionId,trainerId=null){
+ if(state.role!=='amo')return flash('Accès réservé à l’équipe interne');
+ const f=formations.find(x=>x.id===id),s=sessionId?sessionById(sessionId):db.sessions.filter(s=>s.formationId===id&&s.status!=='Annulée').sort((a,b)=>a.date.localeCompare(b.date))[0];
+ if(!f||!s||s.formationId!==id||s.status==='Annulée')return flash('Session indisponible');
+ const slots=documentRequiredSlots(s).filter(d=>docCategory(d)===key&&(trainerId===null||d.trainerId===trainerId));
+ if(slots.length>1&&trainerId===null)return openFolder(id);
+ const slot=slots[0];if(!slot)return flash('Type inconnu');
+ if(slot.id)return openModal('upload-internal',slot.id);
+ const did='D'+(Math.max(0,...db.deliverables.map(d=>Number(String(d.id).slice(1))||0))+1);
+ db.deliverables.push({...slot,id:did});
+ log('Livrable manquant créé en démo',did+' · '+key);openModal('upload-internal',did);
+}
 function reportingPage(){let report=monthlyReport(),month=state.monthlyMonth,within=s=>s.date?.startsWith(month),ss=db.sessions.filter(within),aa=db.assignments.filter(a=>ss.some(s=>s.id===a.sessionId)&&['Confirmée','Réalisée'].includes(a.status)),d=db.deliverables.filter(x=>ss.some(s=>s.id===x.sessionId)),delivered=d.filter(x=>x.versions.length>0),onTime=delivered.filter(x=>x.versions.at(-1)?.at&&x.versions.at(-1).at.slice(0,10)<=x.dueDate).length;let perTrainer=trainers.map(t=>{let assignments=aa.filter(a=>a.trainerId===t.id),rate=reliabilityScore(t);return {t,assignments,rate}}).filter(x=>x.assignments.length>0);return `${intro('Monthly <em>AMO.</em>','Reporting mensuel des formations, du staffing, du NPS, des cartons et de la ponctualité documentaire.')}<div class="toolbar"><div class="group"><label for="report-month">Période</label><input id="report-month" class="field" type="month" value="${esc(month)}" onchange="state.monthlyMonth=this.value;render()"><button class="primary tiny" onclick="exportMonthlyChart()">Télécharger le rapport animé</button><button class="secondary tiny" onclick="exportMonthlyTable()">Télécharger le tableau</button><button class="secondary tiny" onclick="exportMonthly()">Exporter le CSV</button><button class="secondary tiny" onclick="dashboardGo('documents','completed')">Historique des livrables</button></div><span class="badge purple">Données fictives · pondérations non validées</span></div><div class="cards">${metric('Sessions',ss.length,'Dans la période')}${metric('Affectations',aa.length,'Confirmées / réalisées')}${metric('Formateurs mobilisés',perTrainer.length,'Profils distincts')}${metric('Livrables déposés',delivered.length+'/'+d.length,'Sur la période')}${metric('Bonus du mois',report.bonuses.length,report.bonusPoints+' points attribués')}</div>${monthlyBonusPanel(report)}${preparationPanel(report.preparation)}<div class="two-col"><div class="card">${cardTitle('Activité des formateurs','Missions et clients couverts sur la période')}<div class="table-wrap"><table class="tbl monthly-report-table"><thead><tr><th>Formateur</th><th>Missions</th><th>Clients</th><th>NPS indicatif</th></tr></thead><tbody>${perTrainer.map(x=>`<tr><td>${trainerName(x.t)}</td><td>${x.assignments.length}</td><td>${[...new Set(x.assignments.map(a=>clientOf(formOf(sessionById(a.sessionId))).name))].map(esc).join(', ')}</td><td>${(()=>{const n=report.trainersByMission.find(t=>t.name===trainerById(x.t.id).name)?.nps;return Number.isFinite(n)?reportNumber(n)+' /10':'—'})()}</td></tr>`).join('')||'<tr><td colspan="4">Aucune affectation dans la période</td></tr>'}</tbody></table></div></div><div class="card">${cardTitle('Ponctualité et fiabilité','Échantillon fictif, ne sert pas à évaluer des personnes réelles')}<div class="line-item"><div class="grow">Livrables déposés avant échéance (données disponibles)</div><strong>${delivered.length?Math.round(onTime/delivered.length*100)+'%':'Non mesurable'}</strong></div><div class="line-item"><div class="grow">Pool Numéro 10 (référentiel fictif)</div><strong>${trainers.filter(t=>t.rating.includes('Numéro 10')).length}</strong></div><div class="line-item"><div class="grow">Cartons rouges</div><strong>${trainers.filter(t=>trainerProfileField(t.id).redCard).length}</strong></div><p class="footnote">Le score de fiabilité avec bonus/malus est une grille proposée, non validée ni appliquée. Les évaluations par mission et causes des retards restent nécessaires pour des résultats fiables.</p></div></div><div class="card" style="margin-top:18px">${cardTitle('Grille proposée de fiabilité','À valider métier avant tout score calculé ou décision')}<div class="table-wrap"><table class="tbl monthly-report-table"><thead><tr><th>Critère</th><th>Poids proposé</th><th>Base de calcul attendue</th></tr></thead><tbody><tr><td>Ponctualité des livrables</td><td>30 %</td><td>Versions déposées avant échéance et responsabilités identifiées</td></tr><tr><td>NPS et satisfaction</td><td>40 %</td><td>Évaluations contextualisées par session</td></tr><tr><td>Retours de mission</td><td>10 %</td><td>Débriefs et incidents vérifiés</td></tr><tr><td>Incidents vérifiés</td><td>20 %</td><td>Justifications, sources et possibilité de rectification</td></tr></tbody></table></div><p class="footnote">Aucun bonus ou malus réel calculé ou appliqué. Les critères peuvent être modifiés après concertation.</p></div>`}
 function toggleTrainerHomeAgenda(){
   state.trainerHomeAgendaOpen=!state.trainerHomeAgendaOpen;
@@ -1419,12 +1454,12 @@ function toggleManualMilestone(key){
 
 
 function openDocumentCell(formationId,category){
-  if(state.role!=='amo')return;
-  const docs=db.deliverables.filter(d=>d.formationId===formationId&&docCategory(d)===category);
-  if(docs.length>1)return openFolder(formationId);
-  openModal('document-preview',docs[0]?.id||formationId+':'+category);
+ if(state.role!=='amo')return;
+ const f=formations.find(f=>f.id===formationId);if(!f)return;
+ const docs=formationDocumentSlots(f).filter(d=>docCategory(d)===category);
+ if(docs.length!==1||docs[0].trainerId)return openFolder(formationId);
+ const d=docs[0];openModal('document-preview',d.id||formationId+':'+category+':'+d.sessionId);
 }
-
 function documentPreview(id){
   const d=db.deliverables.find(x=>x.id===id);
   if(!d){
@@ -1854,7 +1889,7 @@ function trainerMissionDocuments(session){
 }
 
 function trainerDocPending(doc){
-  return doc.status!=='Non applicable'&&(!doc.versions.length||doc.status==='Refusé');
+  return ['miss','refused','part'].includes(docConformity(doc));
 }
 
 function missionMatchesTab(assignment,tab){
@@ -1867,10 +1902,10 @@ function missionMatchesTab(assignment,tab){
 }
 
 function missionDocumentSummary(session){
-  const docs=trainerMissionDocuments(session);
+  const docs=trainerMissionDocuments(session).filter(d=>docConformity(d)!=='na');
   const amo=docs.filter(d=>d.owner==='interne'||d.versions.at(-1)?.uploader==='amo');
   const missing=docs.filter(trainerDocPending);
-  const depositedAmo=amo.filter(d=>d.versions.length>0).length;
+  const depositedAmo=amo.filter(d=>docConformity(d)==='ok').length;
   return `<span class="item-sub mission-doc-count">${docs.length-missing.length}/${docs.length} pièces disponibles · ${missing.length} à déposer ou à reprendre · AMO : ${depositedAmo}/${amo.length} déposée(s)</span>`;
 }
 
