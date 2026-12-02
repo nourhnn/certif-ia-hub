@@ -24,3 +24,5 @@ Dix dépendances directes de développement : Vite, TypeScript, @types/node, Vit
 ## Résultats vérifiés
 
 Run 46998160470 : 59 tests unitaires, 9 tests navigateur réussis (dont rechargement hors ligne Chromium), 1 scénario WebKit offline ignoré. Run 46998447860 : audit npm en échec, 2 vulnérabilités critiques et 1 modérée. Les détails des dépendances et corrections sont nécessaires ; le job imprime désormais les noms, plages affectées et correctifs proposés avant de bloquer. Aucune mise à jour aveugle ni validation de sécurité.
+
+Audit 46998638860 : vitest et tinypool critiques, @vitest/mocker modérée ; npm propose vitest 5.1.2 (migration majeure). Mise à niveau ciblée vers cette version exacte, sans npm audit fix --force. Compatibilité Node/Vite et résultat de l'audit à vérifier dans la CI ; aucun changement métier.

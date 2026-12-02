@@ -101,3 +101,5 @@ Run 46997751985 : 59/59 tests unitaires, 8/8 smoke tests navigateur, Operations 
 Inventaire des dépendances et des branches dans docs/technical-audit.md. Job CI npm audit avec génération du lockfile en artefact ; résultat à confirmer, lockfile pas encore versionné. QA AMO : ciblage de la carte par titre exact plutôt que texte de toute la carte. Aucune suppression de branche, production intacte.
 
 Run 46998160470 : recette Quality réussie, dont PWA hors ligne Chromium. 59 tests unitaires et 9 tests navigateur réussis, WebKit offline exclu. Audit npm 46998447860 en échec (2 critiques, 1 modérée), diagnostic détaillé ajouté au job. Étape sécurité/dépendances reste ouverte.
+
+Mise à niveau ciblée de Vitest vers 5.1.2, version proposée par npm audit pour les trois vulnérabilités signalées. Build, tests et audit à rejouer avant validation.
