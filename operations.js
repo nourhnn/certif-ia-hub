@@ -760,7 +760,7 @@ function recordReminderResolution() {
 function candidateExperience(trainer, session) {
   const normalize = value => String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   const verified = trainer.verified?.some(skill=>normalize(skill)===normalize(session.topic)) || false;
-  const finished = db.assignments.filter(a=>a.trainerId===trainer.id && a.status==='Réalisée');
+  const finished = completedTrainerAssignments(trainer.id);
   const clientId = formOf(session).clientId;
   return {verified, finished:finished.length, similar:finished.some(a=>normalize(sessionById(a.sessionId)?.topic)===normalize(session.topic))&&Boolean(session.topic), sameClient:finished.filter(a=>
     formOf(sessionById(a.sessionId) || {})?.clientId===clientId).length};
@@ -781,8 +781,8 @@ function personalPunctuality(trainerId) {
 }
 
 function communicableMissionRatings(trainerId) {
-  const ratings = db.assignments.filter(a=>a.trainerId===trainerId)
-    .map(a=>({session:sessionById(a.sessionId),rating:missionRatings[a.id]}))
+  const ratings = completedTrainerAssignments(trainerId)
+    .map(a=>({session:sessionById(a.sessionId),rating:ratingForAssignment(a,true)}))
     .filter(({session,rating})=>session && rating?.public===true && Number.isFinite(rating.score));
   return `<h3>Évaluations communicables</h3>${ratings.map(({session,rating})=>`<div class="line-item">
     <div class="grow"><strong>${esc(formOf(session).title)}</strong><div class="item-sub">${fmtDate(session.date)}</div></div>
