@@ -39,3 +39,7 @@ Les fonctions HTML badge, intro, cardTitle, metric, eventButton, progress, mapsU
 ## Typage des migrations et tests automatisés
 
 Les migrations V1 sont désormais typées dans migrations.ts ; les règles de staffing ont un module de domaine explicite. Vitest exécute 14 tests ciblés au build (dates, notes, sessions, échéances, staffing, stockage). Node est limité à la majeure 22. Ces tests ne remplacent pas la recette navigateur et ne démontrent pas à eux seuls la compatibilité des migrations historiques.
+
+## Routage centralisé
+
+router.ts centralise 22 routes, y compris cadrage et tâches mobiles ; navigation.ts gère transitions et restauration du hash. Suppression des deux surcharges de validPages. Une route non autorisée pour le rôle simulé renvoie désormais à son accueil. Ce filtrage est UX et non une autorisation serveur. Les actions HTML inline et les surcharges de render restent à traiter. 11 nouveaux tests Vitest ajoutés.

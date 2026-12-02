@@ -575,8 +575,6 @@ function sidebarLink(){
 }
 
 
-const normalValidPages=validPages;
-validPages=function(role){const pages=normalValidPages(role);return role==='amo'?[...pages,PAGE]:[...pages,'trainer-scoping'];};
 const previousRender=render;
 render=function(){const amo=state.role==='amo'&&state.page===PAGE,trainer=state.role==='formateur'&&state.page==='trainer-scoping';
  if(amo||trainer){state.page=trainer?'trainer-home':'home';previousRender();state.page=trainer?'trainer-scoping':PAGE;

@@ -139,11 +139,6 @@
    state.mobileV3TaskFilter = filter;
    render();
  };
- const originalValid = validPages;
- validPages = function(role){
-   const pages = originalValid(role);
-   return role === 'amo' ? [...pages,'mobile-tasks'] : [...pages,'trainer-tasks'];
- };
  const oldPageContent = pageContent;
  pageContent = function(){
    if(isMobile()){

@@ -2,6 +2,8 @@ import * as components from './components/primitives';
 import { escapeHtml } from './utils/html';
 import * as queries from './data/repositories/queries';
 import * as core from './core/state';
+import * as router from './core/router';
+import * as navigation from './core/navigation';
 import * as migrations from './data/demo/migrations';
 import * as demo from './data/demo/fixtures';
 import * as storage from './data/storage/local';
@@ -19,7 +21,7 @@ Object.defineProperty(window,'HubDemoData',{value:demo,configurable:false,writab
 Object.defineProperty(window,'HubStorage',{value:storage,configurable:false,writable:false});
 
 Object.defineProperty(window,'HubQueries',{value:queries,configurable:false,writable:false});
-Object.defineProperty(window,'HubCore',{value:core,configurable:false,writable:false});
+Object.defineProperty(window,'HubCore',{value:Object.freeze({...core,...router,...navigation}),configurable:false,writable:false});
 Object.defineProperty(window,'HubMigrations',{value:migrations,configurable:false,writable:false});
 
 Object.defineProperty(window,'HubComponents',{value:Object.freeze({...components,escapeHtml}),configurable:false,writable:false});
