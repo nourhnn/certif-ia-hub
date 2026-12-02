@@ -11,3 +11,7 @@ Prochaines étapes : vérifier installation et build, recette de référence, te
 ## Premier build et rangement initial
 
 Commit c58bb48 : Vercel READY, TypeScript strict et Vite 6.4.6 compilés. Les scripts historiques sont déplacés à l’identique dans src/legacy, les CSS dans src/styles/legacy. Leur ordre est conservé. Le cache PWA et les chemins de build suivent ces déplacements. Les modules métier ne sont pas encore convertis. Recette navigateur requise avant fusion.
+
+## Extraction des règles métier
+
+Dates, durée, échéances et calculs de notes sont désormais des modules TypeScript utilisés par les scripts historiques via un pont temporaire HubDomain. Le point d’entrée charge les scripts classiques séquentiellement après avoir exposé ces règles. Le service worker est enregistré uniquement en build production. Les données fictives restent à isoler.

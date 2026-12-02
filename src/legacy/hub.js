@@ -148,13 +148,13 @@ function reliabilityScore(t){
 }
 
 function reliabilityBadge(t){const {total:score}=reliabilityScore(t);if(score===null)return '<span class="badge">Fiabilité · non évaluée</span>';let color=score>=85?'green':score>=60?'amber':'red';return `<span class="badge ${color}" title="Score fictif illustratif — calcul métier non validé">Fiabilité ${score}% · démo</span>`;}
-function isCompletedAssignment(a){return a?.status==='Réalisée'&&sessionById(a.sessionId)?.status==='Réalisée';}
+function isCompletedAssignment(a){return window.HubDomain.isCompletedAssignment(a,a?sessionById(a.sessionId):null);}
 function completedTrainerAssignments(id){return db.assignments.filter(a=>a.trainerId===Number(id)&&isCompletedAssignment(a));}
-function sessionDayCount(s){const n=s?.feedbackDays??seedSessions.find(x=>x.id===s?.id)?.feedbackDays??1;return Number.isInteger(n)&&n>0?n:1;}
-function sessionEndDate(s){return shiftDate(s.date,sessionDayCount(s)-1);}
+function sessionDayCount(s){return window.HubDomain.sessionDayCount(s,seedSessions);}
+function sessionEndDate(s){return window.HubDomain.sessionEndDate(s,seedSessions);}
 function ratingForAssignment(a,publicOnly=false){const r=isCompletedAssignment(a)?missionRatings[a.id]:null;return r&&(!publicOnly||r.public===true)?r:null;}
-function validRating(v,max){return Number.isFinite(v)&&v>=0&&v<=max?v:null;}
-function ratingAverage(values){const valid=values.filter(Number.isFinite);return valid.length?valid.reduce((a,b)=>a+b,0)/valid.length:null;}
+function validRating(v,max){return window.HubDomain.validRating(v,max);}
+function ratingAverage(values){return window.HubDomain.ratingAverage(values);}
 function trainerFormationRating(id,publicOnly=false){return ratingAverage(completedTrainerAssignments(id).map(a=>{const r=ratingForAssignment(a,publicOnly);return validRating(r?.formation5??r?.formationNote5,5)}));}
 function trainerSatisfaction(id){const v=trainerFormationRating(id,state.role==='formateur');return v===null?'—':reportNumber(v)+' / 5';}
 function completedTrainerMissionCount(id){return completedTrainerAssignments(id).length;}
@@ -336,8 +336,8 @@ function save(){try{localStorage.setItem(DEMO_KEY,JSON.stringify({version:1,data
 function log(action,detail){db.activity.unshift({at:new Date().toISOString(),action,detail});db.activity=db.activity.slice(0,40);save()}
 function fmtDate(d,opts={day:'numeric',month:'short',year:'numeric'}){if(!d)return 'Date inconnue';return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',opts)}
 function weekStart(date){let d=new Date(date+'T12:00:00'),day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d}
-function toISO(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
-function shiftDate(date,days){let d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return toISO(d)}
+function toISO(date){return window.HubDomain.toISO(date);}
+function shiftDate(date,days){return window.HubDomain.shiftDate(date,days);}
 function clientOf(f){return clients.find(c=>c.id===f.clientId)||{name:'Client inconnu'}}
 function formOf(s){return formations.find(f=>f.id===s.formationId)}
 function sessionById(id){return db.sessions.find(s=>s.id===Number(id))}
@@ -887,11 +887,7 @@ function openSessionFromCalendar(id,person){
 }
 
 const documentColumns=[['AUDIT','Audit'],['CADRAGE','Cadrage (Audit)'],['PROGRAMME','Programme PDF'],['SUPPORT','Support'],['BILANS','Bilan']];
-function documentDeadline(session,type){
-  if(!session?.date)return null;
-  const offset={AUDIT:-28,CADRAGE:-14,PROGRAMME:-7,SUPPORT:-3,BILANS:7,BILAN:7}[type];
-  return offset===undefined?null:shiftDate(session.date,offset+(type==='BILANS'||type==='BILAN'?sessionDayCount(session)-1:0));
-}
+function documentDeadline(session,type){return window.HubDomain.documentDeadline(session,type,seedSessions);}
 function syncDocumentDeadlines(session,force=false){
   if(!session)return;
   for(const d of db.deliverables.filter(d=>d.sessionId===session.id)){
@@ -915,7 +911,7 @@ function documentRequiredSlots(session,trainerId=null){
 function formationDocumentSlots(f,person=false){
   return db.sessions.filter(s=>s.formationId===f.id&&s.status!=='Annulée'&&(!person||trainerSessionAccess(s.id))).flatMap(s=>documentRequiredSlots(s,person?state.trainerId:null));
 }
-function docCategory(d){const type=(d.type||'').toUpperCase(),title=(d.title||'').toLowerCase();if(type==='CADRAGE'||title.includes('cadrage'))return 'CADRAGE';if(type==='AUDIT')return 'AUDIT';if(type==='PROGRAMME')return 'PROGRAMME';if(type==='SUPPORT')return 'SUPPORT';if(type==='BILANS'||type==='BILAN')return 'BILANS';return type;}
+function docCategory(d){return window.HubDomain.docCategory(d);}
 function docConformity(d){if(d?.status==='Non applicable')return 'na';if(['Refusé','Correction demandée'].includes(d?.status))return 'refused';if(!d||!d.versions?.length||d.status==='À fournir')return 'miss';const file=d.versions.at(-1).filename||'';if(docCategory(d)==='PROGRAMME'&&!/\.pdf$/i.test(file))return 'part';return 'ok';}
 function documentMatrix(f,person=false){
   const ds=formationDocumentSlots(f,person);
@@ -1309,11 +1305,7 @@ function saveCalendarEvent(form){
   flash(slot?'Créneau enregistré.':entry.eventType==='formation'?'Formation enregistrée dans l’agenda AMO.':'Événement enregistré.');
 }
 
-function parisToday(date=new Date()){
-  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
-  const part=type=>parts.find(x=>x.type===type).value;
-  return [part('year'),part('month'),part('day')].join('-');
-}
+function parisToday(date=new Date()){return window.HubDomain.parisToday(date);}
 
 function latestTrainerReview(trainerId,kind){
   const matches=review=>review.trainerId===trainerId&&review.kind===kind;
