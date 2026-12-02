@@ -60,3 +60,25 @@ jobs:
             qa-results/
             preview.log
           if-no-files-found: ignore
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --package-lock-only --ignore-scripts
+      - name: Audit dependency tree
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); if(a.error || !a.metadata) process.exit(1); console.log(JSON.stringify(a.metadata.vulnerabilities)); if(a.metadata.vulnerabilities.high || a.metadata.vulnerabilities.critical) process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit
+          path: |
+            npm-audit.json
+            package-lock.json
+          if-no-files-found: warn

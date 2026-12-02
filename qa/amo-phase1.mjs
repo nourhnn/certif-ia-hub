@@ -124,7 +124,7 @@ try {
   const cards = page.locator('.amo-trainer-card');
   assert.ok(await cards.count() > 0);
   assert.doesNotMatch(await main(page).innerText(),/Gains estimés/);
-  const withoutNps = cards.filter({hasText:unrated});
+  const withoutNps = cards.filter({has:page.getByRole('heading',{name:unrated,exact:true})});
   assert.equal(await withoutNps.count(),1);
   assert.equal(await withoutNps.locator('.hub-v2-kpi strong').filter({hasText:/^—$/}).count(),2);
   await withoutNps.getByRole('button',{name:'Voir la fiche'}).click();

@@ -95,3 +95,7 @@ Moteur pur de rapprochement des enregistrements externes, clés idempotentes, or
 ## Stabilisation QA — notation et cache
 
 Run 46997751985 : 59/59 tests unitaires, 8/8 smoke tests navigateur, Operations intégralement réussie ; hors ligne, AMO et Staffing en échec. Les scénarios de notation isolent désormais un profil sans évaluation et masquent toutes les évaluations du formateur concerné. Le service worker privilégie son cache versionné pour les ressources précachées, avec lookup indépendant des en-têtes Vary et fallback limité au shell ; les API restent exclues. Le test offline vérifie la présence de l’index, du bundle et du script historique. Le défaut de redémarrage n’est pas considéré résolu avant nouvelle CI.
+
+## Audit de clôture
+
+Inventaire des dépendances et des branches dans docs/technical-audit.md. Job CI npm audit avec génération du lockfile en artefact ; résultat à confirmer, lockfile pas encore versionné. QA AMO : ciblage de la carte par titre exact plutôt que texte de toute la carte. Aucune suppression de branche, production intacte.
