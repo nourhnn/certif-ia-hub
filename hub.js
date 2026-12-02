@@ -91,7 +91,7 @@ function installCoherentHistory(){
   db.coherentHistoryV1=true;
   save();
 }
-function initV17(){installDemoTestData();installCoherentHistory();if(!db.coherenceV1){const p=db.proposals.find(p=>p.id==='P1'&&p.status==='Envoyée'&&p.expires==='2026-11-15');const s=p&&sessionById(p.sessionId);if(s){p.expires=shiftDate(s.date,-1);p.created=shiftDate(s.date,-3);}db.coherenceV1=true;save();}if(!db.staffingDemoSlots){db.staffingDemoSlots=true;const sample=[[1,102],[6,102],[4,104]];for(const [trainerId,sessionId] of sample){const session=sessionById(sessionId);if(session&&!db.availability.some(a=>a.trainerId===trainerId&&a.date===session.date))db.availability.push({id:'AV-demo-'+trainerId+'-'+sessionId,trainerId,date:session.date,start:session.start,end:session.end,status:'Disponible',source:'déclaration démo'})}}if(!db.reminders)db.reminders=[];if(!db.feedback)db.feedback=[];if(!db.notifLog)db.notifLog=[];if(!db.internalReviews)db.internalReviews=[];for(const d of db.deliverables){if(d.status==='Correction demandée')d.status='Refusé';for(const v of d.versions||[])if(v.status==='Correction demandée')v.status='Refusé';if(!d.dueDate){let se=sessionById(d.sessionId);d.dueDate=se?shiftDate(se.date,d.type==='PROGRAMME'?-7:d.type==='SUPPORT'?-3:7):'2026-11-20'}}}
+function initV17(){installDemoTestData();installCoherentHistory();if(!db.coherenceV1){const p=db.proposals.find(p=>p.id==='P1'&&p.status==='Envoyée'&&p.expires==='2026-11-15');const s=p&&sessionById(p.sessionId);if(s){p.expires=shiftDate(s.date,-1);p.created=shiftDate(s.date,-3);}db.coherenceV1=true;save();}if(!db.staffingDemoSlots){db.staffingDemoSlots=true;const sample=[[1,102],[6,102],[4,104]];for(const [trainerId,sessionId] of sample){const session=sessionById(sessionId);if(session&&!db.availability.some(a=>a.trainerId===trainerId&&a.date===session.date))db.availability.push({id:'AV-demo-'+trainerId+'-'+sessionId,trainerId,date:session.date,start:session.start,end:session.end,status:'Disponible',source:'déclaration démo'})}}if(!db.reminders)db.reminders=[];if(!db.feedback)db.feedback=[];if(!db.notifLog)db.notifLog=[];if(!db.internalReviews)db.internalReviews=[];for(const d of db.deliverables){if(d.status==='Correction demandée')d.status='Refusé';for(const v of d.versions||[])if(v.status==='Correction demandée')v.status='Refusé';if(!d.dueDate){const se=sessionById(d.sessionId);d.dueDate=documentDeadline(se,docCategory(d));}}}
 function clientById(id){return clients.find(c=>c.id===id)}
 function assignedTrainersOfClient(id){let sessionsForClient=db.sessions.filter(x=>formOf(x)?.clientId===id).map(x=>x.id);let ids=[...new Set(db.assignments.filter(x=>sessionsForClient.includes(x.sessionId)&&['Confirmée','Réalisée'].includes(x.status)).map(x=>x.trainerId))];return ids.map(trainerById).filter(Boolean)}
 function trainerProfileField(id){return trainerDetails[id]||{domain:'Non renseigné',experience:[],knowledge:[],strengths:[],improvements:[],llm:[],activity:'Inconnu',nps:null}}
@@ -284,7 +284,7 @@ function installDemoTestData(){
   });
   for(const doc of db.deliverables){
     const session=sessionById(doc.sessionId);
-    if(session)doc.dueDate=shiftDate(session.date,doc.type==='PROGRAMME'?-7:doc.type==='SUPPORT'?-3:7);
+    if(session)doc.dueDate=documentDeadline(session,docCategory(doc));
   }
   db.demoTestVersion=1;
   save();
@@ -865,6 +865,28 @@ function openSessionFromCalendar(id,person){
 }
 
 const documentColumns=[['AUDIT','Audit'],['CADRAGE','Cadrage (Audit)'],['PROGRAMME','Programme PDF'],['SUPPORT','Support'],['BILANS','Bilan']];
+function documentDeadline(session,type){
+  if(!session?.date)return null;
+  const offset={AUDIT:-28,CADRAGE:-14,PROGRAMME:-7,SUPPORT:-3,BILANS:7,BILAN:7}[type];
+  return offset===undefined?null:shiftDate(session.date,offset+(type==='BILANS'||type==='BILAN'?Math.max(0,(session.feedbackDays??1)-1):0));
+}
+function syncDocumentDeadlines(session,force=false){
+  if(!session)return;
+  for(const d of db.deliverables.filter(d=>d.sessionId===session.id)){
+    const due=documentDeadline(session,docCategory(d));
+    if(due&&(force||!d.dueDate))d.dueDate=due;
+  }
+}
+function documentRequiredSlots(session,trainerId=null){
+  if(!session||session.status==='Annulée')return [];
+  const docs=db.deliverables.filter(d=>d.sessionId===session.id&&(trainerId===null||d.owner==='interne'||d.trainerId===trainerId));
+  return documentColumns.flatMap(([type,title])=>{
+    const existing=docs.filter(d=>docCategory(d)===type);
+    if(existing.length)return existing;
+    const owner=['PROGRAMME','SUPPORT'].includes(type)?'formateur':'interne';
+    return [{title,type,formationId:session.formationId,sessionId:session.id,owner,trainerId:owner==='formateur'?trainerId:undefined,versions:[],status:'À fournir',dueDate:documentDeadline(session,type)}];
+  }).concat(docs.filter(d=>!documentColumns.some(([key])=>key===docCategory(d))));
+}
 function docCategory(d){const type=(d.type||'').toUpperCase(),title=(d.title||'').toLowerCase();if(type==='CADRAGE'||title.includes('cadrage'))return 'CADRAGE';if(type==='AUDIT')return 'AUDIT';if(type==='PROGRAMME')return 'PROGRAMME';if(type==='SUPPORT')return 'SUPPORT';if(type==='BILANS'||type==='BILAN')return 'BILANS';return type;}
 function docConformity(d){if(d?.status==='Non applicable')return 'na';if(['Refusé','Correction demandée'].includes(d?.status))return 'refused';if(!d||!d.versions?.length||d.status==='À fournir')return 'miss';const file=d.versions.at(-1).filename||'';if(docCategory(d)==='PROGRAMME'&&!/\.pdf$/i.test(file))return 'part';return 'ok';}
 function documentMatrix(f,person=false){let ds=db.deliverables.filter(d=>d.formationId===f.id&&(!person||(d.owner==='formateur'&&d.trainerId===state.trainerId)));let cols=(person?[...new Set(ds.map(docCategory))].map(key=>documentColumns.find(c=>c[0]===key)||[key,key]):documentColumns);return cols.map(([key,label])=>{const matches=ds.filter(d=>docCategory(d)===key);
@@ -971,7 +993,7 @@ function trainerHome(){
     <div class="overview-metrics">${metric('Propositions',proposals.length,'À examiner','trainer-missions','proposals')}${metric('Livrables',docs.length,'À traiter','trainer-docs','open')}${metric('Missions réalisées',finished,'Terminées','trainer-missions','finished')}${metric('NPS moyen',trainerNps(t.id),'Évaluations disponibles')}</div>
     <div class="overview-grid"><section class="card">${cardTitle('À traiter en priorité')}
       ${proposals.map(p=>`<div class="priority-row"><div><strong>${esc(clientOf(formOf(sessionById(p.sessionId))).name)}</strong><div class="item-sub">Proposition de mission</div></div><button class="primary tiny" onclick="dashboardGo('trainer-missions','proposals')">Répondre</button></div>`).join('')}
-      ${docs.slice(0,4).map(d=>`<div class="priority-row"><div><strong>${esc(d.title)}</strong><div class="item-sub">${esc(d.status)} · ${fmtDate(d.dueDate)}</div></div><button class="secondary tiny" onclick="openModal('document-preview','${d.id}')">Ouvrir</button></div>`).join('')}
+      ${docs.slice(0,4).map(d=>`<div class="priority-row"><div><strong>${esc(d.title)}</strong><div class="item-sub">${esc(d.status)} · ${fmtDate(d.dueDate)}</div></div><button class="secondary tiny" onclick="${trainerDocumentAction(d)}">Ouvrir</button></div>`).join('')}
       ${!proposals.length&&!docs.length?'<p class="empty">Aucune action en attente.</p>':''}</section>
     <section class="card">${cardTitle('Prochaines missions')}
       ${missions.map(s=>`<button class="line-item clickable-row" onclick="openModal('mission-info',${s.id})"><span class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></span><span class="grow"><strong>${esc(s.title)}</strong><span class="item-sub">${esc(formOf(s).title)} · ${s.start}–${s.end}</span></span>${badge(s.status)}<span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucune mission à venir.</p>'}
@@ -1039,9 +1061,9 @@ else if(m.kind==='mission-info'&&(state.role==='amo'||trainerSessionAccess(m.id)
 else if(m.kind==='upload'||m.kind==='upload-internal'){out=uploadPanel(m.id,m.kind==='upload-internal')}
 else if(m.kind==='review'&&state.role==='amo'&&db.deliverables.some(d=>d.id===m.id)){let d=db.deliverables.find(x=>x.id===m.id);out=modalBox('Vérifier un livrable','Choisissez une décision pour la version déposée.',`<div class="info"><small>Livrable</small><strong>${esc(d.title)}</strong></div><label class="form-label" for="review-comment">Motif du refus (facultatif)</label><textarea class="field" id="review-comment" placeholder="Ajouter un motif…"></textarea><div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button class="secondary" onclick="reviewDoc('${d.id}','Refusé')">Refuser</button><button class="primary" onclick="reviewDoc('${d.id}','Validé')">Valider (démo)</button></div>`)}
 return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${isOperationalModal(m.kind)?'ops-modal':''}" role="dialog" aria-modal="true" aria-label="${({'trainer-notifications':'Centre de notifications','amo-notifications':'Centre de notifications','prepare-proposal':'Préparer une proposition','whatsapp-draft':'Brouillon WhatsApp','amo-milestones':'Jalons AMO','agenda-conflicts':'Gestion des conflits','agenda-formation':'Formation','calendar-event':'Événement agenda','document-preview':'Détail du document','google-calendar':'Connexion Google Agenda','hub-settings':'Réglages'})[m.kind]||esc(m.kind)}"><button class="modal-close" aria-label="Fermer" onclick="closeModal()">×</button>${out}</div></div>`}
-function saveSessionEdit(id){if(state.role!=='amo')return;let s=sessionById(id),date=$('new-date')?.value,start=$('new-start')?.value,end=$('new-end')?.value,city=$('new-city')?.value.trim(),address=$('new-address')?.value.trim(),modality=$('new-modality')?.value,tid=Number($('new-trainer')?.value||0);if(!date||!start||!end||!city||end<=start)return flash('Date, horaires et lieu valides requis');let prev=JSON.stringify([s.date,s.start,s.end,s.city,s.address||'',s.modality]);let next=JSON.stringify([date,start,end,city,address,modality]);let changed=prev!==next;let current=activeAssignments(id);if(!changed&&(!tid||current.some(a=>a.trainerId===tid)))return flash('Aucune modification');const entry={date,start,end};const trainersToCheck=new Set([...current.map(a=>a.trainerId),...db.proposals.filter(p=>p.sessionId===s.id&&p.status==='Acceptée').map(p=>p.trainerId),...(tid?[tid]:[])]);if(date!==s.date||start!==s.start||end!==s.end){const conflict=calendarConflict(entry,null,{sessionId:s.id});if(conflict)return flash(conflict)}for(const trainerId of trainersToCheck){const conflict=calendarConflict(entry,trainerId,{sessionId:s.id,allowAvailable:true});if(conflict)return flash(conflict)}Object.assign(s,{date,start,end,city,address,modality});if(changed)s.staffingRevision=(s.staffingRevision||0)+1;if(changed||tid){current.forEach(a=>a.status='À revalider');if(tid&&!db.assignments.some(a=>a.sessionId===id&&a.trainerId===tid&&a.status==='À revalider'))db.assignments.push({id:'A'+Date.now(),sessionId:id,trainerId:tid,status:'À revalider'});}log('Modification de session démo',id+' · contrôle de revalidation requis');closeModal();flash('Modification simulée ; affectations à revalider')}
+function saveSessionEdit(id){if(state.role!=='amo')return;let s=sessionById(id),date=$('new-date')?.value,start=$('new-start')?.value,end=$('new-end')?.value,city=$('new-city')?.value.trim(),address=$('new-address')?.value.trim(),modality=$('new-modality')?.value,tid=Number($('new-trainer')?.value||0);if(!date||!start||!end||!city||end<=start)return flash('Date, horaires et lieu valides requis');let prev=JSON.stringify([s.date,s.start,s.end,s.city,s.address||'',s.modality]);let next=JSON.stringify([date,start,end,city,address,modality]);let changed=prev!==next;let current=activeAssignments(id);if(!changed&&(!tid||current.some(a=>a.trainerId===tid)))return flash('Aucune modification');const entry={date,start,end};const trainersToCheck=new Set([...current.map(a=>a.trainerId),...db.proposals.filter(p=>p.sessionId===s.id&&p.status==='Acceptée').map(p=>p.trainerId),...(tid?[tid]:[])]);if(date!==s.date||start!==s.start||end!==s.end){const conflict=calendarConflict(entry,null,{sessionId:s.id});if(conflict)return flash(conflict)}for(const trainerId of trainersToCheck){const conflict=calendarConflict(entry,trainerId,{sessionId:s.id,allowAvailable:true});if(conflict)return flash(conflict)}Object.assign(s,{date,start,end,city,address,modality});if(changed)syncDocumentDeadlines(s,true);if(changed)s.staffingRevision=(s.staffingRevision||0)+1;if(changed||tid){current.forEach(a=>a.status='À revalider');if(tid&&!db.assignments.some(a=>a.sessionId===id&&a.trainerId===tid&&a.status==='À revalider'))db.assignments.push({id:'A'+Date.now(),sessionId:id,trainerId:tid,status:'À revalider'});}log('Modification de session démo',id+' · contrôle de revalidation requis');closeModal();flash('Modification simulée ; affectations à revalider')}
 function modalBox(title,desc,content){return `<h2>${title}</h2><p>${desc}</p>${content}`}
-function rescheduleSession(id){if(state.role!=='amo')return;let el=$('new-date'),date=el?.value,s=sessionById(id);if(!date||!s)return flash('Date requise');if(s.date===date)return flash('La date est inchangée');let previous=s.date;s.date=date;db.assignments.filter(a=>a.sessionId===s.id&&a.status==='Confirmée').forEach(a=>a.status='À revalider');log('Report de session (démo)',`session ${id} : ${previous} → ${date}`);closeModal();flash('Session reportée ; affectations à revalider')}
+function rescheduleSession(id){if(state.role!=='amo')return;let el=$('new-date'),date=el?.value,s=sessionById(id);if(!date||!s)return flash('Date requise');if(s.date===date)return flash('La date est inchangée');let previous=s.date;s.date=date;syncDocumentDeadlines(s,true);db.assignments.filter(a=>a.sessionId===s.id&&a.status==='Confirmée').forEach(a=>a.status='À revalider');log('Report de session (démo)',`session ${id} : ${previous} → ${date}`);closeModal();flash('Session reportée ; affectations à revalider')}
 async function simulateUpload(id,internal=false){
   const file=state.uploadFile||$('upload-file')?.files?.[0];
   if(!file)return flash('Sélectionnez un fichier.');
@@ -1077,8 +1099,9 @@ function breadcrumbs(pageTitle){
 }
 
 function trainerDocuments(){
-  return db.deliverables.filter(d=>d.owner==='formateur'&&d.trainerId===state.trainerId&&trainerCanReadDocument(d));
+  return db.sessions.filter(s=>s.status!=='Annulée'&&trainerSessionAccess(s.id)).flatMap(s=>documentRequiredSlots(s,state.trainerId)).filter(d=>d.owner==='formateur'&&d.trainerId===state.trainerId);
 }
+function trainerDocumentAction(d){return d.id?`openModal('document-preview','${d.id}')`:`createTrainerDocument(${d.sessionId},'${d.type}')`;}
 
 function openTrainerFolder(id){
   state.selectedDocGroup=id;
@@ -1827,15 +1850,7 @@ function trainerCanReadDocument(doc){
 }
 
 function trainerMissionDocuments(session){
-  if(!trainerSessionAccess(session.id))return [];
-  const docs=db.deliverables.filter(d=>d.sessionId===session.id&&trainerCanReadDocument(d));
-  const categories=documentColumns.flatMap(([key,label])=>{
-    const matches=docs.filter(d=>docCategory(d)===key);
-    if(matches.length)return matches;
-    const owner=['PROGRAMME','SUPPORT'].includes(key)?'formateur':'interne';
-    return [{title:label,type:key,sessionId:session.id,owner,versions:[],status:'À fournir'}];
-  });
-  return categories.concat(docs.filter(d=>!documentColumns.some(([key])=>key===docCategory(d))));
+  return session&&trainerSessionAccess(session.id)?documentRequiredSlots(session,state.trainerId):[];
 }
 
 function trainerDocPending(doc){
@@ -1875,7 +1890,7 @@ function createTrainerDocument(sessionId,type){
   const slot=trainerMissionDocuments(session).find(d=>d.type===type&&d.owner==='formateur'&&!d.id);
   if(!slot)return;
   const id='D'+(Math.max(0,...db.deliverables.map(d=>Number(String(d.id).slice(1))||0))+1);
-  db.deliverables.push({...slot,id,formationId:session.formationId,trainerId:state.trainerId,dueDate:shiftDate(session.date,type==='PROGRAMME'?-7:-3)});
+  db.deliverables.push({...slot,id,formationId:session.formationId,trainerId:state.trainerId,dueDate:documentDeadline(session,type)});
   save();
   openModal('upload',id);
 }
