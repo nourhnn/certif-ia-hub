@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -25,7 +25,7 @@ export default defineConfig({
         cpSync(resolve(file), destination, { recursive: true });
       }
       const html = readFileSync(resolve(out, 'index.html'), 'utf8');
-      const bundled = [...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.(?:js|css))"/g)].map(m => './' + m[1]);
+      const bundled = readdirSync(resolve(out, 'assets'), {recursive:true,withFileTypes:true}).filter(entry=>entry.isFile() && /\.(?:js|css)$/.test(entry.name)).map(entry=>'./assets/'+resolve(entry.parentPath,entry.name).slice(resolve(out,'assets').length+1).replaceAll('\\\\','/')).sort();
       // Vite may fingerprint CSS and the module entry; cache those emitted URLs too.
       const hash = createHash('sha256').update(html);
       for (const file of [...legacyScripts, ...legacyStyles, 'sw.js']) hash.update(readFileSync(resolve(file)));

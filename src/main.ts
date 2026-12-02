@@ -1,6 +1,8 @@
 import * as components from './components/primitives';
 import { escapeHtml } from './utils/html';
 import * as queries from './data/repositories/queries';
+import * as providers from './data/providers/demo';
+import * as integrity from './domain/integrity';
 import * as core from './core/state';
 import * as rendering from './core/render';
 import * as extensions from './core/extensions';
@@ -32,6 +34,8 @@ Object.defineProperty(window,'HubComponents',{value:Object.freeze({...components
 Object.defineProperty(window,'HubRender',{value:rendering,configurable:false,writable:false});
 
 Object.defineProperty(window,'HubExtensions',{value:extensions,configurable:false,writable:false});
+
+Object.defineProperty(window,'HubData',{value:Object.freeze({...providers,...integrity}),configurable:false,writable:false});
 
 const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/components/legacy/primitives.js","src/features/trainers/legacy.js","src/features/clients/legacy.js","src/features/planning/legacy.js","src/features/reporting/legacy.js","src/features/feedback/legacy.js","src/features/settings/legacy.js","src/features/dashboard/legacy.js","src/features/formations/legacy.js","src/features/staffing/legacy.js","src/features/deliverables/legacy.js","src/features/trainer-portal/legacy.js","src/features/search/legacy.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
 async function startLegacy(): Promise<void> {

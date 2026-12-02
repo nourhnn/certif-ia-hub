@@ -177,6 +177,7 @@ function fillFeedbackDemo(){
 function clone(x){return window.HubStorage.clone(x)}
 function loadData(){try{return window.HubStorage.loadData(localStorage,DEMO_KEY,initialData)}catch(e){return clone(initialData)}}
 let db=loadData();
+const hubDataProvider=window.HubData.createDemoProvider(()=>({clients,trainers,formations,sessions:db.sessions,proposals:db.proposals,assignments:db.assignments,deliverables:db.deliverables,availability:db.availability,ratings:missionRatings,trainerFeedback:db.trainerFeedback||[]}));
 // Les schémas des versions locales antérieures restent acceptés par la démo.
 
 const state=window.HubCore.createUiState(trainers.map(t=>t.id));

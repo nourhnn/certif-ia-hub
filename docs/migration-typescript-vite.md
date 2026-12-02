@@ -79,3 +79,7 @@ Run 46995991915 : les premières assertions AMO et Staffing ne correspondent plu
 ## Adaptation de la suite Operations
 
 Run 46995991915 : 11 contrôles réussis, deux échecs. Le scénario de refus utilise désormais le menu mobile Plus > Missions, conforme à la navigation actuelle. Le scénario d'expiration prépare explicitement une proposition P1 dont l'échéance est passée, plutôt que de dépendre de la date des fixtures. Aucune modification du comportement métier. Nouvelle CI requise.
+
+## Sprint 2B — Modèle et fournisseur local
+
+Contrats Proposal, Availability, TrainerFeedback, ExternalReference et BusinessSnapshot ajoutés. Les relations sont vérifiables via inspectIntegrity (doublons, références orphelines, affectations/propositions et documents/sessions incohérents). DataProvider et huit repositories de lecture asynchrones sont définis ; le fournisseur démo lit une projection de l'état courant sans exposer de références mutables. Le Hub initialise ce fournisseur en parallèle des accès classiques, pas encore tous migrés. Six tests ajoutés. Aucun accès aux systèmes réels ni garantie d'autorisation serveur. Le build recense aussi les JS/CSS émis dans assets pour le précache, et le service worker exclut les API et limite le nettoyage à ses propres caches ; correctif offline à confirmer en CI.
