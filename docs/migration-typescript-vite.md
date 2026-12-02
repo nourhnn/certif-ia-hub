@@ -31,3 +31,7 @@ Les blocs UI et actions sont extraits à l’identique en scripts classiques dan
 ## Deuxième découpage des interfaces
 
 Dashboard, formations, staffing, livrables, portail formateur et recherche sont extraits en scripts classiques. Les déclarations sont chargées avant hub.js ; aucune conversion TypeScript de ces interfaces n’est encore revendiquée. Le précache et la copie des fichiers de transition sont adaptés. La recette navigateur reste obligatoire.
+
+## Composants typés et utilitaires
+
+Les fonctions HTML badge, intro, cardTitle, metric, eventButton, progress, mapsUrl, linkSafe, money et escapeHtml sont extraites dans des modules TypeScript avec imports explicites. Le formatage de dates et le début de semaine rejoignent domain/dates.ts. Les fonctions globales ne sont plus que des adaptateurs pour ces règles. Les événements inline restent à migrer. Build et recette à vérifier.

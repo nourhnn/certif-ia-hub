@@ -7,9 +7,9 @@ function clientById(id){return window.HubQueries.byId(clients,id)}
 function assignedTrainersOfClient(id){return window.HubQueries.trainerIdsForClient(db.sessions,formations,db.assignments,id).map(trainerById).filter(Boolean)}
 function trainerProfileField(id){return trainerDetails[id]||{domain:'Non renseigné',experience:[],knowledge:[],strengths:[],improvements:[],llm:[],activity:'Inconnu',nps:null}}
 function pctFor(list,mode='submitted'){return list.length?Math.round(100*list.filter(d=>mode==='validated'?d.status==='Validé':d.versions?.length>0&&d.status!=='Refusé').length/list.length):0}
-function progress(value,label='Progression'){return `<div class="progress-track" role="progressbar" aria-label="${esc(label)}" aria-valuenow="${value}" aria-valuemin="0" aria-valuemax="100"><div style="width:${value}%"></div></div>`}
-function mapsUrl(address,city){return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent([address,city].filter(Boolean).join(', '))}
-function linkSafe(url,label){return url&&/^https:\/\//i.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="text-link">${esc(label)} ↗</a>`:`<span class="item-sub">${esc(label)} : non renseigné</span>`}
+function progress(...args){return window.HubComponents.progress(...args)}
+function mapsUrl(...args){return window.HubComponents.mapsUrl(...args)}
+function linkSafe(...args){return window.HubComponents.linkSafe(...args)}
 function compatDetails(t,s){
  const skills=[...(t.skills||[]),...(t.verified||[]),...trainerProfileField(t.id).llm].filter(Boolean);
  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
@@ -56,7 +56,7 @@ function trainerFormationRating(id,publicOnly=false){return ratingAverage(comple
 function trainerSatisfaction(id){const v=trainerFormationRating(id,state.role==='formateur');return v===null?'—':reportNumber(v)+' / 5';}
 function completedTrainerMissionCount(id){return completedTrainerAssignments(id).length;}
 function gainsEstimate(t){const list=completedTrainerAssignments(t.id);let total=0;for(const a of list){const s=sessionById(a.sessionId),rate=a.dailyRate??t.rate,days=sessionDayCount(s);if(!Number.isFinite(rate)||rate<0||!Number.isFinite(days)||days<=0)return null;total+=rate*days;}return total;}
-function money(n){return Number(n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});}
+function money(...args){return window.HubComponents.money(...args)}
 function safeContact(value,type){if(!value)return '<span class="item-sub">Non renseigné</span>';let href=type==='phone'?'tel:'+String(value).replace(/[^+0-9]/g,''):'mailto:'+value;return `<a class="text-link" href="${esc(href)}">${esc(value)}</a>`;}
 function responseRate(t){let p=db.proposals.filter(x=>x.trainerId===t.id&&(x.sent||['Envoyée','Acceptée','Refusée','Expirée'].includes(x.status)));let a=p.filter(x=>['Acceptée','Refusée'].includes(x.status));return p.length?`${Math.round(100*a.length/p.length)} % (${a.length}/${p.length} propositions démo)`:'Aucune sollicitation mesurable';}
 function isActiveCarton(record){
@@ -181,11 +181,11 @@ let db=loadData();
 
 const state=window.HubCore.createUiState(trainers.map(t=>t.id));
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=window.HubComponents.escapeHtml;
 function save(){try{window.HubStorage.saveData(localStorage,DEMO_KEY,db)}catch(e){}}
 function log(action,detail){db.activity.unshift({at:new Date().toISOString(),action,detail});db.activity=db.activity.slice(0,40);save()}
-function fmtDate(d,opts={day:'numeric',month:'short',year:'numeric'}){if(!d)return 'Date inconnue';return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',opts)}
-function weekStart(date){let d=new Date(date+'T12:00:00'),day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d}
+function fmtDate(...args){return window.HubDomain.fmtDate(...args)}
+function weekStart(...args){return window.HubDomain.weekStart(...args)}
 function toISO(date){return window.HubDomain.toISO(date);}
 function shiftDate(date,days){return window.HubDomain.shiftDate(date,days);}
 function clientOf(f){return clientById(f.clientId)||{name:'Client inconnu'}}
