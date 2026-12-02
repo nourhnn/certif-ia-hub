@@ -1,6 +1,6 @@
 const CACHE='certifia-hub-demo-v74-sprint1-coherence';
 const URLS=[
-  './', './index.html', './amo-phase1.js', './hub.js', './agenda-v2.js', './agenda-v2.css', './kpi-v2.js', './kpi-v2.css', './scoping-calls.js', './scoping-calls.css', './apple-ui-v2.css', './hub-ux-v3.css', './mobile-v3.js', './mobile-v3.css', './extra.css', './proposition.css', './proposition.js', './operations.js', './operations.css', './manifest.webmanifest', './assets/certifia-logo.png',
+  './', './index.html', './src/legacy/amo-phase1.js', './src/legacy/hub.js', './src/legacy/agenda-v2.js', './src/styles/legacy/agenda-v2.css', './src/legacy/kpi-v2.js', './src/styles/legacy/kpi-v2.css', './src/legacy/scoping-calls.js', './src/styles/legacy/scoping-calls.css', './src/styles/legacy/apple-ui-v2.css', './src/styles/legacy/hub-ux-v3.css', './src/legacy/mobile-v3.js', './src/styles/legacy/mobile-v3.css', './src/styles/legacy/extra.css', './src/styles/legacy/proposition.css', './src/legacy/proposition.js', './src/legacy/operations.js', './src/styles/legacy/operations.css', './manifest.webmanifest', './assets/certifia-logo.png',
   './favicon.ico',
   './assets/icons/apple-touch-icon.png',
   './assets/icons/favicon-16.png',

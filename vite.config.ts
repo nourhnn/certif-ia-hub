@@ -1,12 +1,12 @@
 import { defineConfig } from 'vite';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
 // Temporary bridge: keep the classic globals and script ordering intact.
 // Remove each legacy entry only after its migration to ES modules is tested.
-const legacyScripts = ["operations.js","amo-phase1.js","hub.js","proposition.js","agenda-v2.js","kpi-v2.js","scoping-calls.js","mobile-v3.js"];
-const legacyStyles = ["extra.css","proposition.css","operations.css","agenda-v2.css","kpi-v2.css","scoping-calls.css","apple-ui-v2.css","hub-ux-v3.css","mobile-v3.css"];
+const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
+const legacyStyles = ["src/styles/legacy/extra.css","src/styles/legacy/proposition.css","src/styles/legacy/operations.css","src/styles/legacy/agenda-v2.css","src/styles/legacy/kpi-v2.css","src/styles/legacy/scoping-calls.css","src/styles/legacy/apple-ui-v2.css","src/styles/legacy/hub-ux-v3.css","src/styles/legacy/mobile-v3.css"];
 const staticFiles = ['assets', 'favicon.ico', 'manifest.webmanifest', 'manifest-blanc.webmanifest', 'manifest-degrade.webmanifest'];
 
 export default defineConfig({
@@ -20,7 +20,9 @@ export default defineConfig({
     closeBundle() {
       const out = resolve('dist');
       for (const file of [...legacyScripts, ...legacyStyles, ...staticFiles]) {
-        cpSync(resolve(file), resolve(out, file), { recursive: true });
+        const destination = resolve(out, file);
+        mkdirSync(dirname(destination), { recursive: true });
+        cpSync(resolve(file), destination, { recursive: true });
       }
       const html = readFileSync(resolve(out, 'index.html'), 'utf8');
       const bundled = [...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.(?:js|css))"/g)].map(m => './' + m[1]);
