@@ -1,0 +1,20 @@
+# Styles Certif-IA Hub
+
+Cascade volontairement préservée pendant la migration :
+1. `foundation/fonts.css`
+2. `foundation/tokens.css`
+3. `foundation/base.css`
+4. `layout/shell.css`
+5. `foundation/components.css`
+6. `responsive/base.css`
+7. `overrides/extra.css`
+8. `themes/atelier.css`
+9. `features/operations.css`
+10. `features/agenda.css`
+11. `features/kpi.css`
+12. `features/scoping.css`
+13. `overrides/apple-ui.css`
+14. `overrides/hub-ux.css`
+15. `responsive/mobile.css`
+
+Les règles de thème sombre existantes restent dans leurs feuilles d’origine déplacées ; ne pas les réordonner sans tests visuels. Les tokens historiques sont dans foundation/tokens.css, les tokens Atelier dans themes/atelier.css. Les overrides restent explicites pour éviter une régression de spécificité. Aucun changement de design prévu dans ce lot.

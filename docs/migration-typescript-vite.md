@@ -51,3 +51,7 @@ core/render.ts fournit deux pipelines d’extensions, avec ordre de composition 
 ## Extensions fonctionnelles
 
 Huit réaffectations de fonctions supprimées (agenda, staffing, reporting et navigation mobile). Les implémentations historiques passent par core/extensions.ts, avec fallback et arguments explicites. Les quatre tests de registre complètent les tests du moteur de rendu. Les extensions restent partiellement JavaScript ; ce registre n’est pas une conversion intégrale des interfaces. Recette navigateur requise.
+
+## Organisation CSS
+
+Extraction sans changement de règles du CSS inline en six fichiers : fonts, tokens, base, shell, components, responsive/base. Les neuf feuilles existantes sont déplacées sans changement de contenu vers themes, features, overrides et responsive. Les liens HTML maintiennent l’ordre historique de cascade ; aucun tri de sélecteurs ni changement de palette. Le build et le précache couvrent tous les nouveaux chemins. Les surcharges et tokens dark mode restent répartis dans les feuilles existantes : consolidation à faire après recette visuelle.
