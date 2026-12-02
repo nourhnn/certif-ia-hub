@@ -20,3 +20,7 @@ Dix dépendances directes de développement : Vite, TypeScript, @types/node, Vit
 - L'historique public doit être examiné pour d'éventuelles données personnelles ; la correction d'une fixture dans la branche ne purge pas les versions précédentes.
 - L'API de synthèse nécessite un audit d'authentification, d'autorisation, de limitation de débit et de gestion des secrets avant usage réel ; aucun secret ne doit être ajouté au dépôt.
 - Contrats de sources de vérité proposés ; pas de connexion réelle ni de persistance du moteur de synchronisation.
+
+## Résultats vérifiés
+
+Run 46998160470 : 59 tests unitaires, 9 tests navigateur réussis (dont rechargement hors ligne Chromium), 1 scénario WebKit offline ignoré. Run 46998447860 : audit npm en échec, 2 vulnérabilités critiques et 1 modérée. Les détails des dépendances et corrections sont nécessaires ; le job imprime désormais les noms, plages affectées et correctifs proposés avant de bloquer. Aucune mise à jour aveugle ni validation de sécurité.
