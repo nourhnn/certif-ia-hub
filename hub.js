@@ -1019,7 +1019,7 @@ function trainerHome(){
   const proposals=db.proposals.filter(p=>p.trainerId===t.id&&p.status==='Envoyée');
   const missions=trainerMissionsInCalendar(t.id).filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
   const next=missions[0];
-  const docs=trainerDocuments().filter(d=>['À fournir','Refusé'].includes(d.status));
+  const docs=trainerDocuments().filter(trainerDocPending);
   const finished=db.assignments.filter(a=>a.trainerId===t.id&&a.status==='Réalisée').length;
   return `<section class="amo-hero trainer-hero"><div><div class="eyebrow">${fmtDate(today,{weekday:'long',day:'numeric',month:'long'})}</div><h1 class="headline">Bonjour <em>${esc(t.name.split(' ')[0])}</em></h1><p>${proposals.length} proposition(s) à examiner · ${docs.length} livrable(s) à traiter</p></div>
     <div class="amo-next"><small>PROCHAINE MISSION</small>${next?`<strong>${esc(next.title)}</strong><span>${fmtDate(next.date)} · ${next.start}</span><button class="secondary tiny" onclick="openModal('mission-info',${next.id})">Voir la mission</button>`:'<strong>Aucune mission à venir</strong>'}</div></section>
@@ -1795,12 +1795,7 @@ function selectUploadFile(file){
 }
 
 function sessionDocuments(session,docs){
-  const groups=documentColumns.map(([key,label])=>{
-    const matches=docs.filter(d=>docCategory(d)===key);
-    if(matches.length)return matches.map(d=>docLine(d)).join('');
-    return `<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="openModal('document-preview','${session.formationId}:${key}:${session.id}')">${label}</button><div class="item-sub">Aucune version déposée</div></div>${badge('À fournir')}</div>`;
-  });
-  return groups.join('')+docs.filter(d=>!documentColumns.some(([key])=>key===docCategory(d))).map(d=>docLine(d)).join('');
+ return documentRequiredSlots(session).map(d=>d.id?docLine(d):`<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="prepareMissingDoc('${session.formationId}','${docCategory(d)}',${session.id},${d.trainerId??'null'})">${esc(d.title)}</button><div class="item-sub">${d.trainerId?esc(trainerById(d.trainerId)?.name)+' · ':''}Échéance ${fmtDate(d.dueDate)}</div></div>${badge('À fournir')}</div>`).join('');
 }
 
 async function selectProfilePhoto(file){
