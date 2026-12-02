@@ -75,3 +75,7 @@ Le run 46995303757 a validé 34 tests unitaires et 8 smoke tests Chromium/WebKit
 ## Adaptation de deux scénarios historiques
 
 Run 46995991915 : les premières assertions AMO et Staffing ne correspondent plus aux règles actuelles. AMO : la fixture de la deuxième formation ne contenait aucun document, alors que les échéances par type (audit J-28 et cadrage J-14) déclenchent légitimement une deuxième alerte à J+10. Le scénario isole maintenant une seule alerte de document manquant, avec support refusé pour maintenir le dossier incomplet. Staffing : le mode habituel masque les dates et les boutons de navigation hebdomadaire ; le test vérifie les cinq jours, active explicitement le mode semaine datée et conserve les assertions de persistance. Aucun changement de règle métier. Nouvelle exécution requise.
+
+## Adaptation de la suite Operations
+
+Run 46995991915 : 11 contrôles réussis, deux échecs. Le scénario de refus utilise désormais le menu mobile Plus > Missions, conforme à la navigation actuelle. Le scénario d'expiration prépare explicitement une proposition P1 dont l'échéance est passée, plutôt que de dépendre de la date des fixtures. Aucune modification du comportement métier. Nouvelle CI requise.

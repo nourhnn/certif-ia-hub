@@ -97,7 +97,8 @@ try {
     await run('Staffing · refus archivé et conflit d’agenda bloquant', async page=>{
       const trainer = await prepare(page);
       await chooseRole(page,trainer);
-      await button(page,'Missions').click();
+      await page.locator('.mobile-dock').getByRole('button',{name:'Plus',exact:true}).click();
+      await page.locator('.mobile-more-sheet').getByRole('button',{name:/Missions/}).click();
       await page.evaluate(()=>{
         const proposal=db.proposals.find(p=>p.id==='P2');
         const session=sessionById(proposal.sessionId);
@@ -118,6 +119,7 @@ try {
     await run('Staffing · absence de réponse et clôture explicite',async page=>{
       await page.goto(url+'#/interne/staffing');
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
+      await page.evaluate(()=>{const p=db.proposals.find(p=>p.id==='P1');p.expires=shiftDate(parisToday(),-1);p.created=shiftDate(parisToday(),-3);save();render();});
       await button(page,/^Propositions en cours/).click();
       const late = page.locator('#staff-proposal-P1');
       await late.getByText(/Réponse en retard/).waitFor();
