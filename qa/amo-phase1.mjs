@@ -59,7 +59,7 @@ try {
       status:key === pending ? 'En vérification' : 'Validé',versions:[{number:1,filename:'document.pdf'}]
     }));
     db.deliverables = [
-      ...make(first,901,'PROGRAMME'), ...make(past,903,'BILANS'),
+      ...make(first,901,'PROGRAMME'), ...make(second,902,'BILANS').map(d=>['PROGRAMME','SUPPORT'].includes(d.type)?{...d,owner:'formateur',trainerId:1}:d).map(d=>d.type==='SUPPORT'?{...d,status:'Refusé'}:d), ...make(past,903,'BILANS'),
       ...make(closed,904,null), ...make(pending,905,null,'BILANS')
     ];
     db.deliverables.push({id:'QA-na',formationId:closed.id,sessionId:904,title:'Annexe facultative',

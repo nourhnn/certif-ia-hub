@@ -71,3 +71,7 @@ Run 46995097649 : TypeScript et ESLint passent (9 avertissements), mais Vitest d
 ## Recette approfondie
 
 Le run 46995303757 a validé 34 tests unitaires et 8 smoke tests Chromium/WebKit. Les trois suites métier historiques sont désormais lancées dans des jobs Chromium indépendants, avec captures et rapports. Attente du bootstrap dynamique ajoutée aux navigations QA. Un scénario Chromium vérifie l'installation/activation du service worker, le rechargement hors ligne, l'accès à l'agenda et la persistance d'un marqueur local. Les résultats de cette nouvelle CI ne sont pas encore connus ; ni recette visuelle comparative V74, ni installation native validées.
+
+## Adaptation de deux scénarios historiques
+
+Run 46995991915 : les premières assertions AMO et Staffing ne correspondent plus aux règles actuelles. AMO : la fixture de la deuxième formation ne contenait aucun document, alors que les échéances par type (audit J-28 et cadrage J-14) déclenchent légitimement une deuxième alerte à J+10. Le scénario isole maintenant une seule alerte de document manquant, avec support refusé pour maintenir le dossier incomplet. Staffing : le mode habituel masque les dates et les boutons de navigation hebdomadaire ; le test vérifie les cinq jours, active explicitement le mode semaine datée et conserve les assertions de persistance. Aucun changement de règle métier. Nouvelle exécution requise.
