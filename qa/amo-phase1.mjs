@@ -118,12 +118,15 @@ try {
     Object.assign(db,baseline);
     save();
   },{baseline,statuses});
+  // Deliberately create a trainer with no evaluation, independently of demo history.
+  const unrated = await page.evaluate(()=>{const t=trainers[0];for(const assignment of completedTrainerAssignments(t.id))delete missionRatings[assignment.id];return t.name;});
   await route(page,'interne/trainers');
   const cards = page.locator('.amo-trainer-card');
   assert.ok(await cards.count() > 0);
   assert.doesNotMatch(await main(page).innerText(),/Gains estimés/);
-  assert.ok(await cards.filter({hasText:'Non renseignée'}).count() > 0);
-  const withoutNps = cards.filter({has:page.locator('.hub-v2-kpi strong').getByText('—',{exact:true})}).first();
+  const withoutNps = cards.filter({hasText:unrated});
+  assert.equal(await withoutNps.count(),1);
+  assert.equal(await withoutNps.locator('.hub-v2-kpi strong').filter({hasText:/^—$/}).count(),2);
   await withoutNps.getByRole('button',{name:'Voir la fiche'}).click();
   await button(page,'Performances').click();
   assert.doesNotMatch(await main(page).innerText(),/Gains estimés/);
@@ -154,6 +157,7 @@ try {
     assert.match(await page.evaluate(() => navigator.clipboard.readText()),/Anime des formations professionnelles/);
   }
   await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
   await button(page,'Présentation client').click();
   await preview.getByText('Anime des formations professionnelles.',{exact:true}).waitFor();
   await route(page,'formateur/trainer-profile');

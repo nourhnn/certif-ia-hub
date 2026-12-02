@@ -91,3 +91,7 @@ Matrice proposée des sources de vérité dans docs/integration-contracts.md. Ci
 ## Sprint 2B — Rapprochement et reprises
 
 Moteur pur de rapprochement des enregistrements externes, clés idempotentes, ordre des versions, protection des modifications locales, erreurs temporaires avec backoff et budget, import paginé d'une page et checkpoint contractuel. Ajout de trois fonctions KPI explicites. Douze tests ajoutés. Pas d'écriture persistante, pas de synchronisation réelle, pas de migration des KPI affichés. Build et recette à confirmer.
+
+## Stabilisation QA — notation et cache
+
+Run 46997751985 : 59/59 tests unitaires, 8/8 smoke tests navigateur, Operations intégralement réussie ; hors ligne, AMO et Staffing en échec. Les scénarios de notation isolent désormais un profil sans évaluation et masquent toutes les évaluations du formateur concerné. Le service worker privilégie son cache versionné pour les ressources précachées, avec lookup indépendant des en-têtes Vary et fallback limité au shell ; les API restent exclues. Le test offline vérifie la présence de l’index, du bundle et du script historique. Le défaut de redémarrage n’est pas considéré résolu avant nouvelle CI.

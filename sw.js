@@ -41,4 +41,18 @@ self.addEventListener('activate', event => {
     await self.clients.claim();
   })());
 });
-self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(event.request.method!=='GET'||url.origin!==self.location.origin)return;if(url.pathname.startsWith('/api/'))return;event.respondWith((async()=>{const cache=await caches.open(CACHE);try{return await fetch(event.request);}catch{const saved=await cache.match(event.request);if(saved)return saved;if(event.request.mode==='navigate'){const shell=await cache.match('./index.html');if(shell)return shell;}return new Response('Ressource indisponible hors ligne',{status:503});}})());});
+self.addEventListener('fetch',event=>{
+ const url=new URL(event.request.url);
+ if(event.request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/'))return;
+ event.respondWith((async()=>{
+  const cache=await caches.open(CACHE);
+  // The installed application shell is versioned as one unit. Prefer its cached resources to avoid mixed builds and offline network failures.
+  const saved=await cache.match(url.href,{ignoreSearch:true,ignoreVary:true});
+  if(saved)return saved;
+  if(event.request.mode==='navigate'&&(url.pathname==='/'||url.pathname==='/index.html')){
+   const shell=await cache.match(new URL('index.html',self.registration.scope).href,{ignoreVary:true});
+   if(shell)return shell;
+  }
+  try{return await fetch(event.request);}catch{return new Response('Ressource indisponible hors ligne',{status:503});}
+ })());
+});

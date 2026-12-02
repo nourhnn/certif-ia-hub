@@ -83,7 +83,8 @@ try{
     statuses.score=compatDetails(trainerById(trainerId),session).total;
     db.agendaV2[trainerId].externalAvailability={status:'connected',validUntil:new Date(Date.now()+3600000).toISOString(),
       windows:[{date,start:'08:00',end:'18:00',status:'free'}]};
-    missionRatings.A3.public=false;
+    // Hide every completed evaluation for this trainer, not only the original A3 fixture.
+    for(const a of completedTrainerAssignments(trainerId)){if(missionRatings[a.id])missionRatings[a.id].public=false;}
     return {statuses,trainerId,formationId:formation.id,date};
   });
   assert.deepEqual(data.statuses,{without:'unknown',mission:'busy',verified:'verified',staffable:true,
