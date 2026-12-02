@@ -1,3 +1,5 @@
+import * as demo from './data/demo/fixtures';
+import * as storage from './data/storage/local';
 import * as dates from './domain/dates';
 import * as ratings from './domain/ratings';
 import * as sessions from './domain/sessions';
@@ -6,6 +8,9 @@ import * as documents from './domain/documents';
 // Temporary compatibility boundary: the legacy scripts call the same typed rules.
 const domain = Object.freeze({...dates,...ratings,...sessions,...documents});
 Object.defineProperty(window,'HubDomain',{value:domain,configurable:false,writable:false});
+
+Object.defineProperty(window,'HubDemoData',{value:demo,configurable:false,writable:false});
+Object.defineProperty(window,'HubStorage',{value:storage,configurable:false,writable:false});
 
 const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
 async function startLegacy(): Promise<void> {

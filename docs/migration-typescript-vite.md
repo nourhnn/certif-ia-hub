@@ -15,3 +15,7 @@ Commit c58bb48 : Vercel READY, TypeScript strict et Vite 6.4.6 compilés. Les sc
 ## Extraction des règles métier
 
 Dates, durée, échéances et calculs de notes sont désormais des modules TypeScript utilisés par les scripts historiques via un pont temporaire HubDomain. Le point d’entrée charge les scripts classiques séquentiellement après avoir exposé ces règles. Le service worker est enregistré uniquement en build production. Les données fictives restent à isoler.
+
+## Extraction des données et de la persistance
+
+Les fixtures statiques, scénarios historiques et données d’exemple sont isolés dans src/data/demo/fixtures.ts. Les fonctions de chargement, sauvegarde, copie et réparation d’encodage sont dans src/data/storage/local.ts. Le format version 1 et la clé historique sont conservés. Les migrations dynamiques restent dans hub.js pour le moment. Le client C5 potentiellement réel a été remplacé par un exemple fictif avec le même identifiant : cette modification ne purge ni les anciens commits ni la production V74. La sécurité de l’historique public et de l’API reste à traiter.
