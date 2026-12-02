@@ -5,13 +5,7 @@ function amoDocumentWork(f) {
   if (f.status === 'Annulée' || (sessions.length && !active.length)) {
     return {state: 'archived', open: [], total: 0};
   }
-  const docs = db.deliverables.filter(d => d.formationId === f.id &&
-    sessionById(d.sessionId)?.status !== 'Annulée');
-  const obligations = [
-    ...docs.map(doc => ({doc, key: docCategory(doc), label: doc.title})),
-    ...documentColumns.filter(([key]) => !docs.some(d => docCategory(d) === key))
-      .map(([key, label]) => ({key, label}))
-  ].filter(({doc}) => doc?.status !== 'Non applicable');
+  const obligations = active.flatMap(s=>documentRequiredSlots(s)).map(doc=>({doc,key:docCategory(doc),label:doc.title})).filter(({doc})=>doc.status!=='Non applicable');
   const open = obligations.flatMap(item => {
     const conformity = docConformity(item.doc);
     if (conformity === 'ok' && item.doc.status === 'Validé') return [];
