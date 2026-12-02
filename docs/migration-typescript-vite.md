@@ -55,3 +55,7 @@ Huit réaffectations de fonctions supprimées (agenda, staffing, reporting et na
 ## Organisation CSS
 
 Extraction sans changement de règles du CSS inline en six fichiers : fonts, tokens, base, shell, components, responsive/base. Les neuf feuilles existantes sont déplacées sans changement de contenu vers themes, features, overrides et responsive. Les liens HTML maintiennent l’ordre historique de cascade ; aucun tri de sélecteurs ni changement de palette. Le build et le précache couvrent tous les nouveaux chemins. Les surcharges et tokens dark mode restent répartis dans les feuilles existantes : consolidation à faire après recette visuelle.
+
+## Qualité du code
+
+ESLint 9 (configuration plate) et typescript-eslint sont configurés sur les modules TypeScript, les tests et vite.config.ts. Le lint devient une étape obligatoire du build. Les avertissements de transition ne bloquent pas le build. Prettier et EditorConfig définissent la convention de formatage ; npm run format et npm run format:check sont disponibles mais le contrôle de formatage ne bloque pas encore le build, car le formatage massif initial n'a pas été exécuté. JavaScript et CSS historiques sont exclus de ce premier lot pour éviter des changements massifs non testés. Les dépendances npm et leur résolution restent à verrouiller dans un package-lock généré par npm. Validation Vercel à confirmer.
