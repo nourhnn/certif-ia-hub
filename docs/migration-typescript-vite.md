@@ -1,0 +1,9 @@
+# Migration 2A — pont de compatibilité
+
+Base V74 : 59eae49cd3ca801d09fccb4078833ff9394e2dc1. Ne pas fusionner avant recette.
+
+`npm install` puis `npm run dev`, `npm run typecheck`, `npm run build`, `npm run preview`. Pour l’API locale, lancer `npm run dev:api` séparément. Vite proxy vers 8787 ; Vercel conserve le dossier api.
+
+Les huit scripts classiques restent chargés dans l’ordre initial, les CSS et ressources originales sont copiés dans dist pour préserver les chemins et le cache. TypeScript strict couvre uniquement les nouveaux modules. Le service worker généré ajoute les bundles et change sa version selon le build. Les données localStorage et IndexedDB restent inchangées. Prévisualisation sur une autre origine = stockage séparé, jamais une migration automatique de données entre domaines.
+
+Prochaines étapes : vérifier installation et build, recette de référence, tester le déploiement preview et le hors ligne, découpler les globales puis déplacer progressivement les modules. Ne pas supprimer les scripts historiques avant preuve de non-régression.

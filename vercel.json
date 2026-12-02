@@ -19,5 +19,8 @@
     "api/retours-formateur/synthese.js": {
       "maxDuration": 30
     }
-  }
+  },
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "framework": "vite"
 }

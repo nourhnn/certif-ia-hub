@@ -1,0 +1,20 @@
+{
+  "name": "certif-ia-hub",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "dev:api": "node server-local.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.4.0",
+    "typescript": "~5.9.3",
+    "@types/node": "^22.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
