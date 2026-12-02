@@ -14,7 +14,7 @@ async function newPage(options={}){
   page.setDefaultTimeout(7000);
   return page;
 }
-const go=async (page,path)=>page.goto(url+'#/'+path,{waitUntil:'load'});
+const go=async (page,path)=>{await page.goto(url+'#/'+path,{waitUntil:'load'});await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});};
 const errors=[];
 await mkdir(output,{recursive:true});
 

@@ -57,3 +57,7 @@ La revue GitHub peut reprendre ce document comme description de PR. La branche e
 ## Mise à jour pour la branche TypeScript/Vite
 
 Les résultats ci-dessus sont historiques et ne valident pas la branche actuelle. Les scripts ciblent désormais la prévisualisation Vite, et non le serveur API brut : lancer `npm run build`, puis `npm run preview:qa` dans un terminal séparé. Exécuter `npm run qa:operations`, `npm run qa:amo`, `npm run qa:staffing`. HUB_URL permet toujours de changer l'origine. Les nouvelles suites Playwright sont dans e2e/ ; `npm run test:e2e` démarre automatiquement la preview du build. Les anciennes assertions restent à rejouer et à ajuster si une évolution métier les a rendues obsolètes.
+
+### Recette approfondie CI
+
+Les suites `operations`, `amo` et `staffing` sont désormais exécutées séparément dans GitHub Actions, avec rapports et captures en artefacts. Un smoke test Chromium vérifie le rechargement hors ligne via service worker. Le premier run de référence V2 (46995303757) valide 34 tests unitaires et 8 smoke tests ; les suites historiques ne sont pas encore validées sur V2.

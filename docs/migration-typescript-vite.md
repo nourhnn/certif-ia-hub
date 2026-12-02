@@ -67,3 +67,7 @@ Playwright ajouté comme dépendance de développement, avec quatre scénarios s
 ## Correction du premier run CI
 
 Run 46995097649 : TypeScript et ESLint passent (9 avertissements), mais Vitest découvre e2e/hub.spec.ts. Le script Vitest cible maintenant tests/ uniquement. Les smoke tests attendent un marqueur data-hub-ready posé après chargement de tous les scripts classiques. La redirection est vérifiée sur l’interface et non via eval. Nouvelle CI à vérifier.
+
+## Recette approfondie
+
+Le run 46995303757 a validé 34 tests unitaires et 8 smoke tests Chromium/WebKit. Les trois suites métier historiques sont désormais lancées dans des jobs Chromium indépendants, avec captures et rapports. Attente du bootstrap dynamique ajoutée aux navigations QA. Un scénario Chromium vérifie l'installation/activation du service worker, le rechargement hors ligne, l'accès à l'agenda et la persistance d'un marqueur local. Les résultats de cette nouvelle CI ne sont pas encore connus ; ni recette visuelle comparative V74, ni installation native validées.

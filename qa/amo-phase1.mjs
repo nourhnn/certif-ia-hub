@@ -9,7 +9,7 @@ const browser = process.env.QA_ENGINE === 'webkit'
 const widths = [1440, 1024, 768, 390, 375, 320];
 const button = (page, name) => page.getByRole('button', {name, exact:true});
 const storage = 'certifia-hub-html-v1-demo';
-const route = (page, path) => page.goto(url + '#/' + path, {waitUntil:'load'});
+const route = async (page, path) => { await page.goto(url + '#/' + path, {waitUntil:'load'}); await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'}); };
 const main = page => page.locator('#main-content');
 const text = (page, value) => main(page).getByText(value, {exact:true});
 const clean = page => page.evaluate(() => {

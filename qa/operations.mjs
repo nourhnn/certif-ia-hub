@@ -50,6 +50,7 @@ async function chooseRole(page, target) {
 
 async function prepare(page) {
   await page.goto(url+'#/interne/staffing');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
   const candidate = page.locator('.staffing-profile').first();
   await candidate.waitFor();
   const action = button(candidate,/Préparer une proposition/);
@@ -116,6 +117,7 @@ try {
 
     await run('Staffing · absence de réponse et clôture explicite',async page=>{
       await page.goto(url+'#/interne/staffing');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await button(page,/^Propositions en cours/).click();
       const late = page.locator('#staff-proposal-P1');
       await late.getByText(/Réponse en retard/).waitFor();
@@ -129,6 +131,7 @@ try {
 
     await run('Staffing · choix de session mobile, filtres combinés et NPS',async page=>{
       await page.goto(url+'#/interne/staffing');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       const sessions=page.getByRole('combobox',{name:'Session à examiner'});
       await sessions.waitFor();
       const previous=await sessions.inputValue();
@@ -155,6 +158,7 @@ try {
 
     await run('Notifications · filtres, lecture et persistance', async page=>{
       await page.goto(url);
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       const panel = await inbox(page);
       await panel.getByLabel('Type',{exact:true}).selectOption('alert');
       const first = panel.locator('li.ops-notice').first();
@@ -172,6 +176,7 @@ try {
 
     await run('Notifications · épinglage, rappel et sélection multiple', async page=>{
       await page.goto(url);
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       const panel=await inbox(page);
       const cards=panel.locator('.ops-notice');
       const count=await cards.count();
@@ -203,6 +208,7 @@ try {
 
     await run('Notifications · balayages tactiles gauche et droite', async (page)=>{
       await page.goto(url);
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       const panel=await inbox(page);
       const cards=panel.locator('.ops-notice');
       const key=await cards.first().getAttribute('data-notice-key');
@@ -231,6 +237,7 @@ try {
 
     await run('Relances · délai 48 h, doublons et annulation après dépôt', async page=>{
       await page.goto(url+'#/interne/documents');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.evaluate(()=>{
         simulatePwaReminder('D2');
         simulatePwaReminder('D2');
@@ -255,6 +262,7 @@ try {
 
     await run('Fiche Formateur · données professionnelles et confidentialité', async page=>{
       await page.goto(url+'#/interne/trainers');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await button(page,'Voir la fiche').first().click();
       await button(page,'Expertises').click();
       await page.getByText('LLM et outils maîtrisés',{exact:true}).waitFor();
@@ -308,6 +316,7 @@ try {
         await page.screenshot({path:`${output}/${useWebKit?'webkit-':''}${width}-${key}.png`,animations:'disabled',scale:'css'});
       };
       await page.goto(url+'#/interne/staffing');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.getByRole('heading',{level:1}).waitFor();
       await capture('staffing');
       if(width<=430){
@@ -318,9 +327,11 @@ try {
       await inbox(page);
       await capture('notifications');
       await page.goto(url+'#/interne/trainer-detail');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.getByRole('heading',{level:1}).waitFor();
       await capture('fiche-formateur');
       await page.goto(url+'#/formateur/trainer-profile');
+  await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.getByRole('heading',{name:'Mon profil',exact:true}).waitFor();
       await capture('profil-formateur');
     },{width,height});
