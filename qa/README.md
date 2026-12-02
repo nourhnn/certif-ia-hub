@@ -53,3 +53,7 @@ Le script accepte `CHROME_PATH` pour utiliser Chrome installé, `HUB_URL` pour c
 Aucun débordement horizontal ni erreur JavaScript n’a été observé dans les écrans contrôlés. Le test de conflit injecte un événement fictif dans l’agenda du navigateur. Le test des relances avance l’horodatage de la première notification et passe par le dépôt de fichier en interface. Les tests de capture utilisent un navigateur avec service worker désactivé. L’installation native de la PWA, VoiceOver sur iPhone et l’exécution en arrière-plan sur un appareil fermé restent à vérifier. Les relances de démonstration sont évaluées pendant l’utilisation du Hub.
 
 La revue GitHub peut reprendre ce document comme description de PR. La branche est préparée localement pour éviter un éventuel déploiement de prévisualisation Vercel lors de la publication.
+
+## Mise à jour pour la branche TypeScript/Vite
+
+Les résultats ci-dessus sont historiques et ne valident pas la branche actuelle. Les scripts ciblent désormais la prévisualisation Vite, et non le serveur API brut : lancer `npm run build`, puis `npm run preview:qa` dans un terminal séparé. Exécuter `npm run qa:operations`, `npm run qa:amo`, `npm run qa:staffing`. HUB_URL permet toujours de changer l'origine. Les nouvelles suites Playwright sont dans e2e/ ; `npm run test:e2e` démarre automatiquement la preview du build. Les anciennes assertions restent à rejouer et à ajuster si une évolution métier les a rendues obsolètes.

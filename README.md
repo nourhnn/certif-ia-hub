@@ -1,25 +1,42 @@
-# Certif-IA Hub V1.9 — évolution du suivi documentaire et des formateurs
+# Certif-IA Hub — migration V2 (branche de refactoring)
 
-## Démarrer
-- Démo HTML autonome : double-cliquez sur `Certif-IA-Hub-V1.9-autonome.html` (aucun npm).
-- PWA : lancer `python3 -m http.server 8000` dans ce dossier et ouvrir `http://localhost:8000` pour vérifier dans un navigateur. Installer uniquement sur origine HTTPS ou localhost compatible.
+Prototype PWA AMO / Formateur. La production V74 reste la référence jusqu'à validation de la recette et fusion explicite.
 
-## Changements
-- Livrables & bilans AMO : tableau de conformité Audit / Cadrage / Programme PDF / Support / Bilan, compteurs, recherche, tri, liens d'ouverture de dossier, fiches mobiles, dépôt et rappels fictifs conservés.
-- Formateurs AMO : fiabilité en pourcentage **illustratif (démo)** colorée 85–100 vert, 60–84 orange, 0–59 rouge ; missions, TJM TTC et gains **estimés** (TJM actuel × nombre de missions fictives).
-- Fiche Formateur : grille de pondération proposée 40% satisfaction, 30% ponctualité, 20% incidents vérifiés et 10% retours ; notes et cartons internes avec justificatif et historique en démonstration ; taux de réponse des propositions reçues.
-- Présentation : liens e-mail, téléphone, LinkedIn lorsque ces informations existent ; ne pas inventer les données absentes.
-- Formateur : état de réception de l'audit dans Mes missions ; retour client communicable dans la fiche de mission ; documents regroupés par client avec progression, états de dépôt et validation distincts.
-- Interface desktop initiale conservée hors modules concernés ; mobile V1.8 avec navigation inférieure à cinq onglets et bottom sheets maintenu.
+## Installation
 
-## Très important
-Tout est **fictif et local** : aucune donnée réelle Notion/HubSpot/Drive/Google Agenda, aucun message PWA/WhatsApp réellement envoyé, aucun fichier stocké après sélection (seul le nom est enregistré), pas d'authentification ni de sécurité de production. Les cartons internes ne sont pas rendus dans les vues Formateur, mais une vraie séparation des données côté serveur sera impérative avant usage réel.
+Node.js 22 et npm.
 
-La source HTML de référence « Préparation formation - Certif-ia.html » contient une logique de connecteurs spécifique aux artefacts Claude. Cette logique n'a pas été recopiée car elle ne fonctionnerait pas dans Vercel sans backend autorisé.
+```bash
+npm install
+npm run dev
+```
 
-## Vérifications
-- Syntaxe JS : `node --check hub.js`.
-- Vérification des sorties HTML de la page documentaire, des Cards formateurs, fiche interne, missions et livrables via tests Node `vm`.
-- Browser QA non exécutée : le navigateur Chromium de l'environnement bloque les URLs locales. Prévoir tests manuels 1440px, iPad portrait/paysage et iPhone réel avant publication.
+Le serveur Vite affiche l'URL de développement. Pour les API locales simulées, lancer séparément `npm run dev:api`. Le proxy Vite cible le port 8787. Les connecteurs réels ne font pas partie de cette recette.
 
-Cette archive ne modifie pas le dépôt GitHub et n'a pas été publiée sur Vercel.
+## Qualité et recette
+
+```bash
+npm run build
+npx playwright install chromium webkit
+npm run test:e2e
+```
+
+Le build exécute TypeScript, ESLint et Vitest. Playwright démarre le serveur de prévisualisation du build sur le port 4173, puis contrôle Chromium desktop et WebKit mobile. Les scénarios historiques QA restent disponibles : voir qa/README.md. Les tests de navigateur ne sont pas inclus dans le build Vercel ; ils sont prévus dans le workflow GitHub Actions.
+
+## Architecture
+
+- src/core : état, routage, navigation, rendu, événements et extensions
+- src/domain : types et règles métier
+- src/data : fixtures, migrations, stockage, requêtes
+- src/components : primitives réutilisables
+- src/features : modules fonctionnels en transition
+- src/styles : fondations, thème, layouts et styles fonctionnels
+- src/legacy : scripts classiques de compatibilité
+
+Voir docs/migration-typescript-vite.md et src/styles/README.md.
+
+## Limites et sécurité
+
+Le rôle AMO/Formateur est une simulation locale, pas une authentification. Les workflows de relance et de staffing sont simulés. Les anciens commits et anciens déploiements ne sont pas purgés par cette migration. Ne pas injecter de données personnelles, clients réels, secrets ou documents privés dans les fixtures publiques. Les API et autorisations serveur restent à auditer avant mise en production réelle.
+
+Les fichiers HTML autonomes historiques ne constituent plus le point d'entrée de cette branche. La validation visuelle et PWA native reste nécessaire.

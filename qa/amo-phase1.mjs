@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium, webkit} from 'playwright';
 
-const url = process.env.HUB_URL || 'http://127.0.0.1:8787/';
+const url = process.env.HUB_URL || 'http://127.0.0.1:4173/';
 const output = process.env.QA_OUTPUT || '/tmp/certif-amo-phase1-qa';
 const browser = process.env.QA_ENGINE === 'webkit'
   ? await webkit.launch() : await chromium.launch({executablePath: process.env.CHROME_PATH});

@@ -59,3 +59,7 @@ Extraction sans changement de règles du CSS inline en six fichiers : fonts, tok
 ## Qualité du code
 
 ESLint 9 (configuration plate) et typescript-eslint sont configurés sur les modules TypeScript, les tests et vite.config.ts. Le lint devient une étape obligatoire du build. Les avertissements de transition ne bloquent pas le build. Prettier et EditorConfig définissent la convention de formatage ; npm run format et npm run format:check sont disponibles mais le contrôle de formatage ne bloque pas encore le build, car le formatage massif initial n'a pas été exécuté. JavaScript et CSS historiques sont exclus de ce premier lot pour éviter des changements massifs non testés. Les dépendances npm et leur résolution restent à verrouiller dans un package-lock généré par npm. Validation Vercel à confirmer.
+
+## QA navigateur et CI
+
+Playwright ajouté comme dépendance de développement, avec quatre scénarios smoke déclinés en Chromium desktop et WebKit mobile. Les trois scripts historiques ciblent la preview Vite. Le workflow GitHub Actions prévoit build, installation des navigateurs, tests E2E et rapport. Le README racine est actualisé. Aucun résultat de recette navigateur n'est revendiqué avant exécution du workflow ; le mode offline et l'installation PWA native ne sont pas couverts par ces smoke tests. Le lockfile reste à générer ; npm install est utilisé provisoirement en CI.

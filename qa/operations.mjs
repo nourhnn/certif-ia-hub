@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, webkit, devices } from 'playwright';
 
-const url = process.env.HUB_URL || 'http://127.0.0.1:8787/';
+const url = process.env.HUB_URL || 'http://127.0.0.1:4173/';
 const output = process.env.QA_OUTPUT || '/tmp/certifia-operations-qa';
 const useWebKit = process.env.QA_ENGINE === 'webkit';
 const options = useWebKit ? {} : { executablePath: process.env.CHROME_PATH };
