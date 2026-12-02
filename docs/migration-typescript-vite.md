@@ -23,3 +23,7 @@ Les fixtures statiques, scénarios historiques et données d’exemple sont isol
 ## Accès aux entités et initialisation
 
 Les recherches client, formation, session, affectation, retours et identifiants formateurs passent par src/data/repositories/queries.ts. Ce sont des requêtes typées sur les tableaux existants, pas encore des repositories API complets. L’état UI initial se trouve dans src/core/state.ts. Les migrations locales sont isolées dans src/data/demo/migrations.js avec dépendances injectées ; leur conversion TypeScript stricte reste à faire. Les flags de migration et le format local V1 sont conservés.
+
+## Découpage fonctionnel transitoire
+
+Les blocs UI et actions sont extraits à l’identique en scripts classiques dans components/legacy et features/trainers, clients, planning, reporting, feedback, settings. Le chargeur les installe avant hub.js pour rendre les déclarations accessibles à son initialisation. Les dépendances globales restent temporaires ; conversion ES modules/TypeScript et tests navigateur nécessaires. Le build et le précache incluent tous les nouveaux chemins.

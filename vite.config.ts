@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 
 // Temporary bridge: keep the classic globals and script ordering intact.
 // Remove each legacy entry only after its migration to ES modules is tested.
-const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
+const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/components/legacy/primitives.js","src/features/trainers/legacy.js","src/features/clients/legacy.js","src/features/planning/legacy.js","src/features/reporting/legacy.js","src/features/feedback/legacy.js","src/features/settings/legacy.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
 const legacyStyles = ["src/styles/legacy/extra.css","src/styles/legacy/proposition.css","src/styles/legacy/operations.css","src/styles/legacy/agenda-v2.css","src/styles/legacy/kpi-v2.css","src/styles/legacy/scoping-calls.css","src/styles/legacy/apple-ui-v2.css","src/styles/legacy/hub-ux-v3.css","src/styles/legacy/mobile-v3.css"];
 const staticFiles = ['assets', 'favicon.ico', 'manifest.webmanifest', 'manifest-blanc.webmanifest', 'manifest-degrade.webmanifest'];
 
