@@ -6,10 +6,10 @@
   const valid5=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=5?v:null;
   const average=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
   const text5=v=>v===null?'Non renseigné':reportNumber(v)+' /5';
-  const sourceRating=id=>missionRatings[id]||null;
+  const sourceRating=id=>ratingForAssignment(db.assignments.find(a=>a.id===id));
   const formation5=id=>valid5(sourceRating(id)?.formation5??sourceRating(id)?.formationNote5);
   function trainerFormationMetric(id){
-    const values=db.assignments.filter(a=>a.trainerId===id&&a.status==='Réalisée')
+    const values=completedTrainerAssignments(id)
       .filter(a=>sourceRating(a.id)?.public===true)
       .map(a=>formation5(a.id)).filter(Number.isFinite);
     return {value:average(values),count:values.length};
