@@ -83,3 +83,7 @@ Run 46995991915 : 11 contrôles réussis, deux échecs. Le scénario de refus ut
 ## Sprint 2B — Modèle et fournisseur local
 
 Contrats Proposal, Availability, TrainerFeedback, ExternalReference et BusinessSnapshot ajoutés. Les relations sont vérifiables via inspectIntegrity (doublons, références orphelines, affectations/propositions et documents/sessions incohérents). DataProvider et huit repositories de lecture asynchrones sont définis ; le fournisseur démo lit une projection de l'état courant sans exposer de références mutables. Le Hub initialise ce fournisseur en parallèle des accès classiques, pas encore tous migrés. Six tests ajoutés. Aucun accès aux systèmes réels ni garantie d'autorisation serveur. Le build recense aussi les JS/CSS émis dans assets pour le précache, et le service worker exclut les API et limite le nettoyage à ses propres caches ; correctif offline à confirmer en CI.
+
+## Sprint 2B — Contrats API et adaptateurs normalisés
+
+Matrice proposée des sources de vérité dans docs/integration-contracts.md. Cinq mappers typés HubSpot, Notion, Drive, Agenda et Typeform, sans appels externes. Le fournisseur API injecté implémente le même contrat de lecture que le fournisseur démo ; aucun endpoint ni authentification réelle. Sept tests supplémentaires couvrent le mapping, les échelles, la confidentialité des créneaux, les erreurs et l'interchangeabilité. Champs réels et décisions métier restent à valider. Aucun changement de l'interface.
