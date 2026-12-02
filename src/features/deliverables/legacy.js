@@ -1,0 +1,329 @@
+'use strict';
+// Transitional classic script; declarations shared until ES module migration.
+const documentColumns=[['AUDIT','Audit'],['CADRAGE','Cadrage (Audit)'],['PROGRAMME','Programme PDF'],['SUPPORT','Support'],['BILANS','Bilan']];
+function documentDeadline(session,type){return window.HubDomain.documentDeadline(session,type,seedSessions);}
+function syncDocumentDeadlines(session,force=false){
+  if(!session)return;
+  for(const d of db.deliverables.filter(d=>d.sessionId===session.id)){
+    const due=documentDeadline(session,docCategory(d));
+    if(due&&(force||!d.dueDate))d.dueDate=due;
+  }
+}
+function documentRequiredSlots(session,trainerId=null){
+  if(!session||session.status==='Annulée')return [];
+  const docs=db.deliverables.filter(d=>d.sessionId===session.id&&(trainerId===null||d.owner==='interne'||d.trainerId===trainerId));
+  const assigned=[...new Set(db.assignments.filter(a=>a.sessionId===session.id&&['Confirmée','Réalisée','À revalider'].includes(a.status)).map(a=>a.trainerId))];
+  const slot=(type,title,owner,tid)=>({title,type,formationId:session.formationId,sessionId:session.id,owner,trainerId:tid,versions:[],status:'À fournir',dueDate:documentDeadline(session,type)});
+  return documentColumns.flatMap(([type,title])=>{
+    const existing=docs.filter(d=>docCategory(d)===type);
+    if(!['PROGRAMME','SUPPORT'].includes(type))return existing.length?existing:[slot(type,title,'interne')];
+    const expected=trainerId===null?assigned:[trainerId];
+    if(!expected.length)return existing.length?existing:[slot(type,title,'formateur')];
+    return [...existing,...expected.filter(tid=>!existing.some(d=>d.owner==='formateur'&&d.trainerId===tid)).map(tid=>slot(type,title,'formateur',tid))];
+  }).concat(docs.filter(d=>!documentColumns.some(([key])=>key===docCategory(d))));
+}
+function formationDocumentSlots(f,person=false){
+  return db.sessions.filter(s=>s.formationId===f.id&&s.status!=='Annulée'&&(!person||trainerSessionAccess(s.id))).flatMap(s=>documentRequiredSlots(s,person?state.trainerId:null));
+}
+function docCategory(d){return window.HubDomain.docCategory(d);}
+function docConformity(d){if(d?.status==='Non applicable')return 'na';if(['Refusé','Correction demandée'].includes(d?.status))return 'refused';if(!d||!d.versions?.length||d.status==='À fournir')return 'miss';const file=d.versions.at(-1).filename||'';if(docCategory(d)==='PROGRAMME'&&!/\.pdf$/i.test(file))return 'part';return 'ok';}
+function documentMatrix(f,person=false){
+  const ds=formationDocumentSlots(f,person);
+  return documentColumns.map(([key,label])=>{
+    const matches=ds.filter(d=>docCategory(d)===key);
+    const d=['refused','miss','part','ok','na'].map(status=>matches.find(item=>docConformity(item)===status)).find(Boolean);
+    return {key,label,d,status:d?docConformity(d):'na'};
+  });
+}
+function docStatsFor(f,person=false){
+  const matrix=documentMatrix(f,person), docs=formationDocumentSlots(f,person).filter(d=>docConformity(d)!=='na');
+  const conform=docs.filter(d=>docConformity(d)==='ok').length;
+  return {matrix,conform,toCheck:docs.filter(d=>docConformity(d)==='ok'&&d.status!=='Validé').length,verified:docs.filter(d=>docConformity(d)==='ok'&&d.status==='Validé').length,missing:docs.filter(d=>['miss','refused','part'].includes(docConformity(d))).length,percentage:docs.length?Math.round(100*conform/docs.length):0};
+}
+function matrixStatus(x){let icon=x.status==='na'?'—':x.status==='ok'?mobileIcon('check',15):x.status==='part'?'~':mobileIcon('close',15),word=x.status==='na'?'Non applicable':x.status==='refused'?'Refusé':x.status==='ok'?'Présent et conforme':x.status==='part'?'Présent, format non conforme':'Manquant';return `<span class="v19-marker ${x.status}" title="${esc(x.label+': '+word)}" aria-label="${esc(x.label+': '+word)}">${icon}</span>`;}
+function deliverableTitle(doc) {
+  return doc.id?`<button type="button" class="document-title document-link" onclick="openModal('document-preview','${esc(doc.id)}')">${esc(doc.title)}</button>`:`<strong>${esc(doc.title)}</strong>`;
+}
+function docGridRow(f,work){let stats=docStatsFor(f);return `<tr><td><strong>${esc(clientOf(f).name)}</strong><div class="item-sub">${esc(f.title)} · ${formationDates(f.id)}</div><button class="ghost tiny" onclick="openFolder('${f.id}')">Dossier ↗</button></td>${stats.matrix.map(x=>`<td style="text-align:center"><button class="v19-marker-button" onclick="openDocumentCell('${f.id}','${x.key}')" aria-label="Voir ${esc(x.label)} pour ${esc(clientOf(f).name)}">${matrixStatus(x)}${x.d?'<small class="v19-view-label">Voir</small>':''}</button></td>`).join('')}<td><strong>${amoDocumentStatus(work)}</strong><div class="item-sub">${work.open.length} obligation(s) ouverte(s)</div></td></tr>`;}
+function docMobileCard(f,work){let st=docStatsFor(f),name=clientOf(f).name;return `<div class="card v19-mobile-doc"><div class="card-head"><div><h3 class="section-title">${esc(name)}</h3><p class="section-caption">${esc(f.title)}</p><p class="item-sub">${formationDates(f.id)}</p></div>${badge(amoDocumentStatus(work))}</div><div class="v19-mini-status">${st.matrix.map(x=>`<button class="v19-marker-button" aria-label="Voir ${esc(x.label)}" onclick="openDocumentCell('${f.id}','${x.key}')">${matrixStatus(x)}<small>${esc(x.key==='PROGRAMME'?'Prog.':x.key==='CADRAGE'?'Cadrage':x.label)}</small></button>`).join('')}</div><div class="folder-progress"><strong>${st.percentage}%</strong><span>${work.open.length} obligation(s) ouverte(s)</span></div>${progress(st.percentage,name)}<div class="v19-inline-counts"><span>${st.missing} manquants</span><span>${st.verified} validés</span></div><button class="primary" style="width:100%" onclick="openFolder('${f.id}')">Voir les documents ↗</button></div>`;}
+function docDate(f){let dates=db.sessions.filter(s=>s.formationId===f.id).map(s=>s.date).sort();let later=dates.filter(d=>d>=parisToday());return later[0]||dates.at(-1)||'';}
+function setDocSort(value){state.docSort=value;render();}
+
+function docLine(d,person=false){let latest=d.versions.at(-1),canUpload=person&&d.owner==='formateur'&&d.trainerId===state.trainerId;return `<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="openModal('document-preview','${d.id}')">${esc(d.title)}</button><div class="item-sub">${person?(d.owner==='interne'?'AMO':latest?.uploader==='amo'?'Déposé par l’AMO':'Formateur'):esc(d.type)} · ${latest?'Version '+latest.number+' · '+esc(latest.filename):'Aucune version déposée'}</div></div>${badge(d.status)}${canUpload?`<button class="ghost" onclick="openModal('upload','${d.id}')">${latest?'Nouvelle version':'Déposer'} ↗</button>`:!person&&['Déposé','En vérification','Refusé'].includes(d.status)?`<button class="ghost" onclick="openModal('review','${d.id}')">Vérifier ↗</button>`:''}</div>`}
+function documentsPage(){
+ const opts=[['open','À traiter'],['pending','En attente'],['completed','Terminées'],['all','Toutes']];
+ const filter=opts.some(([key])=>key===state.filter)?state.filter:'open';
+ state.filter=filter;
+ const work=new Map(formations.map(f=>[f.id,amoDocumentWork(f)]));
+ const query=state.search.trim().toLowerCase();
+ let list=formations.filter(f=>{
+   const status=work.get(f.id).state;
+   const matches=filter==='all'||status===filter||(filter==='open'&&status==='pending');
+   return matches && (f.title+' '+clientOf(f).name).toLowerCase().includes(query);
+ });
+ if(state.docSort==='name')list.sort((a,b)=>clientOf(a).name.localeCompare(clientOf(b).name,'fr'));
+ else if(state.docSort==='worst')list.sort((a,b)=>work.get(b.id).open.length-work.get(a.id).open.length);
+ else list.sort((a,b)=>docDate(a).localeCompare(docDate(b)));
+ const full=formations.filter(f=>work.get(f.id).state==='completed').length;
+ const buttons=`<div class="toolbar v19-doc-tools"><div class="group"><button class="${state.docSort==='calendar'?'primary':'secondary'} tiny" onclick="setDocSort('calendar')">Calendrier</button><button class="${state.docSort==='worst'?'primary':'secondary'} tiny" onclick="setDocSort('worst')">Les plus incomplets</button><button class="${state.docSort==='name'?'primary':'secondary'} tiny" onclick="setDocSort('name')">A à Z</button></div><button class="secondary tiny" onclick="flash('Google Drive et Agenda non connectés dans la démo')">Revérifier (démo)</button></div>`;
+ const totalCards=`<div class="v19-doc-summary"><div class="card"><small>Dossiers terminés</small><strong>${full}/${formations.length}</strong></div>${documentColumns.map(([key,label])=>{let n=formations.filter(f=>docStatsFor(f).matrix.find(x=>x.key===key)?.status==='ok').length;return `<div class="card"><small>${esc(label)}</small><strong>${n}/${formations.length}</strong></div>`}).join('')}</div>`;
+ const empty='<div class="empty">Aucun dossier pour ce filtre.</div>';
+ return `${intro('Livrables <em>& bilans.</em>','Suivez les obligations documentaires et retrouvez l’historique des dossiers.')}
+ ${filtersBar('Rechercher un client ou une formation…',opts)}${buttons}
+ ${list.length?`<div class="v19-doc-desktop"><div class="table-wrap"><table class="tbl v19-matrix"><thead><tr><th>Client</th>${documentColumns.map(x=>`<th>${esc(x[1])}</th>`).join('')}<th>Statut du dossier</th></tr></thead><tbody>${list.map(f=>docGridRow(f,work.get(f.id))).join('')}</tbody></table></div></div>
+ <div class="v19-doc-mobile"><div class="v19-mobile-docs">${list.map(f=>docMobileCard(f,work.get(f.id))).join('')}</div></div>`:empty}
+ <div class="v19-doc-legend"><span>${matrixStatus({status:'na',label:'Non applicable'})} Non applicable</span><span>${matrixStatus({status:'ok',label:'Conforme'})} Présent conforme</span><span>${matrixStatus({status:'part',label:'Non conforme'})} Format non conforme</span><span>${matrixStatus({status:'miss',label:'Manquant'})} À fournir</span><span>${matrixStatus({status:'refused',label:'Refusé'})} Refusé</span></div>
+ <p class="footnote">Une coche atteste la conformité de présence/format dans cette démo, pas la validation métier du contenu. Les fichiers n'ont pas été vérifiés sur Google Drive.</p>
+ ${totalCards}
+ ${amoTrainerFeedback()}
+ <div class="card" style="margin-top:18px">${cardTitle('Suivi des relances','Rappel PWA puis WhatsApp 48 h après : démonstration uniquement')}${db.reminders.map(r=>`<div class="line-item"><div class="grow"><strong>${esc(db.deliverables.find(d=>d.id===r.deliverableId)?.title||'Livrable')}</strong><div class="item-sub">${esc(r.channel)} · ${esc(r.status)}${r.followUp?' · WhatsApp : '+esc(r.followUp):''} · ${esc(r.at)}</div></div></div>`).join('')||'<div class="empty">Aucune relance.</div>'}<button class="secondary tiny" onclick="simulateDueReminders()">Vérifier les rappels</button> <button class="secondary tiny" onclick="testReminderAfter48h()">Tester 48 h (démo)</button></div>`;
+}
+function openFolder(id){state.selectedDocGroup=id;openModal('folder',id)}
+function simulatePwaReminder(id){if(state.role!=='amo')return;let d=db.deliverables.find(x=>x.id===id);if(!d||d.status!=='À fournir'||d.versions?.length>0)return flash('Livrable déjà déposé ou non éligible');if(d.owner!=='formateur')return flash('Relance formateur non applicable');if(db.reminders.some(r=>r.deliverableId===id&&r.channel==='PWA'))return flash('Premier rappel déjà envoyé dans la démo');db.reminders.push({id:'R'+Date.now(),deliverableId:id,channel:'PWA',status:'Simulée — non envoyée',followUp:'En attente',at:new Date().toISOString()});log('Rappel PWA simulé',id);closeModal();flash('Notification PWA simulée · aucun push réel')}
+function simulateDueReminders(silent=false){
+  const count=recordReminderResolution();
+  if(!silent){
+    render();
+    flash(count?count+' seconde(s) relance(s) WhatsApp simulée(s)':'Aucune seconde relance éligible après 48 h');
+  }
+  return count;
+}
+function testReminderAfter48h(){
+  if(state.role!=='amo')return;
+  const reminder=db.reminders.find(r=>r.channel==='PWA'&&!['Annulée','Terminée'].includes(r.followUp)&&!db.reminders.some(other=>other.deliverableId===r.deliverableId&&other.channel==='WhatsApp'));
+  if(!reminder)return flash('Aucune relance en attente du délai de 48 h.');
+  reminder.at=new Date(Date.now()-49*3600000).toISOString();
+  save();
+  simulateDueReminders();
+}
+function docFolder(id,person=false){
+ const f=formations.find(x=>x.id===id);if(!f)return '<div class="empty">Dossier introuvable.</div>';
+ const st=docStatsFor(f,person);
+ const top=`<div class="folder-header"><strong>${esc(clientOf(f).name)} · ${esc(f.title)}<small class="item-sub"> · ${formationDates(f.id)}</small></strong><span>${st.percentage}% conformes</span></div>${progress(st.percentage,'Dossier '+clientOf(f).name)}<div class="v19-inline-counts"><span>${st.missing} à fournir ou corriger</span><span>${st.toCheck} à vérifier</span><span>${st.verified} validé(s)</span></div>`;
+ const sessions=db.sessions.filter(s=>s.formationId===id&&s.status!=='Annulée'&&(!person||trainerSessionAccess(s.id))).sort((a,b)=>a.date.localeCompare(b.date));
+ return top+sessions.map(s=>`<section class="mission-documents">${cardTitle('Session du '+fmtDate(s.date))}${documentRequiredSlots(s,person?state.trainerId:null).map(d=>{
+   if(person)return trainerSessionDocumentRow(d);
+   const item={d,key:docCategory(d),label:d.title,status:docConformity(d)},latest=d.versions.at(-1);
+   const create=`prepareMissingDoc('${f.id}','${item.key}',${s.id},${d.trainerId??'null'})`;
+   return `<div class="doc-row"><span>${matrixStatus(item)}</span><div class="grow">${deliverableTitle(d)}<div class="item-sub">${esc(d.status)} · ${d.trainerId?esc(trainerById(d.trainerId)?.name)+' · ':''}${d.versions.length} version(s) · Échéance ${fmtDate(d.dueDate)}</div>${latest?`<div class="item-sub">Dernière version : ${esc(latest.filename)}</div>`:''}</div><div class="action-wrap">${d.id?`<button class="secondary tiny" onclick="openModal('upload-internal','${d.id}')">Déposer</button>${d.versions.length?`<button class="secondary tiny" onclick="openModal('review','${d.id}')">Vérifier</button>`:''}${d.owner==='formateur'&&d.status==='À fournir'?`<button class="secondary tiny" onclick="simulatePwaReminder('${d.id}')">Rappel PWA</button>`:''}`:`<button class="secondary tiny" onclick="${create}">Créer et déposer</button>`}</div></div>`;
+ }).join('')}</section>`).join('')+(person?'':amoTrainerFeedback(id))+'<p class="footnote">Les fichiers déposés sont conservés dans ce navigateur.</p>';
+}
+function prepareMissingDoc(id,key,sessionId,trainerId=null){
+ if(state.role!=='amo')return flash('Accès réservé à l’équipe interne');
+ const f=formations.find(x=>x.id===id),s=sessionId?sessionById(sessionId):db.sessions.filter(s=>s.formationId===id&&s.status!=='Annulée').sort((a,b)=>a.date.localeCompare(b.date))[0];
+ if(!f||!s||s.formationId!==id||s.status==='Annulée')return flash('Session indisponible');
+ const slots=documentRequiredSlots(s).filter(d=>docCategory(d)===key&&(trainerId===null||d.trainerId===trainerId));
+ if(slots.length>1&&trainerId===null)return openFolder(id);
+ const slot=slots[0];if(!slot)return flash('Type inconnu');
+ if(slot.id)return openModal('upload-internal',slot.id);
+ const did='D'+(Math.max(0,...db.deliverables.map(d=>Number(String(d.id).slice(1))||0))+1);
+ db.deliverables.push({...slot,id:did});
+ log('Livrable manquant créé en démo',did+' · '+key);openModal('upload-internal',did);
+}
+
+async function simulateUpload(id,internal=false){
+  const file=state.uploadFile||$('upload-file')?.files?.[0];
+  if(!file)return flash('Sélectionnez un fichier.');
+  const d=db.deliverables.find(x=>x.id===id);
+  if(!d||(internal?state.role!=='amo':d.owner!=='formateur'||d.trainerId!==state.trainerId||!trainerCanReadDocument(d)))return flash('Action non autorisée.');
+  const button=document.querySelector('.modal-actions .primary');
+  if(button?.disabled)return;
+  if(button)button.disabled=true;
+  const fileKey=crypto.randomUUID();
+  try{await documentStorage('readwrite',files=>files.put(file,fileKey))}
+  catch(e){if(button)button.disabled=false;return flash('Le navigateur n’a pas pu enregistrer le fichier.')}
+  d.versions.push({number:d.versions.length+1,filename:file.name,fileKey,uploader:internal?'amo':'formateur',status:'Déposé',at:new Date().toISOString()});
+  d.status='Déposé';
+  recordReminderResolution();
+  log('Livrable déposé',id);
+  state.uploadFile=null;openModal('document-preview',id);
+  flash('Nouvelle version enregistrée.');
+}
+function reviewDoc(id,status){let d=db.deliverables.find(x=>x.id===id);if(state.role!=='amo'||!d||!d.versions.length)return flash('Aucune version à vérifier');let comment=$('review-comment')?.value.trim()||'';d.status=status;d.versions.at(-1).status=status;d.versions.at(-1).comment=status==='Refusé'?comment:'';recordReminderResolution();log('Vérification documentaire simulée',`${id} : ${status}`);closeModal();flash('Décision documentaire enregistrée (simulation)')}
+
+function openDocumentCell(formationId,category){
+ if(state.role!=='amo')return;
+ const f=formations.find(f=>f.id===formationId);if(!f)return;
+ const docs=formationDocumentSlots(f).filter(d=>docCategory(d)===category);
+ if(docs.length!==1||docs[0].trainerId)return openFolder(formationId);
+ const d=docs[0];openModal('document-preview',d.id||formationId+':'+category+':'+d.sessionId);
+}
+function documentPreview(id){
+  const d=db.deliverables.find(x=>x.id===id);
+  if(!d){
+    if(state.role!=='amo')return '';
+    const [formationId,category,sessionId]=String(id).split(':');
+    const label=documentColumns.find(([key])=>key===category)?.[1];
+    return modalBox(esc(label||'Document'),'À fournir',label?`<button class="primary tiny" onclick="prepareMissingDoc('${formationId}','${category}'${sessionId?','+Number(sessionId):''})">Créer et déposer</button>`:'');
+  }
+  const owner=state.role==='formateur'&&d.trainerId===state.trainerId&&d.owner==='formateur';
+  if(state.role!=='amo'&&!trainerCanReadDocument(d))return '';
+  const formateur=state.role==='formateur';
+  const versions=[...d.versions].reverse();
+  const latest=versions[0];
+  return modalBox(esc(d.title),formateur?fmtDate(sessionById(d.sessionId)?.date):formationDates(d.formationId),`
+    <div>${badge(d.status)}</div>
+    ${d.status==='Refusé'&&latest?.comment?`<div class="info"><small>Motif du refus</small><strong>${esc(latest.comment)}</strong></div>`:''}
+    ${versions.map(v=>`<div class="line-item"><div class="grow"><strong>${esc(v.filename)}</strong><div class="item-sub">Version ${v.number} · ${esc(v.status)}</div></div>${v.fileKey?`<div class="action-wrap">
+      <button class="ghost tiny" onclick="downloadDocumentVersion('${d.id}',${v.number},true)">Ouvrir le fichier</button>
+      <button class="secondary tiny" onclick="downloadDocumentVersion('${d.id}',${v.number})">${mobileIcon('download',16)} Télécharger</button>
+    </div>`:'<span class="item-sub">Fichier de démonstration · téléchargement indisponible</span>'}</div>`).join('')||'<p class="empty">Aucune version déposée.</p>'}
+    <div class="modal-actions">${!formateur&&latest?`<button class="secondary" onclick="openModal('review','${d.id}')">Vérifier</button>`:''}
+    ${!formateur||(owner&&d.status!=='Validé')?`<button class="primary" onclick="openModal('${formateur?'upload':'upload-internal'}','${d.id}')">${d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un fichier'}</button>`:''}</div>`);
+}
+
+function documentStorage(mode,action){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('certifia-hub-documents',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('files');
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const connection=request.result;
+      const tx=connection.transaction('files',mode);
+      const operation=action(tx.objectStore('files'));
+      tx.oncomplete=()=>{connection.close();resolve(operation.result)};
+      tx.onabort=()=>{connection.close();reject(tx.error)};
+    };
+  });
+}
+
+async function downloadDocumentVersion(id,number,preview=false){
+  const d=db.deliverables.find(x=>x.id===id);
+  const v=d?.versions.find(x=>x.number===number);
+  const canRead=()=>state.role==='amo'||trainerCanReadDocument(d);
+  if(!v?.fileKey||!canRead())return;
+  const currentModal=state.modal;
+  try{
+    const file=await documentStorage('readonly',files=>files.get(v.fileKey));
+    if(!canRead()||state.modal!==currentModal)return;
+    if(!file)return flash('Fichier indisponible dans ce navigateur.');
+    const display=preview&&/^(application\/pdf|image\/(png|jpeg))$/.test(file.type);
+    if(display){
+      const url=URL.createObjectURL(file);
+      const modal=$('document-file-frame');
+      if(modal)URL.revokeObjectURL(modal.src);
+      const frame=modal||document.createElement('iframe');
+      frame.id='document-file-frame';
+      frame.title='Aperçu du document';
+      frame.sandbox='';
+      frame.src=url;
+      if(!modal)document.querySelector('.modal .modal-actions')?.before(frame);
+    }else downloadBlob(file,v.filename);
+  }catch(e){flash('Impossible de lire le fichier.')}
+}
+
+function downloadBlob(blob,name){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;
+  a.download=name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+
+function uploadPanel(id,internal){
+  const d=db.deliverables.find(x=>x.id===id);
+  if(!d||(!internal&&(state.role!=='formateur'||d.trainerId!==state.trainerId||d.owner!=='formateur'||!trainerCanReadDocument(d)))||(internal&&state.role!=='amo'))return '';
+  return modalBox(d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un livrable',esc(d.title),`
+    <div class="upload-drop" ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
+      ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span>PDF, Word, PowerPoint, Excel, PNG ou JPEG</span>
+      <label for="upload-file" class="secondary tiny">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xlsx,.png,.jpg,.jpeg" onchange="selectUploadFile(this.files[0])">
+    </div><div id="upload-selection" class="upload-selection" role="status">Aucun fichier sélectionné</div>
+    <div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button id="upload-submit" class="primary" disabled onclick="simulateUpload('${d.id}',${internal})">Déposer le fichier</button></div>`);
+}
+
+function selectUploadFile(file){
+  const selection=$('upload-selection');
+  const valid=!!file&&/\.(pdf|docx?|pptx?|xlsx|png|jpe?g)$/i.test(file.name);
+  state.uploadFile=valid?file:null;
+  $('upload-submit').disabled=!valid;
+  selection.textContent=valid?`${file.name} · ${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(Math.max(1,file.size/1024))} Ko`:file?'Ce format de fichier est indisponible.':'Aucun fichier sélectionné';
+}
+
+function sessionDocuments(session,docs){
+ return documentRequiredSlots(session).map(d=>d.id?docLine(d):`<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="prepareMissingDoc('${session.formationId}','${docCategory(d)}',${session.id},${d.trainerId??'null'})">${esc(d.title)}</button><div class="item-sub">${d.trainerId?esc(trainerById(d.trainerId)?.name)+' · ':''}Échéance ${fmtDate(d.dueDate)}</div></div>${badge('À fournir')}</div>`).join('');
+}
+
+
+function trainerSessionAccess(sessionId){
+  sessionId=Number(sessionId);
+  return db.assignments.some(a=>a.sessionId===sessionId&&a.trainerId===state.trainerId&&['Confirmée','Réalisée','À revalider'].includes(a.status))
+    ||db.proposals.some(p=>p.sessionId===sessionId&&p.trainerId===state.trainerId&&p.status==='Acceptée');
+}
+
+function trainerCanReadDocument(doc){
+  return !!doc&&trainerSessionAccess(doc.sessionId)&&(doc.owner==='interne'||doc.trainerId===state.trainerId);
+}
+
+function trainerMissionDocuments(session){
+  return session&&trainerSessionAccess(session.id)?documentRequiredSlots(session,state.trainerId):[];
+}
+
+function trainerDocPending(doc){
+  return ['miss','refused','part'].includes(docConformity(doc));
+}
+
+
+function missionDocumentSummary(session){
+  const docs=trainerMissionDocuments(session).filter(d=>docConformity(d)!=='na');
+  const amo=docs.filter(d=>d.owner==='interne'||d.versions.at(-1)?.uploader==='amo');
+  const missing=docs.filter(trainerDocPending);
+  const depositedAmo=amo.filter(d=>docConformity(d)==='ok').length;
+  return `<span class="item-sub mission-doc-count">${docs.length-missing.length}/${docs.length} pièces disponibles · ${missing.length} à déposer ou à reprendre · AMO : ${depositedAmo}/${amo.length} déposée(s)</span>`;
+}
+
+function trainerSessionDocumentRow(doc){
+  const version=doc.versions.at(-1);
+  const side=doc.owner==='interne'||version?.uploader==='amo'?'AMO':'Formateur';
+  const stateLabel=doc.status==='Refusé'?'Refusé · nouvelle version attendue':version?doc.status:doc.status==='Non applicable'?doc.status:'Non déposé';
+  const title=deliverableTitle(doc);
+  const upload=doc.owner==='formateur'&&trainerDocPending(doc)
+    ?`<button class="secondary tiny" onclick="${doc.id?`openModal('upload','${doc.id}')`:`createTrainerDocument(${doc.sessionId},'${doc.type}')`}">${version?'Redéposer':'Déposer'}</button>`:'';
+  return `<div class="doc-row mission-document-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow">${title}<div class="item-sub">${side} · ${version?esc(version.filename):'Aucun fichier déposé'}</div></div>${badge(stateLabel)}${upload}</div>`;
+}
+
+function createTrainerDocument(sessionId,type){
+  if(state.role!=='formateur'||!trainerSessionAccess(sessionId))return;
+  const session=sessionById(sessionId);
+  const slot=trainerMissionDocuments(session).find(d=>d.type===type&&d.owner==='formateur'&&!d.id);
+  if(!slot)return;
+  const id='D'+(Math.max(0,...db.deliverables.map(d=>Number(String(d.id).slice(1))||0))+1);
+  db.deliverables.push({...slot,id,formationId:session.formationId,trainerId:state.trainerId,dueDate:documentDeadline(session,type)});
+  save();
+  openModal('upload',id);
+}
+
+function trainerDocs(){
+  const open=state.trainerDocsFilter==='open';
+  const sessions=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée').sort((a,b)=>b.date.localeCompare(a.date));
+  return `<h1 class="headline">Mes livrables</h1>
+    <div class="tabs">${[['all','Tous les dossiers'],['open','À compléter']].map(([key,label])=>`<button class="${state.trainerDocsFilter===key?'selected':''}" onclick="changeTab('trainerDocsFilter','${key}')">${label}</button>`).join('')}</div>
+    <div class="folder-grid">${sessions.filter(s=>!open||trainerMissionDocuments(s).some(d=>d.owner==='formateur'&&trainerDocPending(d))||trainerFeedbackDays(s).some(day=>!feedbackRecord(s.id,day,state.trainerId)?.sentAt)).map(s=>{
+      const f=formOf(s),items=trainerMissionDocuments(s);
+      return `<section class="card folder-card">${cardTitle(esc(clientOf(f).name),esc(f.title))}<p class="item-sub">${fmtDate(s.date)}</p>
+        ${missionDocumentSummary(s)}
+        <ul class="doc-preview">${items.map(d=>`<li><span>${deliverableTitle(d)} <small class="item-sub">· ${d.owner==='interne'||d.versions.at(-1)?.uploader==='amo'?'AMO':'Formateur'}</small></span><span class="action-wrap">${badge(!d.versions.length&&d.status!=='Non applicable'?'Non déposé':d.status)}</span></li>`).join('')}</ul>
+        ${trainerFeedbackRows(s)}
+        <button class="primary tiny" onclick="openTrainerFolder(${s.id})">Ouvrir le dossier</button>
+      </section>`;
+    }).join('')||'<p class="empty">Aucun dossier dans cette vue.</p>'}</div>`;
+}
+
+function trainerFolder(){
+  const session=sessionById(state.selectedDocGroup);
+  const formation=session?formOf(session):formations.find(f=>f.id===state.selectedDocGroup);
+  const sessions=(session?[session]:db.sessions.filter(s=>s.formationId===formation?.id)).filter(s=>trainerSessionAccess(s.id));
+  if(!formation||!sessions.length)return '<p class="empty">Aucun dossier accessible pour cette mission.</p>';
+  return `<h1 class="headline">${esc(clientOf(formation).name)}</h1><p class="subtitle">${esc(formation.title)}</p>
+    ${sessions.map(s=>`<section class="card mission-documents">${cardTitle('Session du '+fmtDate(s.date))}${missionDocumentSummary(s)}
+    ${trainerMissionDocuments(s).map(trainerSessionDocumentRow).join('')}${trainerFeedbackRows(s)}</section>`).join('')}`;
+}
+
+
+function sessionFeedbackDeliverables(session){
+ return db.assignments.filter(a=>a.sessionId===session.id&&['Confirmée','Réalisée','À revalider'].includes(a.status)).map(a=>trainerFeedbackDays(session).map(day=>{
+ const feedback=feedbackRecord(session.id,day,a.trainerId),sent=!!feedback?.sentAt;
+ return `<div class="doc-row pd-feedback-document"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><strong>Retour formateur J${day}</strong><div class="item-sub">${esc(trainerById(a.trainerId)?.name||'Formateur')} · ${fmtDate(shiftDate(session.date,day-1))}</div></div>${badge(sent?'Reçu':'À fournir')}${sent?`<button class="secondary tiny" onclick="openModal('trainer-feedback','${session.id}:${day}:${a.trainerId}')">Lire</button>`:''}</div>`;
+ }).join('')).join('');
+}
+

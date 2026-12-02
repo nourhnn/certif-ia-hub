@@ -27,3 +27,7 @@ Les recherches client, formation, session, affectation, retours et identifiants 
 ## Découpage fonctionnel transitoire
 
 Les blocs UI et actions sont extraits à l’identique en scripts classiques dans components/legacy et features/trainers, clients, planning, reporting, feedback, settings. Le chargeur les installe avant hub.js pour rendre les déclarations accessibles à son initialisation. Les dépendances globales restent temporaires ; conversion ES modules/TypeScript et tests navigateur nécessaires. Le build et le précache incluent tous les nouveaux chemins.
+
+## Deuxième découpage des interfaces
+
+Dashboard, formations, staffing, livrables, portail formateur et recherche sont extraits en scripts classiques. Les déclarations sont chargées avant hub.js ; aucune conversion TypeScript de ces interfaces n’est encore revendiquée. Le précache et la copie des fichiers de transition sont adaptés. La recette navigateur reste obligatoire.

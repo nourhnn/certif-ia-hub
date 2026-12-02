@@ -1,0 +1,189 @@
+'use strict';
+// Transitional classic script; declarations shared until ES module migration.
+function toggleTrainerHomeAgenda(){
+  state.trainerHomeAgendaOpen=!state.trainerHomeAgendaOpen;
+  render();
+  $('trainer-home-agenda-toggle')?.focus({preventScroll:true});
+}
+
+function trainerHomeAgenda(){
+  return `<section id="trainer-home-agenda" class="trainer-home-agenda" aria-label="Mon agenda" ${state.trainerHomeAgendaOpen?'':'hidden'}>${state.trainerHomeAgendaOpen?calendarUI(true):''}</section>`;
+}
+
+function trainerHome(){
+  const t=trainerById(state.trainerId);
+  const today=parisToday();
+  const proposals=db.proposals.filter(p=>p.trainerId===t.id&&p.status==='Envoyée');
+  const missions=trainerMissionsInCalendar(t.id).filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  const next=missions[0];
+  const docs=trainerDocuments().filter(trainerDocPending);
+  const finished=completedTrainerMissionCount(t.id);
+  return `<section class="amo-hero trainer-hero"><div><div class="eyebrow">${fmtDate(today,{weekday:'long',day:'numeric',month:'long'})}</div><h1 class="headline">Bonjour <em>${esc(t.name.split(' ')[0])}</em></h1><p>${proposals.length} proposition(s) à examiner · ${docs.length} livrable(s) à traiter</p></div>
+    <div class="amo-next"><small>PROCHAINE MISSION</small>${next?`<strong>${esc(next.title)}</strong><span>${fmtDate(next.date)} · ${next.start}</span><button class="secondary tiny" onclick="openModal('mission-info',${next.id})">Voir la mission</button>`:'<strong>Aucune mission à venir</strong>'}</div></section>
+    <div class="home-shortcuts"><button id="trainer-home-agenda-toggle" class="secondary tiny" aria-expanded="${Boolean(state.trainerHomeAgendaOpen)}" aria-controls="trainer-home-agenda" onclick="toggleTrainerHomeAgenda()">${mobileIcon('calendar',17)} Mon agenda</button><button class="secondary tiny" onclick="go('trainer-docs')">${mobileIcon('docs',17)} Mes livrables</button></div>
+    ${trainerHomeAgenda()}
+    <div class="overview-metrics">${metric('Propositions',proposals.length,'À examiner','trainer-missions','proposals')}${metric('Livrables',docs.length,'À traiter','trainer-docs','open')}${metric('Missions réalisées',finished,'Terminées','trainer-missions','finished')}${metric('NPS moyen',trainerNps(t.id),'Évaluations disponibles')}</div>
+    <div class="overview-grid"><section class="card">${cardTitle('À traiter en priorité')}
+      ${proposals.map(p=>`<div class="priority-row"><div><strong>${esc(clientOf(formOf(sessionById(p.sessionId))).name)}</strong><div class="item-sub">Proposition de mission</div></div><button class="primary tiny" onclick="dashboardGo('trainer-missions','proposals')">Répondre</button></div>`).join('')}
+      ${docs.slice(0,4).map(d=>`<div class="priority-row"><div><strong>${esc(d.title)}</strong><div class="item-sub">${esc(d.status)} · ${fmtDate(d.dueDate)}</div></div><button class="secondary tiny" onclick="${trainerDocumentAction(d)}">Ouvrir</button></div>`).join('')}
+      ${!proposals.length&&!docs.length?'<p class="empty">Aucune action en attente.</p>':''}</section>
+    <section class="card">${cardTitle('Prochaines missions')}
+      ${missions.map(s=>`<button class="line-item clickable-row" onclick="openModal('mission-info',${s.id})"><span class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></span><span class="grow"><strong>${esc(s.title)}</strong><span class="item-sub">${esc(formOf(s).title)} · ${s.start}–${s.end}</span></span>${badge(s.status)}<span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucune mission à venir.</p>'}
+    </section></div>`;
+}
+function trainerMissions(){let tid=state.trainerId,props=db.proposals.filter(p=>p.trainerId===tid),aa=db.assignments.filter(a=>a.trainerId===tid&&['Confirmée','Réalisée','À revalider'].includes(a.status)),tab=state.missionTab;return `${intro('Mes <em>missions.</em>','Propositions, missions confirmées et préparation, sans affichage des informations internes.','ESPACE FORMATEUR')}${missionPicker(tab,props,aa)}${tab==='proposals'?`<div class="card">${cardTitle('Propositions reçues','Une proposition acceptée apparaît dans votre agenda')}${props.map(p=>{let s=sessionById(p.sessionId);return `<div class="line-item pd-mission-row"><div class="grow"><strong>${esc(clientOf(formOf(s)).name)} — ${esc(formOf(s).title)}</strong><div class="item-sub">${fmtDate(s.date)} · ${s.start}–${s.end} · ${esc(s.city)} · ${esc(p.conditions)}</div></div>${badge(p.status)}${p.status==='Envoyée'&&proposalPastDue(p)?'<span class="item-sub">Délai de réponse dépassé</span>':p.status==='Envoyée'?`<div class="action-wrap"><button class="primary tiny" onclick="respondProposal('${p.id}','Acceptée')">Accepter</button><button class="secondary tiny" onclick="respondProposal('${p.id}','Refusée')">Refuser</button></div>`:''}${p.status==='Acceptée'?`<span class="item-sub">Dans votre agenda · confirmation AMO en attente</span>${missionDocumentSummary(s)}<button class="ghost" onclick="openModal('mission-info',${s.id})">Informations client</button><button class="ghost" onclick="openTrainerFolder(${s.id})">Ouvrir le dossier</button>`:''}</div>`}).join('')||'<div class="empty">Aucune proposition.</div>'}</div>`:`<div class="card">${cardTitle(tab==='upcoming'?'Missions confirmées':tab==='prepare'?'Préparation de mes missions':'Missions terminées')}${aa.filter(a=>missionMatchesTab(a,tab)).map(a=>{let s=sessionById(a.sessionId);return `<div class="line-item pd-mission-row"><div class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></div><div class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><div class="item-sub">${esc(formOf(s).title)} · ${esc(s.city)} · ${s.start}–${s.end}</div></div>${badge(a.status)}${missionDocumentSummary(s)}<button class="ghost" onclick="openModal('mission-info',${s.id})">Informations client</button><button class="ghost" onclick="openTrainerFolder(${s.id})">Ouvrir le dossier</button></div>`}).join('')||'<div class="empty">Aucune mission dans cette catégorie.</div>'}</div>`}`}
+function trainerCalendar(){
+  const slots=db.availability.filter(a=>a.trainerId===state.trainerId).sort((a,b)=>b.date.localeCompare(a.date)||(a.start||'').localeCompare(b.start||''));
+  return `<h1 class="headline">Mon agenda</h1>
+    <section class="card calendar-connection" aria-label="Connexion Google Agenda">
+      <span class="calendar-connection-icon">${mobileIcon('calendar',22)}</span>
+      <div class="grow"><strong>Google Agenda</strong><div class="item-sub">Non connecté</div></div>
+      <button class="secondary tiny" onclick="openModal('google-calendar')">Connexion</button>
+    </section>${calendarUI(true)}
+    <section class="card agenda-slots">${cardTitle('Créneaux déclarés')}
+      ${(state.slotsExpanded?slots:slots.slice(0,4)).map(a=>`<button class="line-item clickable-row" onclick="openCalendarEvent('${a.date}','${a.id}',true)"><span class="grow"><strong>${fmtDate(a.date)}</strong><span class="item-sub">${a.start?`${esc(a.start)}–${esc(a.end)}`:'Journée entière'}${a.zone?' · '+esc(a.zone):''}</span></span>${badge(a.status)}<span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucun créneau déclaré.</p>'}
+      ${slots.length>4?`<button class="secondary tiny" aria-expanded="${state.slotsExpanded}" onclick="changeTab('slotsExpanded',${!state.slotsExpanded})">${state.slotsExpanded?'Voir moins':`Voir plus (${slots.length-4})`}</button>`:''}
+    </section>`;
+}
+function trainerProfile(){
+  const t=trainerById(state.trainerId);
+  const p=db.profiles?.[t.id]||{};
+  const field=(label,name,value,type='text',required=false)=>`<label>${label}<input class="field" name="${name}" type="${type}" autocomplete="${({name:'name',city:'address-level2',email:'email',phone:'tel',linkedin:'url'})[name]||'off'}" value="${esc(value)}" ${required?'required':''}></label>`;
+  const detail=(label,value)=>`<div class="info"><small>${label}</small><strong>${esc(value||'—')}</strong></div>`;
+  return `<h1 class="headline">${state.profileEdit?'Modifier mon profil':'Mon profil'}</h1><div class="card profile-intro profile-edit-hero ops-profile-header">${trainerAvatar(t,64)}<div><strong>${trainerName(t)}</strong><div class="item-sub">${esc(t.city)}</div></div>
+    ${state.profileEdit?'':`<button class="primary tiny" onclick="changeTab('profileEdit',true)">Modifier mon profil</button>`}</div>
+    ${state.profileEdit?`<form class="profile-grid profile-editor ops-trainer-profile" onsubmit="event.preventDefault();saveTrainerProfile(this)">
+      <section class="card">${cardTitle('Identité et coordonnées','Les informations utilisées pour vos missions.')}<div class="form-grid">
+      ${field('Nom complet','name',t.name,'text',true)}${field('Ville','city',t.city,'text',true)}${field('Adresse e-mail','email',t.email,'email',true)}${field('Téléphone','phone',p.phone,'tel')}</div><div class="profile-picture-editor"><div class="profile-picture-preview" aria-hidden="true">${trainerAvatar(t,54)}</div><div><strong>Photo de profil</strong><p class="item-sub">Choisissez une image JPG, PNG ou WebP sur votre appareil.</p></div></div>
+      <div class="profile-photo-upload"><label for="profile-photo-file">Importer une photo</label><input id="profile-photo-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="selectProfilePhoto(this.files[0])"><small id="profile-photo-status" role="status"></small></div></section>
+      <section class="card">${cardTitle('Profil professionnel','Présentez vos compétences et votre expérience.')}<div class="form-grid">
+      ${field('Expertises déclarées (séparées par des virgules)','skills',t.skills.join(', '))}${field('LinkedIn','linkedin',p.linkedin,'url')}${field('Formations','education',p.education)}${field('Projets','projects',p.projects)}${field('Préférences de déplacement','mobility',p.mobility)}
+      <label class="profile-wide">Présentation<textarea class="field" name="bio" rows="4">${esc(p.bio)}</textarea></label></div></section>
+      <div class="profile-actions"><button type="button" class="secondary" onclick="changeTab('profileEdit',false)">Annuler</button><button class="primary">Enregistrer</button></div>
+    </form>`:`<div class="profile-grid ops-trainer-profile"><section class="card">${cardTitle('Coordonnées')}<div class="info-grid"><div class="info"><small>E-mail</small>${safeContact(t.email,'email')}</div><div class="info"><small>Téléphone</small>${safeContact(p.phone,'phone')}</div>${detail('Ville',t.city)}<div class="info"><small>LinkedIn</small>${linkSafe(p.linkedin,'Ouvrir le profil')}</div></div></section>
+      <section class="card">${cardTitle('Expérience et expertises')}<div class="profile-columns">${[...professionalFacts(t,trainerProfileField(t.id)),['Présentation',p.bio]].map(([label,value])=>professionalFactCard(label,value)).join('')}</div></section>
+      <section class="card">${cardTitle('Mes indicateurs')}${detail('Ponctualité documentaire',personalPunctuality(t.id))}${detail('Gains estimés · journées réalisées',gainsEstimate(t)===null?'Non renseignés':money(gainsEstimate(t)))}${communicableMissionRatings(t.id)}</section>
+      <section class="card ops-demo-role">${cardTitle('Profil de démonstration')}<label for="ops-return-amo">Changer d’espace</label>
+      <select class="field" id="ops-return-amo" onchange="setRole(this.value)"><option value="trainer-${t.id}">Espace Formateur</option><option value="amo">Espace AMO</option></select></section></div>`}`;
+}
+
+function missionAuditDisplay(s){let d=db.deliverables.find(d=>d.sessionId===s.id&&docCategory(d)==='AUDIT'&&(state.role==='amo'||trainerCanReadDocument(d)));let ready=!!d?.versions?.length;return `<div class="info"><small>Audit client</small><strong>${ready?'Reçu — démo':'En attente'}</strong><p class="item-sub">${ready?'Audit référencé dans le dossier : accès réel au document après connexion Drive.':'L’audit n’a pas encore été reçu pour cette mission.'}</p></div>`;}
+function missionPublicFeedback(s){let a=db.assignments.find(a=>a.sessionId===s.id&&a.trainerId===state.trainerId),r=a&&missionRatings[a.id];if(!r||!r.public)return '<div class="info"><small>Retour client</small><strong>Pas encore communiqué</strong></div>';return `<div class="info"><small>Évaluations communicables — données fictives</small><strong>NPS ${esc(r.nps??'—')}/10 · Note Certif ${esc(r.certif??'—')}/10 · Participants ${esc(r.participants??'—')}/10</strong><p class="item-sub">Mission ${esc(r.period)} · Ponctualité documentaire : à mesurer.</p></div>`;}
+
+
+function trainerDocuments(){
+  return db.sessions.filter(s=>s.status!=='Annulée'&&trainerSessionAccess(s.id)).flatMap(s=>documentRequiredSlots(s,state.trainerId)).filter(d=>d.owner==='formateur'&&d.trainerId===state.trainerId);
+}
+function trainerDocumentAction(d){return d.id?`openModal('document-preview','${d.id}')`:`createTrainerDocument(${d.sessionId},'${d.type}')`;}
+
+function openTrainerFolder(id){
+  state.selectedDocGroup=id;
+  go('trainer-folder');
+}
+
+
+function photoContent(t){
+  const profile=db.profiles?.[t.id];
+  const photo=profile?.uploadedPhoto||profile?.photo;
+  return photo?`<img src="${esc(photo)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span hidden>${esc(t.initials)}</span>`:esc(t.initials);
+}
+
+function saveTrainerProfile(form){
+  if(state.role!=='formateur')return;
+  if(state.profilePhotoPending)return flash('La photo est en cours de préparation.');
+  const data=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
+  const previous=db.profiles?.[state.trainerId];
+  const uploaded=state.profilePhotoDraft||previous?.uploadedPhoto;
+  if(uploaded)data.uploadedPhoto=uploaded;else if(previous?.photo)data.photo=previous.photo;
+  if(!data.name||!data.city||!data.email)return flash('Renseignez le nom, la ville et l’adresse e-mail.');
+  if(data.linkedin&&!/^https:\/\//i.test(data.linkedin))return flash('Utilisez une adresse HTTPS pour LinkedIn.');
+  data.skills=data.skills.split(',').map(skill=>skill.trim()).filter(Boolean);
+  db.profiles||={};
+  const before=db.profiles[state.trainerId];
+  db.profiles[state.trainerId]=data;
+  try{localStorage.setItem(DEMO_KEY,JSON.stringify({version:1,data:db}))}
+  catch(e){if(before)db.profiles[state.trainerId]=before;else delete db.profiles[state.trainerId];return flash('Le navigateur ne peut pas enregistrer cette photo.')}
+  state.profilePhotoDraft=null;
+  state.profileEdit=false;
+  render();
+  flash('Profil enregistré.');
+}
+
+function pickAgendaDay(day){
+  state.calendarDate=day;
+  render();
+}
+
+function trainerMissionsInCalendar(trainerId){
+  const result=new Map();
+  const add=entry=>{
+    const s=sessionById(entry.sessionId);
+    if(s&&s.status!=='Annulée')result.set(s.id,{...s,title:clientOf(formOf(s)).name,status:entry.status==='Acceptée'?'Acceptée · à confirmer':entry.status,kind:'session'});
+  };
+  db.proposals.filter(p=>p.trainerId===trainerId&&p.status==='Acceptée').forEach(add);
+  db.assignments.filter(a=>a.trainerId===trainerId&&['Confirmée','Réalisée','À revalider'].includes(a.status)).forEach(add);
+  return [...result.values()];
+}
+
+
+function missionPicker(tab,proposals,assignments){
+  const confirmed=assignments.filter(a=>missionMatchesTab(a,'upcoming'));
+  const prep=assignments.filter(a=>missionMatchesTab(a,'prepare'));
+  const views=[
+    ['proposals','Propositions','mail',proposals.filter(p=>p.status==='Envoyée').length],
+    ['upcoming','À venir','calendar',confirmed.length],
+    ['prepare','À préparer','docs',prep.length],
+    ['finished','Terminées','check',assignments.filter(a=>missionMatchesTab(a,'finished')).length]
+  ];
+  return `<div class="mission-picker" role="group" aria-label="Filtrer les missions">${views.map(([key,label,icon,count])=>`<button aria-pressed="${tab===key}" onclick="changeTab('missionTab','${key}')">${mobileIcon(icon,20)}<span>${label}</span><strong>${count}</strong></button>`).join('')}</div>`;
+}
+
+
+async function selectProfilePhoto(file){
+  const status=$('profile-photo-status');
+  if(!status)return;
+  const previousDraft=state.profilePhotoDraft;
+  if(!file)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024){
+    status.textContent='Choisissez une image JPG, PNG ou WebP de 12 Mo maximum.';
+    return;
+  }
+  const token=Symbol();
+  state.profilePhotoPending=token;
+  status.textContent='Préparation de la photo…';
+  const url=URL.createObjectURL(file);
+  try{
+    const image=new Image();
+    image.src=url;
+    await image.decode();
+    if(state.profilePhotoPending!==token||!status.isConnected)return;
+    const side=Math.min(image.naturalWidth,image.naturalHeight);
+    const size=Math.min(384,side);
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,size,size);
+    ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,size,size);
+    state.profilePhotoDraft=canvas.toDataURL('image/jpeg',0.86);
+    const preview=document.querySelector('.profile-picture-preview .trainer-photo');
+    if(preview)preview.innerHTML=`<img src="${state.profilePhotoDraft}" alt="">`;
+    status.textContent=file.name+' · aperçu prêt';
+  }catch(e){
+    if(state.profilePhotoPending===token){state.profilePhotoDraft=previousDraft;status.textContent='Cette image n’a pas pu être ouverte.'}
+  }finally{
+    URL.revokeObjectURL(url);
+    if(state.profilePhotoPending===token)state.profilePhotoPending=false;
+  }
+}
+
+
+function missionMatchesTab(assignment,tab){
+  const s=sessionById(assignment.sessionId);
+  if(!s||s.status==='Annulée')return false;
+  const finished=assignment.status==='Réalisée'||s.status==='Réalisée'||s.date<parisToday();
+  if(tab==='finished')return finished;
+  if(tab==='prepare')return !finished&&trainerMissionDocuments(s).some(d=>d.owner==='formateur'&&trainerDocPending(d));
+  return !finished;
+}
+

@@ -1,0 +1,75 @@
+'use strict';
+// Transitional classic script; declarations shared until ES module migration.
+function formationsPage(){let rows=formations.filter(f=>{let client=clientOf(f).name,st=db.sessions.filter(s=>s.formationId===f.id);return(client+' '+f.title).toLowerCase().includes(state.search.toLowerCase())&&(state.filter==='all'||(state.filter==='open'&&st.some(s=>openCount(s)>0))||f.status===state.filter)});return `${intro('Les <em>formations.</em>','Une formation regroupe une ou plusieurs sessions, des documents et ses jalons.')}${filtersBar('Client ou formation…',[['all','Tous les dossiers'],['open','Staffing incomplet'],['En préparation','En préparation'],['Planifiée','Planifiée'],['À qualifier','À qualifier']])}<div class="cia-mobile-records" aria-label="Formations">${rows.map(f=>{const ss=db.sessions.filter(s=>s.formationId===f.id);const staffed=ss.filter(s=>openCount(s)===0).length;return `<button type="button" class="cia-mobile-record" onclick="openFormation('${f.id}')"><span class="cia-record-head"><strong>${esc(clientOf(f).name)}</strong>${badge(f.status)}</span><span class="cia-record-title">${esc(f.title)}</span><span class="cia-record-info">${mobileIcon('calendar',15)} ${ss.map(s=>fmtDate(s.date,{day:'numeric',month:'short'})).join(' · ')||'Dates à préciser'}</span><span class="cia-record-foot"><span>${staffed}/${ss.length} sessions staffées</span><span class="cia-record-link">Voir le dossier ${mobileIcon('chevron',16)}</span></span></button>`}).join('')||'<div class="empty">Aucune formation trouvée.</div>'}</div><div class="table-wrap"><table class="tbl"><thead><tr><th>Client / Formation</th><th>Sessions</th><th>Dates</th><th>Staffing</th><th>Statut</th><th></th></tr></thead><tbody>${rows.map(f=>{let ss=db.sessions.filter(s=>s.formationId===f.id);return `<tr class="linked-table-row" onclick="openFormation('${f.id}')"><td><strong class="formation-client">${esc(clientOf(f).name)}</strong><div class="item-sub">${esc(f.title)}</div></td><td>${ss.length} session(s)</td><td>${ss.map(s=>fmtDate(s.date,{day:'numeric',month:'short'})).join(' · ')}</td><td>${ss.filter(s=>openCount(s)===0).length}/${ss.length} session(s) staffées</td><td>${badge(f.status)}</td><td><button class="ghost" aria-label="Ouvrir la formation ${esc(clientOf(f).name)}" onclick="event.stopPropagation();openFormation('${f.id}')"><span aria-hidden="true">›</span></button></td></tr>`}).join('')}</tbody></table>${rows.length?'':'<div class="empty">Aucune formation trouvée.</div>'}</div><p class="footnote">Une formation n’est pas dupliquée par ses sessions. Les statuts de staffing sont calculés à partir des affectations confirmées.</p>`}
+const milestones=[['J-28','Audit'],['J-14','Cadrage'],['J-7','Programme PDF'],['J-3','Feu vert'],['J-1','Vérifications'],['Jour J','Questionnaire'],['J+1','Débrief'],['J+7','Bilan / passation']];
+function formationDetail(){let f=formations.find(x=>x.id===state.selectedFormation)||formations[0],ss=db.sessions.filter(s=>s.formationId===f.id),docs=db.deliverables.filter(d=>d.formationId===f.id);return `<button class="ghost" onclick="go('formations')">← Retour aux formations</button>${intro(esc(clientOf(f).name),esc(f.title),'FICHE FORMATION · DONNÉES FICTIVES')}<div class="toolbar">${badge(f.status)}<div class="group">${badge(ss.length+' session(s)')}<span class="badge blue">Données HubSpot simulées</span></div></div><div class="detail-grid"><div><div class="card">${cardTitle('Sessions de formation','Chaque session conserve son propre staffing et ses horaires')}${ss.map(s=>`<div class="line-item session-tile"><div class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></div><div class="grow"><div class="item-title">${esc(s.topic)} · ${esc(s.city)}</div><div class="item-sub">${s.start}–${s.end} · ${s.required} formateur(s) requis</div></div>${badge(staffingLabel(s))}<button class="ghost" onclick="openSession(${s.id})">Détail ↗</button></div>`).join('')}</div><div class="card" style="margin-top:18px">${cardTitle('Cycle de préparation')}${preparationCycle(ss)}</div></div><div><div class="card">${cardTitle('Livrables associés')}${docs.length?docs.map(d=>docLine(d)).join(''):'<div class="empty">Aucun document recensé.</div>'}<button class="secondary" style="margin-top:14px" onclick="openFolder('${f.id}')">Tous les livrables ↗</button></div><div class="card" style="margin-top:18px">${cardTitle('Sources prévues')}${db.sync.map(c=>`<div class="line-item"><div class="grow"><strong>${esc(c.name)}</strong><div class="item-sub">Intégration à venir</div></div>${badge(c.status)}</div>`).join('')}</div></div></div>`}
+function sessionDetail(){let s=sessionById(state.selectedSession)||db.sessions[0],f=formOf(s),aa=activeAssignments(s.id),p=db.proposals.filter(p=>p.sessionId===s.id),docs=db.deliverables.filter(d=>d.sessionId===s.id);return `<button class="ghost" onclick="openFormation('${f.id}')">← Retour à la formation</button>${intro(esc(clientOf(f).name),esc(f.title),'FICHE SESSION · EXEMPLE FICTIF')}<div class="toolbar"><div class="group">${badge(s.status)}${badge(staffingLabel(s))}</div><div class="group"><button class="secondary" onclick="openModal('reschedule',${s.id})">${mobileIcon('calendar',16)} Reporter la session</button><button class="primary" onclick="staffFor(${s.id})">Gérer le staffing →</button></div></div><div class="detail-grid"><div><div class="card session-summary">${cardTitle('Informations de la session')}<div class="info-grid">${[['Date',fmtDate(s.date)],['Durée',sessionDayCount(s)+' jour(s)'],['Horaires',s.start+'–'+s.end],['Lieu',s.city],['Participants',s.people+' personnes'],['Modalité',s.modality],['Formateurs nécessaires',s.required],['Statut session',s.status],['Affectations confirmées',aa.length]].map(([k,v])=>`<div class="info"><small>${k}</small><strong>${esc(v)}</strong></div>`).join('')}</div></div><div class="card" style="margin-top:18px">${cardTitle('Affectations et propositions')}${aa.map(a=>`<div class="line-item"><div class="grow"><strong>${trainerName(trainerById(a.trainerId))}</strong><div class="item-sub">Affectation ${esc(a.id)}</div></div>${badge(a.status)}</div>`).join('')}${p.map(x=>`<div class="line-item"><div class="grow"><strong>${trainerName(trainerById(x.trainerId))}</strong><div class="item-sub">Proposition ${esc(x.id)}</div></div>${badge(x.status)}</div>`).join('')}${!aa.length&&!p.length?'<div class="empty">Aucune affectation ni proposition.</div>':''}</div><div class="card" style="margin-top:18px">${cardTitle('Documents et livrables')}${sessionDocuments(s,docs)}${sessionFeedbackDeliverables(s)}</div></div><div><div class="card">${cardTitle('Traçabilité','État de démo')}${db.activity.filter(a=>a.detail.includes(String(s.id))).slice(0,5).map(a=>`<div class="line-item"><div class="grow"><strong>${esc(a.action)}</strong><div class="item-sub">${esc(a.detail)}</div></div></div>`).join('')||'<div class="empty">Aucune action enregistrée.</div>'}</div></div></div>`}
+
+function saveSessionEdit(id){if(state.role!=='amo')return;let s=sessionById(id),date=$('new-date')?.value,start=$('new-start')?.value,end=$('new-end')?.value,city=$('new-city')?.value.trim(),address=$('new-address')?.value.trim(),modality=$('new-modality')?.value,tid=Number($('new-trainer')?.value||0);if(!date||!start||!end||!city||end<=start)return flash('Date, horaires et lieu valides requis');let prev=JSON.stringify([s.date,s.start,s.end,s.city,s.address||'',s.modality]);let next=JSON.stringify([date,start,end,city,address,modality]);let changed=prev!==next;let current=activeAssignments(id);if(!changed&&(!tid||current.some(a=>a.trainerId===tid)))return flash('Aucune modification');const entry={date,start,end};const trainersToCheck=new Set([...current.map(a=>a.trainerId),...db.proposals.filter(p=>p.sessionId===s.id&&p.status==='Acceptée').map(p=>p.trainerId),...(tid?[tid]:[])]);if(date!==s.date||start!==s.start||end!==s.end){const conflict=calendarConflict(entry,null,{sessionId:s.id});if(conflict)return flash(conflict)}for(const trainerId of trainersToCheck){const conflict=calendarConflict(entry,trainerId,{sessionId:s.id,allowAvailable:true});if(conflict)return flash(conflict)}Object.assign(s,{date,start,end,city,address,modality});if(changed)syncDocumentDeadlines(s,true);if(changed)s.staffingRevision=(s.staffingRevision||0)+1;if(changed||tid){current.forEach(a=>a.status='À revalider');if(tid&&!db.assignments.some(a=>a.sessionId===id&&a.trainerId===tid&&a.status==='À revalider'))db.assignments.push({id:'A'+Date.now(),sessionId:id,trainerId:tid,status:'À revalider'});}log('Modification de session démo',id+' · contrôle de revalidation requis');closeModal();flash('Modification simulée ; affectations à revalider')}
+
+function rescheduleSession(id){if(state.role!=='amo')return;let el=$('new-date'),date=el?.value,s=sessionById(id);if(!date||!s)return flash('Date requise');if(s.date===date)return flash('La date est inchangée');let previous=s.date;s.date=date;syncDocumentDeadlines(s,true);db.assignments.filter(a=>a.sessionId===s.id&&a.status==='Confirmée').forEach(a=>a.status='À revalider');log('Report de session (démo)',`session ${id} : ${previous} → ${date}`);closeModal();flash('Session reportée ; affectations à revalider')}
+
+function formationDates(id){
+  const dates=[...new Set(db.sessions.filter(s=>s.formationId===id).map(s=>s.date))].sort();
+  return dates.length?dates.map(date=>fmtDate(date)).join(' · '):'Date à préciser';
+}
+
+function sessionMilestones(s){
+  return milestones.map(([label,name],i)=>({key:s.id+'-'+s.date+'-'+i,label,name,date:shiftDate(i>=6?sessionEndDate(s):s.date,[-28,-14,-7,-3,-1,0,1,7][i]),session:s}));
+}
+
+function preparationCycle(sessions){
+  const today=parisToday();
+  const allSteps=amoMilestones();
+  return sessions.map(s=>{
+    const steps=allSteps.filter(step=>step.session.id===s.id);
+    return `<details class="preparation-cycle" ${s===sessions.find(item=>item.date>=today)||sessions.length===1?'open':''}>
+      <summary>Session du ${fmtDate(s.date)}</summary><div class="milestone-grid">
+      ${steps.map(step=>`<div class="milestone ${step.status==='Validé'?'is-past':step.status==='À traiter'?'is-current':''}"><span class="milestone-date">${step.label} · ${fmtDate(step.date,{day:'numeric',month:'short'})}</span><strong>${step.name}</strong><small>${step.status} · ${esc(step.criterion)}</small></div>`).join('')}</div></details>`;
+  }).join('');
+}
+
+function amoMilestones(){
+  const today=parisToday();
+  return db.sessions.filter(s=>s.status!=='Annulée').flatMap(s=>sessionMilestones(s).map((step,i)=>{
+    const documents=documentRequiredSlots(s);
+    const validated=key=>{const list=documents.filter(d=>docCategory(d)===key&&d.status!=='Non applicable');return list.length>0&&list.every(d=>d.status==='Validé'&&docConformity(d)==='ok');};
+    const staffingComplete=openCount(s)===0;
+    const checks=[
+      [validated('AUDIT'),'Audit validé'],
+      [validated('CADRAGE'),'Cadrage validé'],
+      [validated('PROGRAMME'),'Programme validé'],
+      [staffingComplete&&validated('PROGRAMME'),'Staffing complet et programme validé'],
+      [staffingComplete&&validated('SUPPORT'),'Staffing complet et support validé'],
+      [false,'Confirmer l’envoi du questionnaire'],
+      [false,'Confirmer le débrief'],
+      [validated('BILANS'),'Bilan validé']
+    ];
+    const [automatic,criterion]=checks[i];
+    const manual=i===5||i===6;
+    const status=(automatic||(manual&&db.manualMilestones?.[step.key]))?'Validé':step.date<=today?'À traiter':'À venir';
+    return {...step,status,criterion,manual};
+  })).sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+function amoMilestonesPanel(){
+  const steps=amoMilestones();
+  return modalBox('Jalons AMO','Suivi par session et par critère de validation.', ['À traiter','À venir','Validé'].map(status=>{
+    const rows=steps.filter(s=>s.status===status);
+    return `<details class="milestone-panel-group" ${status==='À traiter'?'open':''}><summary>${status} · ${rows.length}</summary>
+      ${rows.map(step=>`<div class="line-item"><div class="grow"><strong>${esc(step.name)} · ${esc(clientOf(formOf(step.session)).name)}</strong><div class="item-sub">${step.label} · ${fmtDate(step.date)} · ${esc(step.criterion)}</div></div><div class="action-wrap">
+      ${step.manual&&step.status!=='À venir'?`<button class="secondary tiny" onclick="toggleManualMilestone('${step.key}')">${step.status==='Validé'?'Annuler la validation':'Valider'}</button>`:''}
+      <button class="ghost tiny" onclick="openFormation('${step.session.formationId}')">Voir la formation</button></div></div>`).join('')||'<p class="empty">Aucun jalon dans cette catégorie.</p>'}</details>`;
+  }).join(''));
+}
+
+function toggleManualMilestone(key){
+  const step=amoMilestones().find(x=>x.key===key);
+  if(state.role!=='amo'||!step?.manual||step.status==='À venir')return;
+  db.manualMilestones||={};
+  db.manualMilestones[key]=!db.manualMilestones[key];
+  save();
+  render();
+}
+
+
