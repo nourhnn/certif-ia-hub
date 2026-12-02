@@ -3,12 +3,12 @@
 // Les données et toutes les actions restent fictives : aucune API, aucun envoi réel.
 const DEMO_KEY='certifia-hub-html-v1-demo'; // conserve les données locales V1
 const trainers=[
-{id:1,name:'Laurent Morel',initials:'LM',city:'Paris',skills:['Claude','IA générative','Management'],rating:'Numéro 10',rate:850,missions:18,available:'yes',color:'#e8defd',accent:'#6233a9',email:'laurent@example.com',history:['Groupe Atlas','Studio Nova','Maison Oria'],verified:['Claude','IA générative']},
-{id:2,name:'Sophie Bernard',initials:'SB',city:'Lyon',skills:['IA générative','ChatGPT','Automatisation'],rating:'Back-up',rate:750,missions:12,available:'unknown',color:'#ffebe2',accent:'#ad5831',email:'sophie@example.com',history:['Atelier Cobalt','Groupe Atlas'],verified:['ChatGPT']},
-{id:3,name:'Karim Benali',initials:'KB',city:'Bordeaux',skills:['Claude','Prompt engineering','Marketing'],rating:'Étoile montante',rate:680,missions:6,available:'no',color:'#e0f2ec',accent:'#167e69',email:'karim@example.com',history:['Maison Oria'],verified:['Claude']},
-{id:4,name:'Camille Dupont',initials:'CD',city:'Paris',skills:['Design','ChatGPT','Marketing'],rating:'Numéro 10',rate:900,missions:21,available:'yes',color:'#e8edf9',accent:'#4268ac',email:'camille@example.com',history:['Studio Nova','Atelier Cobalt'],verified:['Design']},
-{id:5,name:'Nadia Petit',initials:'NP',city:'Marseille',skills:['IA générative','Claude','RH'],rating:'À tester',rate:720,missions:2,available:'unknown',color:'#ffe9ef',accent:'#b24c76',email:'nadia@example.com',history:['Groupe Atlas'],verified:[]},
-{id:6,name:'Hugo Martin',initials:'HM',city:'Lille',skills:['Automatisation','ChatGPT','Data'],rating:'Back-up',rate:790,missions:10,available:'no',color:'#f0eee0',accent:'#8a7b30',email:'hugo@example.com',history:['Atelier Cobalt'],verified:['Automatisation']}
+{id:1,name:'Laurent Morel',initials:'LM',city:'Paris',skills:['Claude','IA générative','Management'],rating:'Numéro 10',rate:850,available:'yes',color:'#e8defd',accent:'#6233a9',email:'laurent@example.com',history:['Groupe Atlas','Studio Nova','Maison Oria'],verified:['Claude','IA générative']},
+{id:2,name:'Sophie Bernard',initials:'SB',city:'Lyon',skills:['IA générative','ChatGPT','Automatisation'],rating:'Back-up',rate:750,available:'unknown',color:'#ffebe2',accent:'#ad5831',email:'sophie@example.com',history:['Atelier Cobalt','Groupe Atlas'],verified:['ChatGPT']},
+{id:3,name:'Karim Benali',initials:'KB',city:'Bordeaux',skills:['Claude','Prompt engineering','Marketing'],rating:'Étoile montante',rate:680,available:'no',color:'#e0f2ec',accent:'#167e69',email:'karim@example.com',history:['Maison Oria'],verified:['Claude']},
+{id:4,name:'Camille Dupont',initials:'CD',city:'Paris',skills:['Design','ChatGPT','Marketing'],rating:'Numéro 10',rate:900,available:'yes',color:'#e8edf9',accent:'#4268ac',email:'camille@example.com',history:['Studio Nova','Atelier Cobalt'],verified:['Design']},
+{id:5,name:'Nadia Petit',initials:'NP',city:'Marseille',skills:['IA générative','Claude','RH'],rating:'À tester',rate:720,available:'unknown',color:'#ffe9ef',accent:'#b24c76',email:'nadia@example.com',history:['Groupe Atlas'],verified:[]},
+{id:6,name:'Hugo Martin',initials:'HM',city:'Lille',skills:['Automatisation','ChatGPT','Data'],rating:'Back-up',rate:790,available:'no',color:'#f0eee0',accent:'#8a7b30',email:'hugo@example.com',history:['Atelier Cobalt'],verified:['Automatisation']}
 ];
 const clients=[{id:'C1',name:'Groupe Atlas'},{id:'C2',name:'Studio Nova'},{id:'C3',name:'Atelier Cobalt'},{id:'C4',name:'Maison Oria'},{id:'C5',name:'SEQUOIA EXPERTISE'}];
 const formations=[
@@ -63,7 +63,7 @@ C5:{
 const missionRatings={'A3':{score:9.1,period:'2026-10',nps:9.1,certif:9.3,participants:9.0,public:true,source:'Évaluation fictive'},'A2':{score:null,period:'2026-11',nps:null,source:'À évaluer'},'A1':{score:null,period:'2026-11',nps:null,source:'À évaluer'}};
 const proposedMatchingWeights={expertise:40,availability:30,localisation:20,experience:10};
 const proposedReliabilityWeights={delivery:30,nps:40,feedback:10,incidents:20}; // V1.9, démonstration non approuvée métier
-function initV17(){installDemoTestData();if(!db.staffingDemoSlots){db.staffingDemoSlots=true;const sample=[[1,102],[6,102],[4,104]];for(const [trainerId,sessionId] of sample){const session=sessionById(sessionId);if(session&&!db.availability.some(a=>a.trainerId===trainerId&&a.date===session.date))db.availability.push({id:'AV-demo-'+trainerId+'-'+sessionId,trainerId,date:session.date,start:session.start,end:session.end,status:'Disponible',source:'déclaration démo'})}}if(!db.reminders)db.reminders=[];if(!db.feedback)db.feedback=[];if(!db.notifLog)db.notifLog=[];if(!db.internalReviews)db.internalReviews=[];for(const d of db.deliverables){if(d.status==='Correction demandée')d.status='Refusé';for(const v of d.versions||[])if(v.status==='Correction demandée')v.status='Refusé';if(!d.dueDate){let se=sessionById(d.sessionId);d.dueDate=se?shiftDate(se.date,d.type==='PROGRAMME'?-7:d.type==='SUPPORT'?-3:7):'2026-11-20'}}}
+function initV17(){installDemoTestData();if(!db.coherenceV1){const p=db.proposals.find(p=>p.id==='P1'&&p.status==='Envoyée'&&p.expires==='2026-11-15');const s=p&&sessionById(p.sessionId);if(s){p.expires=shiftDate(s.date,-1);p.created=shiftDate(s.date,-3);}db.coherenceV1=true;save();}if(!db.staffingDemoSlots){db.staffingDemoSlots=true;const sample=[[1,102],[6,102],[4,104]];for(const [trainerId,sessionId] of sample){const session=sessionById(sessionId);if(session&&!db.availability.some(a=>a.trainerId===trainerId&&a.date===session.date))db.availability.push({id:'AV-demo-'+trainerId+'-'+sessionId,trainerId,date:session.date,start:session.start,end:session.end,status:'Disponible',source:'déclaration démo'})}}if(!db.reminders)db.reminders=[];if(!db.feedback)db.feedback=[];if(!db.notifLog)db.notifLog=[];if(!db.internalReviews)db.internalReviews=[];for(const d of db.deliverables){if(d.status==='Correction demandée')d.status='Refusé';for(const v of d.versions||[])if(v.status==='Correction demandée')v.status='Refusé';if(!d.dueDate){let se=sessionById(d.sessionId);d.dueDate=se?shiftDate(se.date,d.type==='PROGRAMME'?-7:d.type==='SUPPORT'?-3:7):'2026-11-20'}}}
 function clientById(id){return clients.find(c=>c.id===id)}
 function assignedTrainersOfClient(id){let sessionsForClient=db.sessions.filter(x=>formOf(x)?.clientId===id).map(x=>x.id);let ids=[...new Set(db.assignments.filter(x=>sessionsForClient.includes(x.sessionId)&&['Confirmée','Réalisée'].includes(x.status)).map(x=>x.trainerId))];return ids.map(trainerById).filter(Boolean)}
 function trainerProfileField(id){return trainerDetails[id]||{domain:'Non renseigné',experience:[],knowledge:[],strengths:[],improvements:[],llm:[],activity:'Inconnu',nps:null}}
@@ -81,7 +81,8 @@ function compatDetails(t,s){
  const eligible=staffingAvailable(t,s);
  const availability=check?.state==='busy'?0:check?.state==='verified'||check?.dated?30:null;
  const location=t.city&&s.city?(t.city===s.city?20:8):null;
- const experience=Number.isFinite(t.missions)&&t.missions>=0?(t.missions>=10?10:t.missions>=5?7:4):null;
+ const missionCount=completedTrainerMissionCount(t.id);
+ const experience=missionCount>=10?10:missionCount>=5?7:4;
  const parts=[['Expertise et formation',matches,40],['Disponibilité connue',availability,30],['Zone géographique',location,20],['Expérience',experience,10]];
  const total=parts.every(([,value])=>value!==null)?parts.reduce((sum,[,value])=>sum+value,0):null;
  return {total,eligible,parts,check,reasons:[matches===40?'Compétence adaptée au sujet':matches===30?'Compétence apparentée':'Expertise à vérifier']};
@@ -90,21 +91,24 @@ const trainerBonusValue=5;
 function reliabilityScore(t){
  const delivered=db.deliverables.filter(d=>d.trainerId===t.id);
  const punctuality=delivered.length?Math.round(100*delivered.filter(d=>d.versions?.length&&d.versions.some(v=>v.at&&d.dueDate&&v.at.slice(0,10)<=d.dueDate)).length/delivered.length):null;
- const satisfaction=trainerProfileField(t.id).nps==null?null:Math.min(100,Math.round(trainerProfileField(t.id).nps*10));
+ const nps=trainerNpsValue(t.id);
+ const satisfaction=nps==null?null:Math.min(100,Math.round(nps*10));
  const returns=db.feedback.filter(f=>f.trainerId===t.id && f.public === true && Number.isFinite(f.score));
  const feedback=returns.length?Math.round(returns.reduce((n,f)=>n+f.score,0)/returns.length*10):null;
  const incidents=db.internalReviews.filter(r=>r.trainerId===t.id&&isActiveCarton(r)&&r.verified===true);
  const incidentQuality=incidents.length?Math.max(0,100-incidents.reduce((v,r)=>v+(r.level==='rouge'?45:15),0)):null;
  const parts=[['Ponctualité documentaire',punctuality,30],['Satisfaction contextualisée',satisfaction,40],['Retours des missions',feedback,10],['Incidents vérifiés',incidentQuality,20]];
  const complete=parts.every(x=>x[1]!==null);
- const base=complete?Math.round(parts.reduce((n,x)=>n+x[1]*x[2],0)/100):({1:92,2:74,3:58,4:89,5:62,6:81})[t.id]??null;
+ const base=complete?Math.round(parts.reduce((n,x)=>n+x[1]*x[2],0)/100):null;
  const bonuses=db.internalReviews.filter(r=>r.trainerId===t.id&&r.kind==='bonus').length;
  const total=base===null?null:Math.min(100,base+bonuses*trainerBonusValue);
  return {total,parts,complete,base,bonuses,bonusPoints:total===null?0:total-base};
 }
 
 function reliabilityBadge(t){const {total:score}=reliabilityScore(t);if(score===null)return '<span class="badge">Fiabilité · non évaluée</span>';let color=score>=85?'green':score>=60?'amber':'red';return `<span class="badge ${color}" title="Score fictif illustratif — calcul métier non validé">Fiabilité ${score}% · démo</span>`;}
-function gainsEstimate(t){return Number.isFinite(t.rate)&&t.rate>=0&&Number.isFinite(t.missions)&&t.missions>=0?t.rate*t.missions:null;}
+function completedTrainerAssignments(id){return db.assignments.filter(a=>a.trainerId===Number(id)&&a.status==='Réalisée'&&sessionById(a.sessionId)?.status==='Réalisée');}
+function completedTrainerMissionCount(id){return completedTrainerAssignments(id).length;}
+function gainsEstimate(t){const list=completedTrainerAssignments(t.id);let total=0;for(const a of list){const s=sessionById(a.sessionId),rate=a.dailyRate??t.rate,days=s.feedbackDays??1;if(!Number.isFinite(rate)||rate<0||!Number.isFinite(days)||days<=0)return null;total+=rate*days;}return total;}
 function money(n){return Number(n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});}
 function safeContact(value,type){if(!value)return '<span class="item-sub">Non renseigné</span>';let href=type==='phone'?'tel:'+String(value).replace(/[^+0-9]/g,''):'mailto:'+value;return `<a class="text-link" href="${esc(href)}">${esc(value)}</a>`;}
 function responseRate(t){let p=db.proposals.filter(x=>x.trainerId===t.id&&(x.sent||['Envoyée','Acceptée','Refusée','Expirée'].includes(x.status)));let a=p.filter(x=>['Acceptée','Refusée'].includes(x.status));return p.length?`${Math.round(100*a.length/p.length)} % (${a.length}/${p.length} propositions démo)`:'Aucune sollicitation mesurable';}
@@ -290,8 +294,9 @@ function sessionById(id){return db.sessions.find(s=>s.id===Number(id))}
 function trainerById(id){
   const trainer=trainers.find(t=>t.id===Number(id));
   const profile=db.profiles?.[id];
-  if(!trainer||!profile)return trainer;
-  return {...trainer,...profile,initials:profile.name.split(/\s+/).slice(0,2).map(part=>part[0].toUpperCase()).join('')};
+  if(!trainer)return trainer;
+  const merged=profile?{...trainer,...profile,initials:(profile.name||trainer.name).split(/\s+/).slice(0,2).map(part=>part[0].toUpperCase()).join('')}:trainer;
+  return {...merged,missions:completedTrainerMissionCount(trainer.id)};
 }
 function activeAssignments(id){return db.assignments.filter(a=>a.sessionId===Number(id)&&['Confirmée','Réalisée'].includes(a.status))}
 function openCount(s){return Math.max(0,s.required-activeAssignments(s.id).length)}
@@ -975,7 +980,7 @@ function trainerProfile(){
       <div class="profile-actions"><button type="button" class="secondary" onclick="changeTab('profileEdit',false)">Annuler</button><button class="primary">Enregistrer</button></div>
     </form>`:`<div class="profile-grid ops-trainer-profile"><section class="card">${cardTitle('Coordonnées')}<div class="info-grid"><div class="info"><small>E-mail</small>${safeContact(t.email,'email')}</div><div class="info"><small>Téléphone</small>${safeContact(p.phone,'phone')}</div>${detail('Ville',t.city)}<div class="info"><small>LinkedIn</small>${linkSafe(p.linkedin,'Ouvrir le profil')}</div></div></section>
       <section class="card">${cardTitle('Expérience et expertises')}<div class="profile-columns">${[...professionalFacts(t,trainerProfileField(t.id)),['Présentation',p.bio]].map(([label,value])=>professionalFactCard(label,value)).join('')}</div></section>
-      <section class="card">${cardTitle('Mes indicateurs')}${detail('Ponctualité documentaire',personalPunctuality(t.id))}${detail('Gains estimés · TJM × missions déclarées',gainsEstimate(t)===null?'Non renseignés':money(gainsEstimate(t)))}${communicableMissionRatings(t.id)}</section>
+      <section class="card">${cardTitle('Mes indicateurs')}${detail('Ponctualité documentaire',personalPunctuality(t.id))}${detail('Gains estimés · journées réalisées',gainsEstimate(t)===null?'Non renseignés':money(gainsEstimate(t)))}${communicableMissionRatings(t.id)}</section>
       <section class="card ops-demo-role">${cardTitle('Profil de démonstration')}<label for="ops-return-amo">Changer d’espace</label>
       <select class="field" id="ops-return-amo" onchange="setRole(this.value)"><option value="trainer-${t.id}">Espace Formateur</option><option value="amo">Espace AMO</option></select></section></div>`}`;
 }
@@ -1053,12 +1058,12 @@ function openTrainerFolder(id){
 }
 
 function trainerNpsValue(id){
-  const scores=db.assignments.filter(a=>a.trainerId===id&&a.status==='Réalisée').map(a=>missionRatings[a.id]?.nps).filter(Number.isFinite);
-  return scores.length?scores.reduce((sum,n)=>sum+n,0)/scores.length:trainerProfileField(id).nps;
+  const scores=completedTrainerAssignments(id).map(a=>missionRatings[a.id]?.nps).filter(v=>Number.isFinite(v)&&v>=0&&v<=10);
+  return scores.length?scores.reduce((sum,n)=>sum+n,0)/scores.length:null;
 }
 
 function personalNps(id){
- const scores=db.assignments.filter(a=>a.trainerId===id&&a.status==='Réalisée')
+ const scores=completedTrainerAssignments(id)
    .map(a=>missionRatings[a.id]).filter(r=>r?.public===true)
    .map(r=>r.nps).filter(value=>Number.isFinite(value)&&value>=0&&value<=10);
  return trainerNps(id,scores.length?scores.reduce((sum,value)=>sum+value,0)/scores.length:null);
@@ -2387,7 +2392,7 @@ function matchingDetailsModal(id){
    'Les expertises et compétences IA documentées sont comparées au sujet de la session.',
    c.check?.label || 'Disponibilité non vérifiée.',
    'La grille conserve le critère de ville. La mobilité déclarée aide à interpréter le résultat.',
-   'Le barème utilise le nombre de missions déclaré sur le profil.'
+   'Le barème utilise les missions réalisées recensées dans l’historique local.'
  ];
  return modalBox('Détail de compatibilité',esc(t.name+' · '+clientOf(formOf(s)).name+' · '+fmtDate(s.date)),
  `<div class="match-overview"><div><span>Score global</span><strong>${c.total===null?'Non calculé':c.total+' /100'}</strong></div></div>
