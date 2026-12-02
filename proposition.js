@@ -110,9 +110,9 @@ function trainerHome(){
   const proposals=db.proposals.filter(p=>p.trainerId===t.id&&p.status==='Envoyée');
   const missions=trainerMissionsInCalendar(t.id).filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
   const docs=trainerDocuments().filter(d=>['À fournir','Refusé'].includes(d.status));
-  const finished=db.assignments.filter(a=>a.trainerId===t.id&&a.status==='Réalisée').length;
+  const finished=completedTrainerMissionCount(t.id);
   const actions=proposals.map(p=>proposalAction(esc(clientOf(formOf(sessionById(p.sessionId))).name),'Une nouvelle proposition de mission','Répondre',`dashboardGo('trainer-missions','proposals')`,'violet'));
-  actions.push(...docs.slice(0,3).map(d=>proposalAction(esc(d.title),esc(d.status)+' · '+fmtDate(d.dueDate),'Ouvrir',`openModal('document-preview','${d.id}')`,d.status==='Refusé'?'red':'amber')));
+  actions.push(...docs.slice(0,3).map(d=>proposalAction(esc(d.title),esc(d.status)+' · '+fmtDate(d.dueDate),'Ouvrir',trainerDocumentAction(d),d.status==='Refusé'||(d.dueDate&&d.dueDate<today)?'red':'amber')));
   return `<header class="pd-page-heading"><div><p class="pd-date">${proposalDateHeading()}</p><h1>Bonjour <span class="pd-greeting-name">${esc(t.name.split(' ')[0])}</span><span>.</span></h1></div><button id="trainer-home-agenda-toggle" class="secondary pd-calendar-button" aria-label="Mon agenda" aria-expanded="${Boolean(state.trainerHomeAgendaOpen)}" aria-controls="trainer-home-agenda" onclick="toggleTrainerHomeAgenda()">${mobileIcon('calendar',16)} <span>Mon agenda</span></button></header>
     ${trainerHomeAgenda()}
     <div class="trainer-shortcuts"><button class="secondary tiny" onclick="state.agendaV2Tab='availability';go('trainer-calendar')">${mobileIcon('calendar',16)} Mes disponibilités</button><button class="secondary tiny" onclick="go('trainer-profile')">${mobileIcon('profile',16)} Mon profil</button></div>
