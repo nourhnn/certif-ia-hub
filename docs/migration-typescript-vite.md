@@ -47,3 +47,7 @@ router.ts centralise 22 routes, y compris cadrage et tâches mobiles ; navigatio
 ## Moteur de rendu et événements
 
 core/render.ts fournit deux pipelines d’extensions, avec ordre de composition identique aux anciennes surcharges : présentation, KPI, cadrage ; extension de contenu mobile. Les fonctions render et pageContent ne sont plus réassignées. core/events.ts gère hashchange et Escape via callbacks. Les autres surcharges (mensuel, agenda, dock) et les actions HTML inline restent à migrer. Cinq tests de composition ajoutés. Recette navigateur requise.
+
+## Extensions fonctionnelles
+
+Huit réaffectations de fonctions supprimées (agenda, staffing, reporting et navigation mobile). Les implémentations historiques passent par core/extensions.ts, avec fallback et arguments explicites. Les quatre tests de registre complètent les tests du moteur de rendu. Les extensions restent partiellement JavaScript ; ce registre n’est pas une conversion intégrale des interfaces. Recette navigateur requise.

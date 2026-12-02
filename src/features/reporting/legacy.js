@@ -47,7 +47,8 @@ function preparationPanel(timing){
   </section>`;
 }
 
-function monthlyReport(){
+function monthlyReport(){return window.HubExtensions.monthlyReport.run(monthlyReportBase);}
+function monthlyReportBase(){
   const month=state.monthlyMonth;
   const sessions=db.sessions.filter(s=>s.date.startsWith(month)&&s.status!=='Annulée');
   const ids=new Set(sessions.map(s=>s.id));
@@ -78,7 +79,8 @@ function reportNumber(n){
   return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(n);
 }
 
-function monthlyTableRows(r=monthlyReport()){
+function monthlyTableRows(r=monthlyReport()){return window.HubExtensions.monthlyTableRows.run(monthlyTableRowsBase,r);}
+function monthlyTableRowsBase(r=monthlyReport()){
   if(!r.month)return [];
   const rows=[['Mois','Type de ligne','Client','Formation','Date de session','Formateur','Statut','Indicateur','Valeur']];
   const row=(type,{s,t,status,label,value}={})=>[r.month,type,s?clientOf(formOf(s)).name:'',s?formOf(s).title:'',s?.date||'',t||'',status||'',label||'',value??''];

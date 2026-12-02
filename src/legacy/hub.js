@@ -230,12 +230,14 @@ const mobileSymbols={search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 1
 function mobileIcon(name,size=21){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${mobileSymbols[name]||mobileSymbols.more}</svg>`}
 function mobileIsDetail(page){return ['formation-detail','session-detail','trainer-detail','client-detail','trainer-folder','trainer-profile'].includes(page)}
 function mobileBackTarget(page){return ({'formation-detail':'formations','session-detail':'formations','trainer-detail':state.trainerFromStaff?'staffing':'trainers','client-detail':'clients','trainer-folder':'trainer-docs','trainer-profile':'trainer-home'})[page]||'home'}
-function mobileTabItems(trainer){
+function mobileTabItems(trainer){return window.HubExtensions.mobileTabItems.run(mobileTabItemsBase,trainer);}
+function mobileTabItemsBase(trainer){
  return trainer
   ?[['trainer-home','home','Accueil'],['trainer-missions','missions','Missions'],['trainer-calendar','calendar','Agenda'],['trainer-scoping','call','Cadrage'],['more','more','Plus']]
   :[['home','home','Accueil'],['planning','calendar','Agenda'],['staffing','staff','Staffing'],['scoping-calls','call','Cadrage'],['more','more','Plus']];
 }
-function mobileIsActive(key,trainer){
+function mobileIsActive(key,trainer){return window.HubExtensions.mobileIsActive.run(mobileIsActiveBase,key,trainer);}
+function mobileIsActiveBase(key,trainer){
  if(key==='more'){
   const extraPages=trainer
    ?['trainer-docs','trainer-folder','trainer-profile']
@@ -249,7 +251,8 @@ function mobileDock(trainer){return `<nav class="mobile-dock" aria-label="Naviga
 function mobileHead(trainer,title){const back=mobileIsDetail(state.page);return `<div class="mobile-app-head"><button class="mobile-brand-button" aria-label="${back?'Retour à la liste':'Aller à l’accueil'}" onclick="go('${back?mobileBackTarget(state.page):trainer?'trainer-home':'home'}')">${back?mobileIcon('back',22):`<img src="${hubAppearance[currentHubAppearance()].folder}favicon-48.png" width="33" height="33" alt=""/>`}</button><div class="mobile-head-center"><span class="mobile-head-eyebrow">${trainer?'PORTAIL FORMATEUR':'CERTIF-IA HUB · AMO'}</span><strong>${esc(title)}</strong></div><div class="mobile-header-actions">${trainer?`${hubSearchTrigger()}${notificationBell()}${settingsButton()}<button class="avatar profile-trigger" aria-label="Mon profil" onclick="go('trainer-profile')">${photoContent(trainerById(state.trainerId))}</button>`:`${hubSearchTrigger()}${notificationBell()}${settingsButton()}`}</div></div>`}
 function openMobileMore(){state.mobileMore=true;render()}
 function closeMobileMore(){state.mobileMore=false;render()}
-function mobileMoreSheet(){
+function mobileMoreSheet(){return window.HubExtensions.mobileMoreSheet.run(mobileMoreSheetBase);}
+function mobileMoreSheetBase(){
  if(!state.mobileMore)return '';
  const trainer=state.role==='formateur';
  const choices=trainer
@@ -338,7 +341,8 @@ function agendaEntriesOverlap(a,b){
   return a.date===b.date&&(a.start||'00:00')<(b.end||'24:00')&&(b.start||'00:00')<(a.end||'24:00');
 }
 
-function calendarConflict(entry,trainerId,options={}){
+function calendarConflict(entry,trainerId,options={}){return window.HubExtensions.calendarConflict.run(calendarConflictBase,entry,trainerId,options);}
+function calendarConflictBase(entry,trainerId,options={}){
   const entries=(db.calendarEvents||[]).filter(e=>e.trainerId===trainerId&&e.id!==entry.id)
     .map(e=>options.maskPrivate&&trainerId!==null?{...e,title:'Créneau indisponible'}:e);
   if(trainerId===null)entries.push(...db.sessions.filter(s=>s.status!=='Annulée'&&s.id!==options.sessionId).map(s=>({...s,title:clientOf(formOf(s)).name})));

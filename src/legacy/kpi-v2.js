@@ -1,7 +1,6 @@
 (function kpiV2Addon(){
   'use strict';
-  const baseMonthly=monthlyReport;
-  const baseMonthlyRows=monthlyTableRows;
+
   const valid5=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=5?v:null;
   const average=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
   const text5=v=>v===null?'Non renseigné':reportNumber(v)+' /5';
@@ -23,17 +22,17 @@
       return {id,name:clientById(id)?.name||'Client',sessions:sessions.length,nps:average(nps),note:average(notes),npsCount:nps.length,noteCount:notes.length};
     }).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
   }
-  monthlyReport=function(){
-    const r=baseMonthly();
+  window.HubExtensions.monthlyReport.register(function(base){
+    const r=base();
     const notes=r.assignments.map(a=>formation5(a.id)).filter(Number.isFinite);
     r.formationNote5=average(notes);
     r.formationCount=notes.length;
     r.clientNotes=monthlyClientStats(r);
     return r;
-  };
-  monthlyTableRows=function(r){
+  });
+  window.HubExtensions.monthlyTableRows.register(function(base,r){
     const report=r||monthlyReport();
-    const rows=baseMonthlyRows(report);
+    const rows=base(report);
     if(!rows.length)return rows;
     const summary=['Synthèse','Note moyenne de formation /5',report.formationNote5===null?'Non renseigné':reportNumber(report.formationNote5)];
     rows.push([report.month,summary[0],'','','','','',summary[1],summary[2]]);
@@ -42,7 +41,7 @@
       rows.push([report.month,'Synthèse client',c.name,'','','','', 'Note formation /5',c.note===null?'Non renseigné':reportNumber(c.note)]);
     });
     return rows;
-  };
+  });
   function periodOf(s,today){
     if(s.status==='Annulée')return 'cancelled';
     return s.status==='Réalisée'||s.date<today?'past':'upcoming';

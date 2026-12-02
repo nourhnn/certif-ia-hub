@@ -2,8 +2,8 @@
   'use strict';
   // Certif-IA Hub — Agenda Formateur V2 (démo uniquement).
   // La synchronisation Google/Outlook réelle nécessite une API et OAuth sécurisés.
-  const baselineCalendar=trainerCalendar;
-  const baselineConflict=calendarConflict;
+
+
   const weekdays=[['1','Lundi'],['2','Mardi'],['3','Mercredi'],['4','Jeudi'],['5','Vendredi']];
   function agendaProfile(id){
     db.agendaV2 ||= {};
@@ -59,22 +59,22 @@
       label:external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée',connection:external.connection};
   }
 
-  calendarConflict=function(entry,id,options={}){
-    const conflict=baselineConflict(entry,id,options) || (id!=null &&
+  window.HubExtensions.calendarConflict.register(function(base,entry,id,options={}){
+    const conflict=base(entry,id,options) || (id!=null &&
       (externalAvailability(entry,id).busy || window.confirmedScopingConflict?.(entry,id,options.ignoreCall))
       ? 'Un créneau occupé recouvre cette période.' : '');
     if(conflict&&id!=null&&state.role==='amo'){
       return `Conflit de disponibilité le ${fmtDate(entry.date)} : créneau occupé ou mission déjà affectée.`;
     }
     return conflict;
-  };
+  });
 
-  staffingAvailable=function(t,s){
+  window.HubExtensions.staffingAvailable.register(function(base,t,s){
     if(!t||!s||['Réalisée','Annulée'].includes(s.status)||t.rating?.includes('À ne pas staffer'))return false;
     const result=agendaV2Check(s,t.id,{sessionId:s.id});
     return result.state==='verified'||result.state==='simulation'||result.dated===true||
       (result.state!=='busy'&&db.agendaV2?.[t.id]?.demoCalendar===true);
-  };
+  });
 
   function trainerAvailabilityPreferences(id) {
     const p=db.agendaV2?.[id]||{};
@@ -254,7 +254,7 @@
       ${upcoming.map(s=>`<button class="line-item clickable-row" onclick="state.selectedSession=${Number(s.id)};go('trainer-missions')"><span class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><span class="item-sub">${fmtDate(s.date)} · ${esc(s.start)}–${esc(s.end)} · ${esc(s.city)}</span></span>${badge(s.status)}</button>`).join('')||'<p class="item-sub">Aucune mission à venir.</p>'}
     </section>`;
   }
-  trainerCalendar=function(){
+  window.HubExtensions.trainerCalendar.register(function(base){
     const tab=state.agendaV2Tab||'calendar';
     return `<div class="av2-root">
       <header class="av2-hero"><div><span class="av2-eyebrow">PORTAIL FORMATEUR · AGENDA V2</span><h1 class="headline">Mon agenda</h1><p>Vos missions, vos disponibilités et vos calendriers en un seul endroit.</p></div>
@@ -265,7 +265,7 @@
       ${tab==='calendar'?v2Calendar():tab==='availability'?v2WeekView():v2Connections()}
       <p class="av2-disclaimer">Version de démonstration : données et actions locales. Aucune synchronisation Google/Outlook ni notification externe n'est effectuée.</p>
     </div>`;
-  };
+  });
   window.trainerAvailabilityPreferences=trainerAvailabilityPreferences;
   window.availabilityPreferenceSummary=availabilityPreferenceSummary;
   window.saveUnavailablePeriod=saveUnavailablePeriod;

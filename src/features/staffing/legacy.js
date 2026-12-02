@@ -67,7 +67,8 @@ function activeProposal(sessionId,trainerId){
   return db.proposals.some(p=>p.sessionId===sessionId&&p.trainerId===trainerId&&!['Refusée','Expirée','Retirée'].includes(p.status));
 }
 
-function staffingAvailable(t,s){
+function staffingAvailable(t,s){return window.HubExtensions.staffingAvailable.run(staffingAvailableBase,t,s);}
+function staffingAvailableBase(t,s){
   if(!t||!s||['Réalisée','Annulée'].includes(s.status)||t.rating.includes('À ne pas staffer'))return false;
   const slots=db.availability.filter(a=>a.trainerId===t.id&&a.date===s.date&&a.status==='Disponible')
     .sort((a,b)=>(a.start||'00:00').localeCompare(b.start||'00:00'));

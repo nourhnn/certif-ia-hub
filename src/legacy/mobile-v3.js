@@ -149,8 +149,8 @@
    if(state.role==='formateur' && state.page==='trainer-tasks') return trainerHome();
    return next();
  });
- const oldMobileTabItems=mobileTabItems;
- mobileTabItems=function(trainer){
+
+ window.HubExtensions.mobileTabItems.register(function(base,trainer){
    return trainer ? [
      ['trainer-home','home','Accueil'],
      ['trainer-tasks','list','À faire'],
@@ -164,16 +164,16 @@
      ['scoping-calls','call','Cadrage'],
      ['more','more','Plus']
    ];
- };
- const oldMobileIsActive=mobileIsActive;
- mobileIsActive=function(key,trainer){
+ });
+
+ window.HubExtensions.mobileIsActive.register(function(base,key,trainer){
    if(trainer&&key==='more')return Boolean(state.mobileMore)||['trainer-missions','trainer-docs','trainer-folder','trainer-profile'].includes(state.page);
    if(!trainer && key==='more'){
      return Boolean(state.mobileMore) || ['staffing','documents','formations','formation-detail','session-detail','trainers','trainer-detail','clients','client-detail','reporting'].includes(state.page);
    }
-   return oldMobileIsActive(key,trainer);
- };
- mobileMoreSheet=function(){
+   return base(key,trainer);
+ });
+ window.HubExtensions.mobileMoreSheet.register(function(base){
    if(!state.mobileMore)return '';
    const trainer=state.role==='formateur';
    const choices=trainer
@@ -194,7 +194,7 @@
          </select>
          <button type="button" onclick="resetDemo()">Réinitialiser les données fictives</button>
        </div></section></div>`;
- };
+ });
  // Preserve deep links into a selected cadrage dossier and the existing go() behavior.
  // Refresh after all overrides are registered, including on a direct page reload.
  if(document.getElementById('app')) render();

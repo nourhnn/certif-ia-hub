@@ -3,6 +3,7 @@ import { escapeHtml } from './utils/html';
 import * as queries from './data/repositories/queries';
 import * as core from './core/state';
 import * as rendering from './core/render';
+import * as extensions from './core/extensions';
 import * as events from './core/events';
 import * as router from './core/router';
 import * as navigation from './core/navigation';
@@ -29,6 +30,8 @@ Object.defineProperty(window,'HubMigrations',{value:migrations,configurable:fals
 Object.defineProperty(window,'HubComponents',{value:Object.freeze({...components,escapeHtml}),configurable:false,writable:false});
 
 Object.defineProperty(window,'HubRender',{value:rendering,configurable:false,writable:false});
+
+Object.defineProperty(window,'HubExtensions',{value:extensions,configurable:false,writable:false});
 
 const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/components/legacy/primitives.js","src/features/trainers/legacy.js","src/features/clients/legacy.js","src/features/planning/legacy.js","src/features/reporting/legacy.js","src/features/feedback/legacy.js","src/features/settings/legacy.js","src/features/dashboard/legacy.js","src/features/formations/legacy.js","src/features/staffing/legacy.js","src/features/deliverables/legacy.js","src/features/trainer-portal/legacy.js","src/features/search/legacy.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
 async function startLegacy(): Promise<void> {
