@@ -109,7 +109,7 @@ function trainerHome(){
   const t=trainerById(state.trainerId),today=parisToday();
   const proposals=db.proposals.filter(p=>p.trainerId===t.id&&p.status==='Envoyée');
   const missions=trainerMissionsInCalendar(t.id).filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
-  const docs=trainerDocuments().filter(d=>['À fournir','Refusé'].includes(d.status));
+  const docs=trainerDocuments().filter(trainerDocPending);
   const finished=completedTrainerMissionCount(t.id);
   const actions=proposals.map(p=>proposalAction(esc(clientOf(formOf(sessionById(p.sessionId))).name),'Une nouvelle proposition de mission','Répondre',`dashboardGo('trainer-missions','proposals')`,'violet'));
   actions.push(...docs.slice(0,3).map(d=>proposalAction(esc(d.title),esc(d.status)+' · '+fmtDate(d.dueDate),'Ouvrir',trainerDocumentAction(d),d.status==='Refusé'||(d.dueDate&&d.dueDate<today)?'red':'amber')));
