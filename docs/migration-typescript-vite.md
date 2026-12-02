@@ -63,3 +63,7 @@ ESLint 9 (configuration plate) et typescript-eslint sont configurés sur les mod
 ## QA navigateur et CI
 
 Playwright ajouté comme dépendance de développement, avec quatre scénarios smoke déclinés en Chromium desktop et WebKit mobile. Les trois scripts historiques ciblent la preview Vite. Le workflow GitHub Actions prévoit build, installation des navigateurs, tests E2E et rapport. Le README racine est actualisé. Aucun résultat de recette navigateur n'est revendiqué avant exécution du workflow ; le mode offline et l'installation PWA native ne sont pas couverts par ces smoke tests. Le lockfile reste à générer ; npm install est utilisé provisoirement en CI.
+
+## Correction du premier run CI
+
+Run 46995097649 : TypeScript et ESLint passent (9 avertissements), mais Vitest découvre e2e/hub.spec.ts. Le script Vitest cible maintenant tests/ uniquement. Les smoke tests attendent un marqueur data-hub-ready posé après chargement de tous les scripts classiques. La redirection est vérifiée sur l’interface et non via eval. Nouvelle CI à vérifier.

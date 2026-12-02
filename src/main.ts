@@ -45,6 +45,7 @@ async function startLegacy(): Promise<void> {
       document.head.append(script);
     });
   }
+  document.documentElement.dataset.hubReady='true';
   if(import.meta.env.PROD && 'serviceWorker' in navigator){
     await navigator.serviceWorker.register('./sw.js').catch(console.warn);
   }
