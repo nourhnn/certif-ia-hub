@@ -1,3 +1,6 @@
+import * as queries from './data/repositories/queries';
+import * as core from './core/state';
+import * as migrations from './data/demo/migrations.js';
 import * as demo from './data/demo/fixtures';
 import * as storage from './data/storage/local';
 import * as dates from './domain/dates';
@@ -11,6 +14,10 @@ Object.defineProperty(window,'HubDomain',{value:domain,configurable:false,writab
 
 Object.defineProperty(window,'HubDemoData',{value:demo,configurable:false,writable:false});
 Object.defineProperty(window,'HubStorage',{value:storage,configurable:false,writable:false});
+
+Object.defineProperty(window,'HubQueries',{value:queries,configurable:false,writable:false});
+Object.defineProperty(window,'HubCore',{value:core,configurable:false,writable:false});
+Object.defineProperty(window,'HubMigrations',{value:migrations,configurable:false,writable:false});
 
 const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
 async function startLegacy(): Promise<void> {

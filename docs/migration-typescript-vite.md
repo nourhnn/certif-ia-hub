@@ -19,3 +19,7 @@ Dates, durée, échéances et calculs de notes sont désormais des modules TypeS
 ## Extraction des données et de la persistance
 
 Les fixtures statiques, scénarios historiques et données d’exemple sont isolés dans src/data/demo/fixtures.ts. Les fonctions de chargement, sauvegarde, copie et réparation d’encodage sont dans src/data/storage/local.ts. Le format version 1 et la clé historique sont conservés. Les migrations dynamiques restent dans hub.js pour le moment. Le client C5 potentiellement réel a été remplacé par un exemple fictif avec le même identifiant : cette modification ne purge ni les anciens commits ni la production V74. La sécurité de l’historique public et de l’API reste à traiter.
+
+## Accès aux entités et initialisation
+
+Les recherches client, formation, session, affectation, retours et identifiants formateurs passent par src/data/repositories/queries.ts. Ce sont des requêtes typées sur les tableaux existants, pas encore des repositories API complets. L’état UI initial se trouve dans src/core/state.ts. Les migrations locales sont isolées dans src/data/demo/migrations.js avec dépendances injectées ; leur conversion TypeScript stricte reste à faire. Les flags de migration et le format local V1 sont conservés.

@@ -1,0 +1,6 @@
+/** Initial UI state, separate from persisted business data. */
+import { parisToday } from '../domain/dates';
+
+export function createUiState(trainerIds: readonly number[]) {
+  return {contactAgenda:true,slotsExpanded:false,page:'home',role:'amo',trainerId:1,search:'',filter:'all',trainerView:'cards',staffTab:'todo',missionTab:'proposals',selectedSession:102,selectedFormation:'F1',selectedTrainer:1,candidate:null,modal:null,calendarView:'week',calendarDate:'2026-11-12',trainerCalendarView:'week',profileEdit:false,menuOpen:false,toast:'',trainerDetailTab:'overview',clientView:'cards',selectedClient:'C1',selectedDocGroup:null,selectedAgendaIds:[...trainerIds],agendaShow:'both',dashboardFilter:'all',monthlyMonth:parisToday().slice(0,7),reportTab:'monthly',staffExplain:null,reminderFilter:'all',trainerDocsFilter:'all',docSort:'calendar',docCategoryFilter:'all'};
+}

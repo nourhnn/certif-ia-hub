@@ -2,39 +2,9 @@
 // Certif-IA Hub — maquette interactive HTML, reprise fidèle du prototype fourni.
 // Les données et toutes les actions restent fictives : aucune API, aucun envoi réel.
 const {DEMO_KEY,trainers,clients,formations,seedSessions,initialData,trainerDetails,clientDetails,missionRatings,proposedMatchingWeights,proposedReliabilityWeights,historyScenarios}=window.HubDemoData;
-function installCoherentHistory(){
-  if(db.coherentHistoryV1)return;
-  const today=parisToday();
-  for(const h of historyScenarios){
-    if(sessionById(h.id)||db.assignments.some(a=>a.id==='AH'+h.id))continue;
-    const date=shiftDate(today,h.offset);
-    db.sessions.push({id:h.id,formationId:h.formationId,date,start:'09:00',end:'17:00',city:h.city,people:h.people,required:1,status:'Réalisée',topic:h.topic,modality:'Présentiel',feedbackDays:1});
-    db.assignments.push({id:'AH'+h.id,sessionId:h.id,trainerId:h.trainerId,status:'Réalisée',dailyRate:h.rate});
-    for(const [type,title,owner,offset] of [['AUDIT','Audit client','interne',-28],['PROGRAMME','Programme de formation','formateur',-7],['SUPPORT','Support pédagogique','formateur',-3],['BILANS','Bilan de formation','interne',7]]){
-      const dueDate=shiftDate(date,offset);
-      db.deliverables.push({id:'DH'+h.id+'-'+type,formationId:h.formationId,sessionId:h.id,title,type,owner,...(owner==='formateur'?{trainerId:h.trainerId}:{}),status:'Validé',dueDate,versions:[{number:1,filename:type+'-demo-'+h.id+'.pdf',status:'Validé',at:shiftDate(dueDate,-1)+'T10:00:00.000Z',uploader:owner==='formateur'?'formateur':'amo'}]});
-    }
-  }
-  db.coherentHistoryV1=true;
-  save();
-}
-function installDocumentCoherence(){
- if(db.documentCoherenceV1)return;
- for(const h of historyScenarios){
-   const s=sessionById(h.id);if(!s||s.status!=='Réalisée')continue;
-   if(!db.deliverables.some(d=>d.sessionId===h.id&&docCategory(d)==='CADRAGE')){
-     const dueDate=documentDeadline(s,'CADRAGE');
-     db.deliverables.push({id:'DH'+h.id+'-CADRAGE',formationId:s.formationId,sessionId:s.id,title:'Cadrage (Audit)',type:'CADRAGE',owner:'interne',status:'Validé',dueDate,versions:[{number:1,filename:'CADRAGE-demo-'+h.id+'.pdf',status:'Validé',at:shiftDate(dueDate,-1)+'T10:00:00.000Z',uploader:'amo'}]});
-   }
-   db.trainerFeedback??=[];
-   if(!feedbackRecord(s.id,1,h.trainerId))db.trainerFeedback.push({sessionId:s.id,day:1,trainerId:h.trainerId,source:'Retour fictif de démonstration.',summary:'Atelier réalisé ; exemple de retour simulé.',sentAt:s.date+'T17:00:00.000Z'});
- }
- for(const s of db.sessions)syncDocumentDeadlines(s,true);
- db.documentCoherenceV1=true;save();
-}
-function initV17(){installDemoTestData();installCoherentHistory();installDocumentCoherence();if(!db.coherenceV1){const p=db.proposals.find(p=>p.id==='P1'&&p.status==='Envoyée'&&p.expires==='2026-11-15');const s=p&&sessionById(p.sessionId);if(s){p.expires=shiftDate(s.date,-1);p.created=shiftDate(s.date,-3);}db.coherenceV1=true;save();}if(!db.staffingDemoSlots){db.staffingDemoSlots=true;const sample=[[1,102],[6,102],[4,104]];for(const [trainerId,sessionId] of sample){const session=sessionById(sessionId);if(session&&!db.availability.some(a=>a.trainerId===trainerId&&a.date===session.date))db.availability.push({id:'AV-demo-'+trainerId+'-'+sessionId,trainerId,date:session.date,start:session.start,end:session.end,status:'Disponible',source:'déclaration démo'})}}if(!db.reminders)db.reminders=[];if(!db.feedback)db.feedback=[];if(!db.notifLog)db.notifLog=[];if(!db.internalReviews)db.internalReviews=[];for(const d of db.deliverables){if(d.status==='Correction demandée')d.status='Refusé';for(const v of d.versions||[])if(v.status==='Correction demandée')v.status='Refusé';if(!d.dueDate){const se=sessionById(d.sessionId);d.dueDate=documentDeadline(se,docCategory(d));}}}
-function clientById(id){return clients.find(c=>c.id===id)}
-function assignedTrainersOfClient(id){let sessionsForClient=db.sessions.filter(x=>formOf(x)?.clientId===id).map(x=>x.id);let ids=[...new Set(db.assignments.filter(x=>sessionsForClient.includes(x.sessionId)&&['Confirmée','Réalisée'].includes(x.status)).map(x=>x.trainerId))];return ids.map(trainerById).filter(Boolean)}
+function initV17(){window.HubMigrations.initializeDemo({db,historyScenarios,seedSessions,initialData,feedbackDemoSources,parisToday,shiftDate,clone,save,sessionById,docCategory,documentDeadline,feedbackRecord,syncDocumentDeadlines});}
+function clientById(id){return window.HubQueries.byId(clients,id)}
+function assignedTrainersOfClient(id){return window.HubQueries.trainerIdsForClient(db.sessions,formations,db.assignments,id).map(trainerById).filter(Boolean)}
 function trainerProfileField(id){return trainerDetails[id]||{domain:'Non renseigné',experience:[],knowledge:[],strengths:[],improvements:[],llm:[],activity:'Inconnu',nps:null}}
 function pctFor(list,mode='submitted'){return list.length?Math.round(100*list.filter(d=>mode==='validated'?d.status==='Validé':d.versions?.length>0&&d.status!=='Refusé').length/list.length):0}
 function progress(value,label='Progression'){return `<div class="progress-track" role="progressbar" aria-label="${esc(label)}" aria-valuenow="${value}" aria-valuemin="0" aria-valuemax="100"><div style="width:${value}%"></div></div>`}
@@ -76,7 +46,7 @@ function reliabilityScore(t){
 
 function reliabilityBadge(t){const {total:score}=reliabilityScore(t);if(score===null)return '<span class="badge">Fiabilité · non évaluée</span>';let color=score>=85?'green':score>=60?'amber':'red';return `<span class="badge ${color}" title="Score fictif illustratif — calcul métier non validé">Fiabilité ${score}% · démo</span>`;}
 function isCompletedAssignment(a){return window.HubDomain.isCompletedAssignment(a,a?sessionById(a.sessionId):null);}
-function completedTrainerAssignments(id){return db.assignments.filter(a=>a.trainerId===Number(id)&&isCompletedAssignment(a));}
+function completedTrainerAssignments(id){return window.HubQueries.completedAssignments(db.assignments,db.sessions,id);}
 function sessionDayCount(s){return window.HubDomain.sessionDayCount(s,seedSessions);}
 function sessionEndDate(s){return window.HubDomain.sessionEndDate(s,seedSessions);}
 function ratingForAssignment(a,publicOnly=false){const r=isCompletedAssignment(a)?missionRatings[a.id]:null;return r&&(!publicOnly||r.public===true)?r:null;}
@@ -192,42 +162,6 @@ function repairDemoEncoding(value){return window.HubStorage.repairDemoEncoding(v
 
 const feedbackDemoSources=window.HubDemoData.feedbackDemoSources;
 
-function installDemoTestData(){
-  if(db.demoTestVersion===1)return;
-  const today=parisToday();
-  for(const [key,value] of Object.entries(initialData))if(Array.isArray(value)&&!Array.isArray(db[key]))db[key]=clone(value);
-  for(const session of seedSessions)if(!sessionById(session.id))db.sessions.push(clone(session));
-  const atlas=sessionById(101);
-  atlas.feedbackDays=2;
-  atlas.date=today;
-  atlas.status='Planifiée';
-  sessionById(105).date=shiftDate(today,-7);
-  sessionById(105).status='Réalisée';
-  sessionById(103).date=shiftDate(today,3);
-  sessionById(104).date=shiftDate(today,7);
-  sessionById(102).date=shiftDate(today,2);
-  for(const assignment of initialData.assignments){
-    if(!db.assignments.some(item=>item.sessionId===assignment.sessionId&&item.trainerId===assignment.trainerId)){
-      db.assignments.push(clone(assignment));
-    }
-  }
-  const assigned=db.assignments.find(item=>item.sessionId===101&&item.trainerId===1);
-  assigned.status='Confirmée';
-  db.trainerFeedback??=[];
-  if(!feedbackRecord(103,1,2))db.trainerFeedback.push({sessionId:103,day:1,trainerId:2,source:feedbackDemoSources[1],summary:'',sentAt:null});
-  if(!feedbackRecord(105,1,1))db.trainerFeedback.push({
-    sessionId:105,day:1,trainerId:1,source:feedbackDemoSources[1],
-    summary:'### Déroulé et participation\n• 10 participants sur 12 inscrits.\n\n### Ce qui a bien fonctionné\n• Les binômes ont amélioré leurs réponses grâce aux exemples métier.\n\n### Difficultés et points de vigilance\n• Un accès reste à vérifier.\n\n### Ajustements proposés pour J2\n• Exemple guidé proposé. Exercice sur les comptes rendus à confirmer.',
-    sentAt:shiftDate(today,-7)+'T17:00:00.000Z'
-  });
-  for(const doc of db.deliverables){
-    const session=sessionById(doc.sessionId);
-    if(session)doc.dueDate=documentDeadline(session,docCategory(doc));
-  }
-  db.demoTestVersion=1;
-  save();
-}
-
 function fillFeedbackDemo(){
   const context=trainerFeedbackContext(state.modal?.id);
   const form=$('feedback-source')?.form;
@@ -245,7 +179,7 @@ function loadData(){try{return window.HubStorage.loadData(localStorage,DEMO_KEY,
 let db=loadData();
 // Les schémas des versions locales antérieures restent acceptés par la démo.
 
-const state={contactAgenda:true,slotsExpanded:false,page:'home',role:'amo',trainerId:1,search:'',filter:'all',trainerView:'cards',staffTab:'todo',missionTab:'proposals',selectedSession:102,selectedFormation:'F1',selectedTrainer:1,candidate:null,modal:null,calendarView:'week',calendarDate:'2026-11-12',trainerCalendarView:'week',profileEdit:false,menuOpen:false,toast:'',trainerDetailTab:'overview',clientView:'cards',selectedClient:'C1',selectedDocGroup:null,selectedAgendaIds:trainers.map(t=>t.id),agendaShow:'both',dashboardFilter:'all',monthlyMonth:parisToday().slice(0,7),reportTab:'monthly',staffExplain:null,reminderFilter:'all',trainerDocsFilter:'all',docSort:'calendar',docCategoryFilter:'all'};
+const state=window.HubCore.createUiState(trainers.map(t=>t.id));
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function save(){try{window.HubStorage.saveData(localStorage,DEMO_KEY,db)}catch(e){}}
@@ -254,17 +188,17 @@ function fmtDate(d,opts={day:'numeric',month:'short',year:'numeric'}){if(!d)retu
 function weekStart(date){let d=new Date(date+'T12:00:00'),day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);return d}
 function toISO(date){return window.HubDomain.toISO(date);}
 function shiftDate(date,days){return window.HubDomain.shiftDate(date,days);}
-function clientOf(f){return clients.find(c=>c.id===f.clientId)||{name:'Client inconnu'}}
-function formOf(s){return formations.find(f=>f.id===s.formationId)}
-function sessionById(id){return db.sessions.find(s=>s.id===Number(id))}
+function clientOf(f){return clientById(f.clientId)||{name:'Client inconnu'}}
+function formOf(s){return window.HubQueries.byId(formations,s.formationId)}
+function sessionById(id){return window.HubQueries.sessionById(db.sessions,id)}
 function trainerById(id){
-  const trainer=trainers.find(t=>t.id===Number(id));
+  const trainer=window.HubQueries.byId(trainers,Number(id));
   const profile=db.profiles?.[id];
   if(!trainer)return trainer;
   const merged=profile?{...trainer,...profile,initials:(profile.name||trainer.name).split(/\s+/).slice(0,2).map(part=>part[0].toUpperCase()).join('')}:trainer;
   return {...merged,missions:completedTrainerMissionCount(trainer.id)};
 }
-function activeAssignments(id){return db.assignments.filter(a=>a.sessionId===Number(id)&&['Confirmée','Réalisée'].includes(a.status))}
+function activeAssignments(id){return window.HubQueries.activeAssignments(db.assignments,id)}
 function openCount(s){return Math.max(0,s.required-activeAssignments(s.id).length)}
 function staffingLabel(s){let done=activeAssignments(s.id).length;if(s.status==='Réalisée')return 'Réalisée';if(done>=s.required)return 'Staffing complet';if(done>0)return 'Staffing partiel';if(db.proposals.some(p=>p.sessionId===s.id&&['Prête','Autorisée à l’envoi','Envoyée','Acceptée'].includes(p.status)))return 'Propositions en cours';return 'À staffer'}
 function badge(label){let l=String(label??'Inconnu'),cls=/confirm|complet|validé|acceptée|réalisée|disponible|synchronisé/i.test(l)?'green':/attente|staff|prépar|vérification|à fournir|à qualifier|prête|envoyée|partiel|inconnu|non connecté/i.test(l)?'amber':/refus|occupé|expir|retir|erreur|échec|correction|annul|bloqu/i.test(l)?'red':'purple';return `<span class="badge ${cls}">${esc(l)}</span>`}
@@ -1873,7 +1807,7 @@ function trainerFeedbackDays(session){
 }
 
 function feedbackRecord(sessionId,day,trainerId){
-  return (db.trainerFeedback||[]).find(item=>item.sessionId===sessionId&&item.day===day&&item.trainerId===trainerId);
+  return window.HubQueries.feedbackRecord(db.trainerFeedback,sessionId,day,trainerId);
 }
 
 function trainerFeedbackRows(session){
