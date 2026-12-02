@@ -575,16 +575,15 @@ function sidebarLink(){
 }
 
 
-const previousRender=render;
-render=function(){const amo=state.role==='amo'&&state.page===PAGE,trainer=state.role==='formateur'&&state.page==='trainer-scoping';
- if(amo||trainer){state.page=trainer?'trainer-home':'home';previousRender();state.page=trainer?'trainer-scoping':PAGE;
+window.HubRender.renderPipeline.register('scoping',function(next){const amo=state.role==='amo'&&state.page===PAGE,trainer=state.role==='formateur'&&state.page==='trainer-scoping';
+ if(amo||trainer){state.page=trainer?'trainer-home':'home';next();state.page=trainer?'trainer-scoping':PAGE;
   const main=document.getElementById('main-content');if(main){main.innerHTML=trainer?trainerCallPage():scopingPage();loadScopingNotes();}
   // Le rendu de base utilise temporairement l'accueil : réactualiser l'onglet actif sur la route Cadrage.
   const dock=document.querySelector('.mobile-dock');if(dock)dock.outerHTML=mobileDock(trainer);
   const mobileTitle=document.querySelector('.mobile-head-center strong');if(mobileTitle)mobileTitle.textContent=trainer?'Call de cadrage':'Calls de cadrage';
   document.title='Certif-IA Hub — '+(trainer?'Call de cadrage':'Calls de cadrage');
   const breadcrumb=document.querySelector('.bread');if(breadcrumb)breadcrumb.textContent='Certif-IA / '+(trainer?'Formateur':'AMO')+' / '+(trainer?'Call de cadrage':'Calls de cadrage');
- }else previousRender();sidebarLink();};
+ }else next();sidebarLink();});
 if(typeof location!=='undefined'){
  if(location.hash==='#/interne/scoping-calls'){state.role='amo';state.page=PAGE;}
  if(location.hash==='#/formateur/trainer-scoping'){state.role='formateur';state.page='trainer-scoping';}

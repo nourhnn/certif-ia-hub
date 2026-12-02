@@ -139,8 +139,7 @@
    state.mobileV3TaskFilter = filter;
    render();
  };
- const oldPageContent = pageContent;
- pageContent = function(){
+ window.HubRender.pagePipeline.register('mobile',function(next){
    if(isMobile()){
      if(state.role==='amo' && state.page==='home') return amoMobileHome();
      if(state.role==='amo' && state.page==='mobile-tasks') return amoMobileTasks();
@@ -148,8 +147,8 @@
      if(state.role==='formateur' && state.page==='trainer-tasks') return trainerMobileTasks();
    }
    if(state.role==='formateur' && state.page==='trainer-tasks') return trainerHome();
-   return oldPageContent();
- };
+   return next();
+ });
  const oldMobileTabItems=mobileTabItems;
  mobileTabItems=function(trainer){
    return trainer ? [

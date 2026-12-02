@@ -1,6 +1,5 @@
 (function kpiV2Addon(){
   'use strict';
-  const baseRender=render;
   const baseMonthly=monthlyReport;
   const baseMonthlyRows=monthlyTableRows;
   const valid5=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=5?v:null;
@@ -134,11 +133,11 @@
     stats.appendChild(btn);
     stats.classList.add('hub-v2-five-stats');
   }
-  render=function(){
-    baseRender();
+  window.HubRender.renderPipeline.register('kpi',function(next){
+    next();
     if(state.page==='client-detail'&&state.role==='amo')decorateClient();
     if(state.page==='reporting'&&state.role==='amo')decorateMonthly();
     if(state.page==='trainer-home'&&state.role==='formateur')decorateTrainerHome();
-  };
+  });
   if(['trainers','trainer-detail','client-detail','reporting','trainer-home'].includes(state.page))render();
 })();

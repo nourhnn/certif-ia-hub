@@ -43,3 +43,7 @@ Les migrations V1 sont désormais typées dans migrations.ts ; les règles de st
 ## Routage centralisé
 
 router.ts centralise 22 routes, y compris cadrage et tâches mobiles ; navigation.ts gère transitions et restauration du hash. Suppression des deux surcharges de validPages. Une route non autorisée pour le rôle simulé renvoie désormais à son accueil. Ce filtrage est UX et non une autorisation serveur. Les actions HTML inline et les surcharges de render restent à traiter. 11 nouveaux tests Vitest ajoutés.
+
+## Moteur de rendu et événements
+
+core/render.ts fournit deux pipelines d’extensions, avec ordre de composition identique aux anciennes surcharges : présentation, KPI, cadrage ; extension de contenu mobile. Les fonctions render et pageContent ne sont plus réassignées. core/events.ts gère hashchange et Escape via callbacks. Les autres surcharges (mensuel, agenda, dock) et les actions HTML inline restent à migrer. Cinq tests de composition ajoutés. Recette navigateur requise.

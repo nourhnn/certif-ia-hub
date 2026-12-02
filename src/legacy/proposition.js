@@ -120,7 +120,6 @@ function trainerHome(){
     <div class="pd-dashboard"><div class="pd-work"><section class="pd-panel"><header><h2>À traiter</h2><span class="pd-counter">${actions.length}</span></header>${actions.join('')||'<p class="empty">Tout est à jour.</p>'}</section><section class="pd-panel"><header><h2>Les prochaines missions</h2><button class="pd-text-button" onclick="go('trainer-missions')">Toutes mes missions ${mobileIcon('chevron',14)}</button></header>${missions.map(s=>proposalSessionRow(s,true)).join('')||'<p class="empty">Aucune mission programmée.</p>'}</section></div><aside class="pd-rail"><section class="pd-panel pd-week-panel"><header><h2>Cette semaine</h2></header>${proposalWeek(true)}</section><div id="pd-trainer-preview" aria-live="polite" aria-atomic="true">${proposalTrainerPreview()}</div></aside></div>`;
 }
 
-const originalProposalRender=render;
 const overlaySelector='#app > .modal-back, #app > .mobile-sheet-overlay';
 const overlayPanelSelector='.modal, .mobile-more-sheet';
 const reducedHubMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -152,13 +151,13 @@ function animateOverlayExit(overlay){
   });
 }
 
-render=function(){
+window.HubRender.renderPipeline.register('presentation',function(next){
   const motion=!reducedHubMotion.matches;
   const oldOverlay=document.querySelector(overlaySelector);
   const oldOverlayVisible=Boolean(oldOverlay?.getClientRects().length);
   leavingOverlay?.remove();
   leavingOverlay=null;
-  originalProposalRender();
+  next();
   document.documentElement.dataset.proposal='atelier';
   document.querySelector('.logo-sub').textContent='Hub · Espace de travail';
   const label=document.querySelector('.sidebar>.nav-label');
@@ -181,7 +180,7 @@ render=function(){
   }
   previousHubRoute=route;
   previousOverlayKey=overlayKey;
-};
+});
 try{
  if(!localStorage.getItem('certifia-hub-theme'))applyHubTheme('light');
 }catch(e){applyHubTheme('light')}
