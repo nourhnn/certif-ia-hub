@@ -15,16 +15,16 @@ Références initiales du 3 décembre 2026 : production `59eae49`, branche de re
 
 Le lockfile npm v3 est versionné. `npm ci` et les trois jobs qui installent les dépendances utilisent cette résolution. L’audit du lockfile compte 194 dépendances de développement résolues, dont 53 optionnelles, et zéro vulnérabilité signalée à la date du contrôle. Le compteur npm « prod 1 » comprend le projet racine, sans dépendance d’exécution déclarée. `npm ls --all` détaille les liens, le lockfile couvre aussi les plateformes hors machine de recette.
 
-L’entrée HTML charge 15 feuilles dans l’ordre documenté, puis `src/main.ts` initialise les ponts TypeScript. `classic-scripts.ts` fixe l’ordre des scripts classiques, des primitives et fonctions de fonctionnalités jusqu’au premier rendu de `hub.js`, puis aux extensions Proposition, Agenda, KPI, Cadrage et Mobile. Vite écrit `dist/`, copie `public/` et les scripts classiques, et génère `sw.js` à partir de la sortie réelle. Vercel exécute la route de synthèse séparément de `dist/`. L’ancien double inventaire des scripts et le précache manuel sont supprimés.
+L’entrée HTML charge 15 feuilles dans l’ordre documenté, puis `src/main.ts` initialise les ponts TypeScript. `classic-scripts.ts` fixe l’ordre des scripts classiques, des primitives et fonctions de fonctionnalités jusqu’au premier rendu de `hub.js`, puis aux extensions Proposition, Agenda, KPI, Cadrage et Mobile. Vite écrit `dist/`, copie `public/` et les scripts classiques après validation syntaxique, et génère `sw.js` à partir de la sortie réelle. Vercel exécute la route de synthèse séparément de `dist/`. L’ancien double inventaire des scripts et le précache manuel sont supprimés.
 
 ## Cartographie des modules et globales
 
-Exécuter `node scripts/quality/module-inventory.mjs > qa-results/modules.json` depuis la racine après avoir créé `qa-results/`. Le rapport JSON comprend chaque import TypeScript local, les cycles trouvés et les noms classiques avec leurs déclarants et références candidates. Il couvre 37 modules TypeScript, zéro cycle statique identifié et 410 déclarations classiques distinctes. Les références classiques sont lexicales et peuvent inclure des homonymes, commentaires ou chaînes. Les appels dynamiques, les attributs inline et les extensions restent à contrôler lors de chaque retrait.
+Exécuter `node scripts/quality/module-inventory.mjs > qa-results/modules.json` depuis la racine après avoir créé `qa-results/`. Le rapport JSON comprend chaque import TypeScript local, les cycles trouvés et les noms classiques avec leurs déclarants et références candidates. Il couvre 40 modules TypeScript, zéro cycle statique identifié et 413 déclarations classiques distinctes. Les références classiques sont lexicales et peuvent inclure des homonymes, commentaires ou chaînes. Les appels dynamiques, les attributs inline et les extensions restent à contrôler lors de chaque retrait.
 
 | Pont | Responsabilité | Consommateurs à migrer |
 |---|---|---|
 | HubDomain | Dates, documents, staffing, KPI, métriques, cartons | Hub classique, fonctionnalités et extensions |
-| HubCore | État, routeur, navigation, événements, calendrier, thème et interaction de recherche | Hub classique et paramètres |
+| HubCore | État, routeur, navigation, événements, calendrier, routage des dialogues, thème et interaction de recherche | Hub classique et paramètres |
 | HubData | Fournisseur démo et diagnostics d’intégrité | Initialisation du Hub |
 | HubDemoData | Fixtures, données de scénario et identifiants historiques | Hub et parcours démo |
 | HubStorage | Persistance V1 et encodage | Initialisation, sauvegarde et réinitialisation |
@@ -52,4 +52,4 @@ La racine ne porte plus de serveur local, worker source, dossiers de tests paral
 
 ## Corrélation avec la CI
 
-Le [run historique 47004379662](https://github.com/nourhnn/certif-ia-hub/actions/runs/47004379662) correspond à `f78751d`. Les cinq jobs qualité, Operations, AMO, Staffing et audit étaient verts. Voir le [bilan Sprint 2](../sprints/sprint-2-closure.md) pour les résultats sur le nouveau code.
+Le [run historique 47004379662](https://github.com/nourhnn/certif-ia-hub/actions/runs/47004379662) correspond à `f78751d`. Les cinq jobs qualité, Operations, AMO, Staffing et audit étaient verts. Voir le [bilan Sprint 2](../sprints/sprint-2-closure.md) et les [contrôles de la PR 21](https://github.com/nourhnn/certif-ia-hub/pull/21/checks) pour les résultats sur le code actuel.

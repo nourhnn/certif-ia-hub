@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir, readFile} from 'node:fs/promises';
 import {chromium, webkit} from 'playwright';
 
 const url=process.env.HUB_URL||'http://127.0.0.1:4173/';
@@ -134,20 +134,26 @@ try{
   const note=page.locator('.scope-note');
   const submit=button(note,'Enregistrer mon compte rendu');
   assert.equal(await submit.isEnabled(),false);
+  const pdfContents = filename => Buffer.from('%PDF-1.4\nNote de cadrage ' + filename);
   for(const filename of ['cadrage.pdf','cadrage-final.pdf']){
-    await note.locator('input[type="file"]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nNote de cadrage')});
+    await note.locator('input[type="file"]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:pdfContents(filename)});
     assert.equal(await note.locator('input[type="file"]').evaluate(input=>input.files?.[0]?.name),filename,'File must remain selected after upload');
     assert.equal(await submit.isEnabled(),true,'A file-only note must enable submission');
     await submit.click();
     await note.locator('.scope-note-file').getByText(filename,{exact:true}).waitFor();
   }
   assert.equal(await note.locator('.scope-note-file').getByText('cadrage.pdf',{exact:true}).count(),0);
+  await page.reload();
+  await page.waitForSelector('html[data-hub-ready=true]',{state:'attached'});
+  await note.getByText('cadrage-final.pdf',{exact:true}).waitFor();
   await page.evaluate(id=>{setRole('amo');openAmoScoping(id);},data.formationId);
   await page.getByRole('tab',{name:'Compte rendu',exact:true}).click();
   await note.getByText('cadrage-final.pdf',{exact:true}).waitFor();
   const downloaded=page.waitForEvent('download');
   await button(note,'Télécharger la note').click();
-  assert.equal((await downloaded).suggestedFilename(),'cadrage-final.pdf');
+  const download=await downloaded;
+  assert.equal(download.suggestedFilename(),'cadrage-final.pdf');
+  assert.deepEqual(await readFile(await download.path()),pdfContents('cadrage-final.pdf'));
   await page.evaluate(()=>{setRole('trainer-2');go('trainer-scoping');});
   assert.equal(await page.getByText('cadrage-final.pdf',{exact:true}).count(),0);
 

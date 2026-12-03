@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { Script } from 'node:vm';
 import type { Plugin } from 'vite';
 
 export function hubBuild(classicScripts: readonly string[]): Plugin {
@@ -12,7 +13,9 @@ export function hubBuild(classicScripts: readonly string[]): Plugin {
       for (const source of classicScripts) {
         const destination = resolve(out, source);
         mkdirSync(dirname(destination), { recursive: true });
-        cpSync(source, destination);
+        const script = readFileSync(source, 'utf8');
+        new Script(script, { filename: source });
+        writeFileSync(destination, script);
       }
 
       const files = readdirSync(out, { recursive: true, withFileTypes: true })

@@ -17,6 +17,7 @@ export const classicScripts = [
   'src/features/deliverables/legacy.js',
   'src/features/trainer-portal/legacy.js',
   'src/features/search/legacy.js',
+  'src/app/dialog-handlers.classic.js',
   'src/legacy/hub.js',
   'src/legacy/proposition.js',
   'src/features/agenda/trainer-agenda.classic.js',

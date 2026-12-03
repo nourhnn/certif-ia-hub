@@ -12,7 +12,7 @@ scripts/
   development/              serveur local, proxy Vite et Ollama
   quality/                  inventaire du code et comparaison avec V74
 src/
-  app/                      ordre de démarrage des scripts classiques
+  app/                      démarrage, ordre des scripts et routage des dialogues
   components/               primitives, icônes, dialogues, navigation et shell
   core/                     état UI, routes hash, événements et pipelines
   data/
@@ -79,13 +79,13 @@ Utiliser des noms de fichiers en kebab-case, des fonctions en camelCase et des t
 
 L’état de navigation reste distinct des données enregistrées. Les liens `#/interne/…` et `#/formateur/…` sont restaurés au démarrage puis sur `hashchange`. Les pipelines préservent l’ordre d’enregistrement des extensions. Les actions HTML classiques passent encore par un assemblage de fonctions globales. La liste [classic-scripts.ts](src/app/classic-scripts.ts) est la référence commune du chargeur et du build.
 
-Le pont `window.Hub*` publie des fonctions TypeScript aux scripts classiques. `hub.js` détient le cycle de vie, le stockage historique, le rendu des pages et le dispatch des modales. Les fonctions de calendrier, thème, recherche et règles de cartons ont désormais des points d’entrée TypeScript. Les renderers HTML, gestionnaires inline et certains workflows restent à convertir. Pour retirer une globale, migrer ses appels classiques et HTML, exécuter les recettes des deux rôles, puis retirer l’export du pont.
+Le pont `window.Hub*` publie des fonctions TypeScript aux scripts classiques. `hub.js` détient le cycle de vie, le stockage historique, le rendu des pages et les wrappers d’actions historiques. Le bootstrap, le routage des dialogues, la navigation de calendrier, le thème, la recherche et les règles de cartons ont des points d’entrée TypeScript. Les renderers de modale restent dans la fonctionnalité propriétaire et sont sélectionnés selon le rôle simulé. Les renderers HTML, gestionnaires inline et certains workflows restent à convertir. Pour retirer une globale, migrer ses appels classiques et HTML, exécuter les recettes des deux rôles, puis retirer l’export du pont.
 
 Le Demo Provider lit le même état en mémoire que les parcours historiques. Le fournisseur API prend un transport injecté compatible avec les huit repositories. Une migration progressive des lectures évitera une double source de données. Le stockage historique conserve ses clés, sa version V1 et ses migrations. Les adaptateurs normalisent et valident les projections fictives, et le rapprochement pur prépare les décisions d’import. Le [contrat des intégrations](docs/integrations/integration-contracts.md) couvre les écritures et permissions du futur backend.
 
 ## PWA et CSS
 
-Vite copie `public/` et assemble les 15 feuilles dans l’ordre HTML. Les ressources et manifests conservent leurs URL. Le plugin de build copie les scripts classiques puis génère le worker et le précache depuis les fichiers réellement émis. Le nom du cache dépend du contenu et des chemins. Le worker ne met pas en cache les API. Son activation supprime les précédents caches du Hub.
+Vite copie `public/` et assemble les 15 feuilles dans l’ordre HTML. Les ressources et manifests conservent leurs URL. Le plugin de build valide la syntaxe des scripts classiques, les copie, puis génère le worker et le précache depuis les fichiers réellement émis. Le nom du cache dépend du contenu et des chemins. Le worker ne met pas en cache les API. Son activation supprime les précédents caches du Hub.
 
 Conserver l’ordre décrit dans [les styles](src/styles/README.md). Les règles partagées vont dans les fondations ou la couche de composants. Les règles propres à un parcours sont rangées dans `features/` CSS. Le thème Atelier reste l’autorité visuelle. Les anciennes règles mobiles et les sélecteurs de surcharge restent à réduire par comparaison de rendu.
 

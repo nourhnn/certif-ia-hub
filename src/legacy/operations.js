@@ -845,7 +845,7 @@ function incidentFollowUp(record) {
   </details>`;
 }
 
-const operationalDecisions = ['replace-staff','revalidate-staff','withdraw-staff','expire-staff','confirm-staff','approve-staff'];
+const operationalDecisions = window.HubCore.staffDecisionKinds;
 function isOperationalModal(kind) {
   return ['amo-notifications','trainer-notifications','agenda-conflicts','agenda-formation','hub-search','trainer-staffing','prepare-proposal','matching','whatsapp-draft',
     ...operationalDecisions].includes(kind);
