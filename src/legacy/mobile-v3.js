@@ -166,13 +166,6 @@
    ];
  });
 
- window.HubExtensions.mobileIsActive.register(function(base,key,trainer){
-   if(trainer&&key==='more')return Boolean(state.mobileMore)||['trainer-missions','trainer-docs','trainer-folder','trainer-profile'].includes(state.page);
-   if(!trainer && key==='more'){
-     return Boolean(state.mobileMore) || ['staffing','documents','formations','formation-detail','session-detail','trainers','trainer-detail','clients','client-detail','reporting'].includes(state.page);
-   }
-   return base(key,trainer);
- });
  window.HubExtensions.mobileMoreSheet.register(function(base){
    if(!state.mobileMore)return '';
    const trainer=state.role==='formateur';

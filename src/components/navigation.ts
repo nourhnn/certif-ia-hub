@@ -7,12 +7,15 @@ export function mobileTabItemsBase(trainer:boolean):NavItem[]{
   ?[['trainer-home','home','Accueil'],['trainer-missions','missions','Missions'],['trainer-calendar','calendar','Agenda'],['trainer-scoping','call','Cadrage'],['more','more','Plus']]
   :[['home','home','Accueil'],['planning','calendar','Agenda'],['staffing','staff','Staffing'],['scoping-calls','call','Cadrage'],['more','more','Plus']];
 }
-export function mobileIsActiveBase(key:string,trainer:boolean,state:{page:string;mobileMore?:boolean}){
- if(key==='more'){
-  const extraPages=trainer
-   ?['trainer-docs','trainer-folder','trainer-profile']
-   :['documents','formations','formation-detail','session-detail','trainers','trainer-detail','clients','client-detail','reporting'];
-  return Boolean(state.mobileMore)||extraPages.includes(state.page);
- }
- return state.page===key;
+export function activeNavigationPage(
+ items: readonly NavItem[],
+ page: string,
+ options: { mobile?: boolean; moreOpen?: boolean; fromStaff?: boolean } = {},
+): string | undefined {
+ if (options.mobile && options.moreOpen) return 'more';
+ if (items.some(([key]) => key === page)) return page;
+ const parent = mobileIsDetail(page) ? mobileBackTarget(page, options.fromStaff) :
+  page === 'mobile-tasks' ? 'home' : page === 'trainer-tasks' ? 'trainer-home' : undefined;
+ if (items.some(([key]) => key === parent)) return parent;
+ return options.mobile ? 'more' : undefined;
 }

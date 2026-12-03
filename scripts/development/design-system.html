@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr" data-proposal data-hub-tone="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalogue local Atelier V2</title>
+  <link rel="stylesheet" href="/src/styles/foundation/tokens.css">
+  <link rel="stylesheet" href="/src/styles/foundation/base.css">
+  <link rel="stylesheet" href="/src/styles/foundation/components.css">
+  <link rel="stylesheet" href="/src/styles/themes/atelier.css">
+</head>
+<body>
+  <main class="main">
+    <h1 class="headline">Catalogue Atelier V2</h1>
+    <p><label for="tone">Thème</label>
+      <select class="field" id="tone"><option value="light">Clair</option><option value="dark">Sombre</option></select></p>
+    <section class="card">
+      <h2 class="section-title">Actions</h2>
+      <div class="action-wrap">
+        <button class="primary" type="button">Action principale</button>
+        <button class="secondary" type="button">Action secondaire</button>
+        <button class="ghost" type="button">Action discrète</button>
+        <button class="danger" type="button">Supprimer</button>
+        <button class="primary" type="button" disabled aria-busy="true">Chargement…</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2 class="section-title">Champs et sélection</h2>
+      <div class="tabs" role="group" aria-label="Filtrer">
+        <button type="button" aria-pressed="true" class="selected">Tout</button>
+        <button type="button" aria-pressed="false">À traiter</button>
+      </div>
+      <p><label for="required">Nom (obligatoire)</label>
+        <input id="required" class="field" required aria-invalid="true" aria-describedby="error">
+        <span id="error">Renseignez un nom.</span></p>
+    </section>
+    <section class="card">
+      <h2 class="section-title">Statuts</h2>
+      <div class="action-wrap" id="statuses"></div>
+    </section>
+    <section class="card">
+      <h2 class="section-title">Indicateurs</h2>
+      <div class="cards" id="metrics"></div>
+    </section>
+  </main>
+  <script type="module" src="./design-system.ts"></script>
+</body>
+</html>

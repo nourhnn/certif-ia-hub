@@ -14,5 +14,4 @@ export const trainerCalendar=createExtension<[],string>();
 export const monthlyReport=createExtension<[],unknown>();
 export const monthlyTableRows=createExtension<[unknown],unknown[][]>();
 export const mobileTabItems=createExtension<[boolean],readonly Tab[]>();
-export const mobileIsActive=createExtension<[string,boolean],boolean>();
 export const mobileMoreSheet=createExtension<[],string>();

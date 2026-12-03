@@ -66,7 +66,11 @@ function docMobileCard(f,work){let st=docStatsFor(f),name=clientOf(f).name;retur
 function docDate(f){let dates=db.sessions.filter(s=>s.formationId===f.id).map(s=>s.date).sort();let later=dates.filter(d=>d>=parisToday());return later[0]||dates.at(-1)||'';}
 function setDocSort(value){state.docSort=value;render();}
 
-function docLine(d,person=false){let latest=d.versions.at(-1),canUpload=person&&d.owner==='formateur'&&d.trainerId===state.trainerId&&!['Validé','Annulé'].includes(d.status);return `<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="openModal('document-preview','${d.id}')">${esc(d.title)}</button><div class="item-sub">${person?(d.owner==='interne'?'AMO':latest?.uploader==='amo'?'Déposé par l’AMO':'Formateur'):esc(d.type)} · ${latest?'Version '+latest.number+' · '+esc(latest.filename):'Aucune version déposée'}</div></div>${badge(d.status)}${canUpload?`<button class="ghost" onclick="openModal('upload','${d.id}')">${latest?'Nouvelle version':'Déposer'} ↗</button>`:!person&&['Déposé','En vérification','Refusé'].includes(d.status)?`<button class="ghost" onclick="openModal('review','${d.id}')">Vérifier ↗</button>`:''}</div>`}
+function documentStatusBadges(doc){
+ const late=doc.dueDate&&doc.dueDate<parisToday()&&!['Validé','Non applicable','Annulé'].includes(doc.status);
+ return `<span class="action-wrap">${badge(doc.status)}${late?badge('En retard'):''}</span>`;
+}
+function docLine(d,person=false){let latest=d.versions.at(-1),canUpload=person&&d.owner==='formateur'&&d.trainerId===state.trainerId&&!['Validé','Annulé'].includes(d.status);return `<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="openModal('document-preview','${d.id}')">${esc(d.title)}</button><div class="item-sub">${person?(d.owner==='interne'?'AMO':latest?.uploader==='amo'?'Déposé par l’AMO':'Formateur'):esc(d.type)} · ${latest?'Version '+latest.number+' · '+esc(latest.filename):'Aucune version déposée'}</div></div>${documentStatusBadges(d)}${canUpload?`<button class="ghost" onclick="openModal('upload','${d.id}')">${latest?'Nouvelle version':'Déposer'} ↗</button>`:!person&&['Déposé','En vérification','Refusé'].includes(d.status)?`<button class="ghost" onclick="openModal('review','${d.id}')">Vérifier ↗</button>`:''}</div>`}
 function documentsPage(){
  const opts=[['open','À traiter'],['pending','En attente'],['completed','Terminées'],['all','Toutes']];
  const filter=opts.some(([key])=>key===state.filter)?state.filter:'open';
@@ -245,7 +249,7 @@ function documentPreview(id){
   const versions=[...d.versions].reverse();
   const latest=versions[0];
   return modalBox(esc(d.title),formateur?fmtDate(sessionById(d.sessionId)?.date):formationDates(d.formationId),`
-    <div>${badge(d.status)}</div>
+    <div>${documentStatusBadges(d)}</div>
     ${!formateur&&docCategory(d)==='SUPPORT'&&d.trainerId&&!['Annulé'].includes(d.status)?d.attachment?.kind==='formation'?'<p class="item-sub">Support commun à la formation</p>':`<button class="secondary tiny" onclick="shareFormationSupport('${d.id}')">Utiliser comme support commun</button>`:''}
     ${d.description?`<p>${esc(d.description)}</p>`:''}
     ${d.status==='Refusé'&&latest?.comment?`<div class="info"><small>Motif du refus</small><strong>${esc(latest.comment)}</strong></div>`:''}
@@ -402,7 +406,7 @@ function trainerSessionDocumentRow(doc){
   const title=deliverableTitle(doc);
   const upload=doc.owner==='formateur'&&trainerDocPending(doc)
     ?`<button class="secondary tiny" onclick="${doc.id?`openModal('upload','${doc.id}')`:`createTrainerDocument(${doc.sessionId},'${doc.type}')`}">${version?'Redéposer':'Déposer'}</button>`:'';
-  return `<div class="doc-row mission-document-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow">${title}<div class="item-sub">${side} · ${version?esc(version.filename):'Aucun fichier déposé'}</div></div>${badge(stateLabel)}${upload}</div>`;
+  return `<div class="doc-row mission-document-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow">${title}<div class="item-sub">${side} · ${version?esc(version.filename):'Aucun fichier déposé'}</div></div>${doc.id?documentStatusBadges(doc):badge(stateLabel)}${upload}</div>`;
 }
 
 function createTrainerDocument(sessionId,type){
@@ -421,13 +425,13 @@ function trainerDocs(){
   const sessions=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée').sort((a,b)=>b.date.localeCompare(a.date));
   const select=doc=>filter==='open'?trainerDocPending(doc):filter==='review'?['Déposé','En vérification'].includes(doc.status):
     filter==='approved'?doc.status==='Validé':true;
-  const tabs=(items,key,active)=>`<div class="tabs">${items.map(([value,label])=>`<button aria-pressed="${active===value}" class="${active===value?'selected':''}" onclick="changeTab('${key}','${value}')">${label}</button>`).join('')}</div>`;
-  const filters=tabs([['all','Tous les dossiers'],['open','À compléter'],['review','À valider'],['approved','Validés']],'trainerDocsFilter',filter);
-  const views=tabs([['folders','Par mission'],['list','Liste globale']],'trainerDocsView',listed?'list':'folders');
+  const tabs=(items,key,active,label)=>`<div class="tabs" role="group" aria-label="${label}">${items.map(([value,label])=>`<button aria-pressed="${active===value}" class="${active===value?'selected':''}" onclick="changeTab('${key}','${value}')">${label}</button>`).join('')}</div>`;
+  const filters=tabs([['all','Tous les dossiers'],['open','À compléter'],['review','À valider'],['approved','Validés']],'trainerDocsFilter',filter,'Filtrer les livrables');
+  const views=tabs([['folders','Par mission'],['list','Liste globale']],'trainerDocsView',listed?'list':'folders','Présentation des livrables');
   const unique=[...new Map(sessions.flatMap(trainerMissionDocuments).map(doc=>[doc.id||[doc.attachment?.id??doc.sessionId,doc.type,doc.trainerId].join(':'),doc])).values()];
   const content=listed?`<section class="card" aria-label="Liste globale des livrables">${unique.filter(select).map(doc=>{
     const formation=formations.find(item=>item.id===doc.formationId);
-    return `<section class="mission-documents"><p class="item-sub">${esc(formation?.title)} · échéance ${fmtDate(doc.dueDate)}${doc.dueDate&&doc.dueDate<parisToday()&&!['Validé','Non applicable','Annulé'].includes(doc.status)?' · En retard':''}</p>${trainerSessionDocumentRow(doc)}</section>`;
+    return `<section class="mission-documents"><p class="item-sub">${esc(formation?.title)} · échéance ${fmtDate(doc.dueDate)}</p>${trainerSessionDocumentRow(doc)}</section>`;
   }).join('')||'<p class="empty">Aucun livrable dans cette vue.</p>'}</section>`:
     `<div class="folder-grid">${sessions.map(s=>{
       const f=formOf(s),items=trainerMissionDocuments(s).filter(select);
