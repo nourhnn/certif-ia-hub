@@ -106,7 +106,7 @@ function mobileTabItemsBase(trainer){return window.HubComponents.mobileTabItemsB
 function mobileDock(trainer){
  const items=mobileTabItems(trainer);
  const active=window.HubComponents.activeNavigationPage(items,state.page,{mobile:true,moreOpen:state.mobileMore,fromStaff:state.trainerFromStaff});
-  const pending=trainer&&state.page==='trainer-calendar'
+  const pending=trainer&&['trainer-calendar','trainer-home'].includes(state.page)
   ?db.proposals.filter(proposal=>proposal.trainerId===state.trainerId&&proposal.status==='Envoyée').length:0;
  return window.HubComponents.renderMobileDock(items,active,{'trainer-missions':pending});
 }
@@ -114,7 +114,7 @@ function mobileDock(trainer){
 function mobileHead(trainer,title){
  const scoping=state.page==='scoping-calls'&&state.scopingMobileDetail&&formations.find(f=>f.id===state.scopingSelected);
  const back=Boolean(scoping)||mobileIsDetail(state.page);
- if(scoping)title='Cadrage · '+clientOf(scoping).name;return window.HubComponents.renderMobileHead({trainer,title,back,trainerAgenda:trainer&&state.page==='trainer-calendar',scopingBack:Boolean(scoping),target:back?mobileBackTarget(state.page,state.trainerFromStaff):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer&&state.page!=='trainer-calendar'?`<button class="avatar profile-trigger" aria-label="Profil et options" aria-haspopup="dialog" onclick="openMobileMore()">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
+ if(scoping)title='Cadrage · '+clientOf(scoping).name;return window.HubComponents.renderMobileHead({trainer,title,back,referenceHead:['home','trainer-home','trainer-calendar'].includes(state.page),scopingBack:Boolean(scoping),target:back?mobileBackTarget(state.page,state.trainerFromStaff):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer&&!['trainer-home','trainer-calendar'].includes(state.page)?`<button class="avatar profile-trigger" aria-label="Profil et options" aria-haspopup="dialog" onclick="openMobileMore()">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
 function openMobileMore(){state.mobileMore=true;render()}
 function closeMobileMore(){state.mobileMore=false;render()}
 function mobileMoreSheet(){return window.HubExtensions.mobileMoreSheet.run(mobileMoreSheetBase);}

@@ -1,12 +1,3 @@
-function proposalDateHeading(){
-  return fmtDate(parisToday(),{weekday:'long',day:'numeric',month:'long'});
-}
-function proposalStats(items){
-  return `<div class="pd-stats">${items.map(([label,value,description,action])=>`<button class="pd-stat" onclick="${action}"><span>${label}${mobileIcon('chevron',14)}</span><strong class="${String(value).length>5?'pd-stat-compact':''}">${esc(value)}</strong><small>${description}</small></button>`).join('')}</div>`;
-}
-function proposalAction(title,subtitle,label,action,tone='neutral'){
-  return `<div class="pd-action"><span class="pd-action-dot ${tone}" aria-hidden="true"></span><div><strong>${title}</strong><p>${subtitle}</p></div><button class="pd-action-button" onclick="${action}">${label}${mobileIcon('chevron',14)}</button></div>`;
-}
 function contactAgendaSessions(){
   return [
     ...db.sessions.filter(session=>session.status!=='Annulée'),
@@ -14,110 +5,175 @@ function contactAgendaSessions(){
   ];
 }
 
-function proposalWeek(person=false){
-  const today=parisToday();
-  const days=Array.from({length:7},(_,i)=>shiftDate(toISO(weekStart(today)),i));
-  const sessions=person?trainerMissionsInCalendar(state.trainerId):contactAgendaSessions();
-  const selected=person?state.trainerPreviewDay:state.contactPreviewDay;
-  const previewId=person?'pd-trainer-preview':'pd-contact-preview';
-  return `<div class="pd-week" role="group" aria-label="Jour de la semaine">${days.map(day=>{
-    return `<button class="${day===today?'today':''}" aria-label="${person?'Voir les missions':'Voir les sessions'} du ${fmtDate(day)}"
-      data-preview-day="${day}" aria-pressed="${day===selected}" aria-controls="${previewId}" onclick="pickHomeAgendaDay('${day}',${person})">
-      <small>${fmtDate(day,{weekday:'short'}).replace('.','')}</small><strong>${Number(day.slice(8))}</strong><span class="${sessions.some(s=>s.date===day)?'has-event':''}"></span></button>`;
-  }).join('')}</div>`;
+function homeStats(items){
+  return `<div class="ch-kpis ${items.length===5?'ch-k5':''}">${items.map(([label,value,description,action,chevron=true])=>`<button class="ch-kpi" onclick="${action}"><small>${label} ${chevron?mobileIcon('chevron',12):''}</small><strong>${esc(value)}</strong><span>${description}</span></button>`).join('')}</div>`;
 }
-
+function homeButton(label,action,icon='',kind=''){
+  return `<button class="ch-btn ${kind}" onclick="${action}">${icon?mobileIcon(icon,15):''}${label}</button>`;
+}
+function homeHeading(person,name){
+  return `<p class="ch-date-line">${fmtDate(parisToday(),{weekday:'long',day:'numeric',month:'long'})}</p>
+   <div class="ch-phead"><h1 class="ch-h1">Bonjour <em>${esc(name)}.</em></h1>
+   ${person?homeButton('Mon agenda',"state.agendaV2Tab='calendar';go('trainer-calendar')",'calendar'):homeButton('Ouvrir le planning',"go('planning')",'calendar')}</div>
+   ${person?`<div class="ch-shortcuts">${homeButton('Mes disponibilités',"state.agendaV2Tab='availability';go('trainer-calendar')",'calendar')}${homeButton('Mon profil',"go('trainer-profile')",'profile')}</div>`:''}`;
+}
+function homeSessionAction(session,person){
+  if(session.eventType==='formation')return `openCalendarEvent('${session.date}','${esc(session.id)}')`;
+  return person?`openModal('mission-info',${session.id})`:`openSession(${session.id})`;
+}
+function homePeople(session){
+  return activeAssignments(session.id).map(a=>trainerById(a.trainerId)?.name).filter(Boolean).join(', ');
+}
+function homeSessionStatus(session){
+  if(openCount(session)===0)return ['Staffing complet','ch-ok'];
+  if(db.proposals.some(p=>p.sessionId===session.id&&p.status==='Envoyée'))return ['Proposition envoyée','ch-warn'];
+  return ['À staffer','ch-bad'];
+}
+function homeSessionRow(session,person){
+  const formation=formOf(session);
+  const names=person?'':homePeople(session);
+  const [label,tone]=person?[session.status==='Confirmée'?'Confirmée':session.status,'ch-ok']:homeSessionStatus(session);
+  return `<button class="ch-list-i" onclick="${homeSessionAction(session,person)}">
+   <span class="ch-datebox"><b>${session.date.slice(8)}</b><span>${fmtDate(session.date,{month:'short'}).replace('.','')}</span></span>
+   <span class="grow"><span class="ch-t">${esc(clientOf(formation).name)}</span><span class="ch-s ch-ell">${esc(formation.title)}${names?' · '+esc(names):''}</span></span>
+   <span class="ch-s ch-only-d ch-session-place">${esc(session.city)}<br>${esc(session.start)} – ${esc(session.end)}</span>
+   <span class="ch-pill ${tone}">${esc(label)}</span><span class="ch-chev">${mobileIcon('chevron',16)}</span></button>`;
+}
+function homeWeekItems(person){
+  const sessions=person?trainerMissionsInCalendar(state.trainerId):[
+    ...db.sessions.filter(session=>session.status!=='Annulée'&&formOf(session)?.status!=='Annulée'),
+    ...(db.calendarEvents||[]).filter(event=>event.trainerId===null&&event.eventType==='formation')
+  ];
+  return sessions.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+}
+function homeWeekPanel(person,sessions){
+  const today=parisToday();
+  const day=state[person?'trainerPreviewDay':'contactPreviewDay']||today;
+  const preview=person?'pd-trainer-preview':'pd-contact-preview';
+  const days=Array.from({length:7},(_,i)=>shiftDate(toISO(weekStart(today)),i));
+  return `<div class="ch-schedule">
+   <section class="ch-card"><header class="ch-card-h"><h3>Cette semaine</h3><span class="ch-week-label">${fmtDate(day,{weekday:'long',day:'numeric'})}</span></header>
+   <div class="ch-week-body"><div class="ch-week" role="group" aria-label="Jour de la semaine">${days.map(date=>`<button class="${date===today?'ch-today':''} ${date===day?'ch-sel':''}" aria-pressed="${date===day}" aria-controls="${preview}" data-preview-day="${date}" onclick="pickHomeAgendaDay('${date}',${person})">${fmtDate(date,{weekday:'short'}).replace('.','')}<b>${Number(date.slice(8))}</b><i class="${sessions.some(s=>s.date===date)?'':'ch-no'}"></i></button>`).join('')}</div></div>
+   <div id="${preview}-items">${homeDayItems(person,sessions,day)}</div></section>
+   <div id="${preview}" aria-live="polite">${homeDayCard(person,sessions,day)}</div>
+   </div>`;
+}
+function homeDayItems(person,sessions,day){
+  const later=sessions.filter(session=>session.date===day).slice(1);
+  const busy=person?db.availability.find(slot=>slot.trainerId===state.trainerId&&slot.date===day&&slot.status==='Occupé'&&!slot.start&&!slot.end):null;
+  const available=person&&!busy&&!sessions.some(session=>session.date===day)?window.trainerRecurringRanges?.(state.trainerId,day)||[]:[];
+  if(!later.length&&!busy&&!available.length)return '';
+  return `<div class="ch-wklist">${later.map(session=>`<button class="ch-list-i" onclick="${homeSessionAction(session,person)}"><span class="ch-dotc"></span><span class="grow"><span class="ch-t">${esc(session.eventType==='formation'?session.title:clientOf(formOf(session)).name)}</span><span class="ch-s">${esc(session.start)}–${esc(session.end)} · ${esc(session.city||session.location||'')}</span></span>${mobileIcon('chevron',15)}</button>`).join('')}
+   ${busy?`<div class="ch-list-i ch-s">${esc(busy.periodKind||'Indisponible')}</div>`:''}
+   ${available.length?`<div class="ch-list-i ch-s">Disponible ${available.map(slot=>esc(slot.start+'–'+slot.end)).join(', ')}</div>`:''}</div>`;
+}
 function pickHomeAgendaDay(day,person){
-  const previewId=person?'pd-trainer-preview':'pd-contact-preview';
-  const preview=$(previewId);
+  const id=person?'pd-trainer-preview':'pd-contact-preview';
+  const preview=$(id);
   if(!preview)return;
   state[person?'trainerPreviewDay':'contactPreviewDay']=day;
-  document.querySelectorAll(`[aria-controls="${previewId}"][data-preview-day]`).forEach(button=>{
-    button.setAttribute('aria-pressed',String(button.dataset.previewDay===day));
+  const sessions=homeWeekItems(person);
+  const buttons=document.querySelectorAll(`[aria-controls="${id}"][data-preview-day]`);
+  buttons.forEach(button=>{
+    const active=button.dataset.previewDay===day;
+    button.classList.toggle('ch-sel',active);
+    button.setAttribute('aria-pressed',String(active));
   });
-  preview.innerHTML=person?proposalTrainerPreview():proposalContactPreview();
+  buttons[0].closest('.ch-card').querySelector('.ch-week-label').textContent=fmtDate(day,{weekday:'long',day:'numeric'});
+  $(id+'-items').innerHTML=homeDayItems(person,sessions,day);
+  preview.innerHTML=homeDayCard(person,sessions,day);
 }
-
-function proposalTrainerPreview(){
-  const day=state.trainerPreviewDay;
-  const missions=trainerMissionsInCalendar(state.trainerId).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
-  if(!day)return proposalUpcoming(missions.find(s=>s.date>=parisToday()),true);
-  const entries=missions.filter(s=>s.date===day);
-  return `<div class="pd-next pd-next-day">
-    <div class="pd-next-label">${mobileIcon('calendar',15)} ${entries.length>1?'Missions du jour':'Mission du jour'}</div>
-    <div class="pd-next-date">${fmtDate(day,{weekday:'long',day:'numeric',month:'long'})}</div>
-    ${entries.map(s=>`<section class="pd-day-session"><h3>${esc(clientOf(formOf(s)).name)}</h3><p>${esc(formOf(s).title)}</p>
-      <div class="pd-next-meta">${esc(s.start+' – '+s.end)} · ${esc(s.city)}</div>
-      <button onclick="openModal('mission-info',${s.id})">Voir la mission ${mobileIcon('chevron',16)}</button></section>`).join('')||'<p class="pd-next-empty">Aucune mission prévue ce jour.</p>'}</div>`;
+function homeDayCard(person,sessions,day){
+  const noun=person?'mission':'session';
+  const next=sessions.find(session=>session.date>=day);
+  if(!next)return `<div class="ch-navy"><small>${mobileIcon('calendar',13)}${person?'Missions':'Sessions'}</small><h3>Rien de prévu</h3><div class="ch-s">Aucune ${noun} à partir du ${fmtDate(day,{day:'numeric',month:'long'})}.</div></div>`;
+  const sameDay=next.date===day;
+  const today=day===parisToday();
+  const label=sameDay?(person?'Mission':'Session')+(today?' du jour':' du '+fmtDate(day,{weekday:'long',day:'numeric'})):
+    'Prochaine '+noun+(today?'':' après le '+fmtDate(day,{day:'numeric',month:'short'}));
+  const standalone=next.eventType==='formation';
+  const title=standalone?next.title:clientOf(formOf(next)).name;
+  return `<div class="ch-navy"><small>${mobileIcon('calendar',13)}${label}</small>
+   <h3>${fmtDate(next.date,{day:'numeric',month:'long'})}</h3><div class="ch-s">${esc(next.start)} – ${esc(next.end)}</div>
+   <div class="ch-t">${esc(title)}</div>${standalone?'':`<div class="ch-s">${esc(formOf(next).title)}</div>`}
+   <div class="ch-s ch-navy-fact">${mobileIcon('pin',13)}${esc(next.city||next.location||next.address||'')}${next.people?' · '+esc(next.people)+' participants':''}</div>
+   ${!person&&!standalone?`<div class="ch-s ch-navy-fact">${mobileIcon('profile',13)}${esc(homePeople(next)||homeSessionStatus(next)[0])}</div>`:''}
+   <button onclick="${homeSessionAction(next,person)}">Voir la ${noun}${mobileIcon('chevron',16)}</button></div>`;
 }
-
-function proposalContactPreview(){
-  const sessions=contactAgendaSessions().sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
-  const day=state.contactPreviewDay;
-  if(!day){
-    const next=sessions.find(session=>session.date>=parisToday()&&session.status!=='Réalisée');
-    if(next?.eventType!=='formation')return proposalUpcoming(next);
-    return `<div class="pd-next pd-next-day"><div class="pd-next-label">${mobileIcon('calendar',15)} Prochaine session</div>
-      <div class="pd-next-date">${fmtDate(next.date,{day:'numeric',month:'long'})}</div>${proposalContactEntry(next)}</div>`;
-  }
-  const entries=sessions.filter(session=>session.date===day);
-  return `<div class="pd-next pd-next-day">
-    <div class="pd-next-label">${mobileIcon('calendar',15)} ${entries.length>1?'Sessions du jour':'Session du jour'}</div>
-    <div class="pd-next-date">${fmtDate(day,{weekday:'long',day:'numeric',month:'long'})}</div>
-    ${entries.map(proposalContactEntry).join('')||'<p class="pd-next-empty">Aucune session prévue ce jour.</p>'}</div>`;
+function homeList(title,link,rows,empty){
+  return `<section class="ch-card"><header class="ch-card-h"><h2>${title}</h2>${link}</header>
+   ${rows||`<div class="ch-empty">${empty}</div>`}</section>`;
 }
-
-function proposalContactEntry(session){
-  if(session.eventType==='formation'){
-    const location=session.location||session.address;
-    return `<section class="pd-day-session"><h3>${esc(session.title)}</h3>
-      <div class="pd-next-meta">${esc(session.start+' – '+session.end)}${location?' · '+esc(location):''}</div>
-      <button onclick="openCalendarEvent('${session.date}','${esc(session.id)}')">Voir la session ${mobileIcon('chevron',16)}</button></section>`;
-  }
-  const formation=formOf(session);
-  return `<section class="pd-day-session"><h3>${esc(clientOf(formation).name)}</h3><p>${esc(formation.title)}</p>
-    <div class="pd-next-meta">${esc(session.start+' – '+session.end)} · ${esc(session.city)} · ${session.people} participants</div>
-    <button onclick="openSession(${session.id})">Voir la session ${mobileIcon('chevron',16)}</button></section>`;
+function homePriority(person,alerts){
+  const row=alert=>`<div class="ch-list-i">
+   ${person?`<span class="ch-dotc ${alert.tone}"></span>`:`<span class="ch-ico-t ${alert.level===0?'ch-bad':alert.level===1?'ch-warn':''}">${mobileIcon(alert.icon==='call'?'phone':alert.icon,17)}</span>`}
+   <span class="grow">${!person&&alert.level===0?'<span class="ch-urg">Urgent</span>':''}<span class="ch-t">${esc(alert.title)}</span><span class="ch-s">${esc(alert.detail)}</span></span>
+   ${homeButton(esc(alert.button)+(person?mobileIcon('chevron',13):''),alert.action,'',person?'ch-sm':'ch-pri ch-sm')}</div>`;
+  const shown=person?alerts:alerts.slice(0,4);
+  const rest=person?[]:alerts.slice(4);
+  return `<section class="ch-card ${person?'':'amo-alerts'}"><header class="ch-card-h mv3-section-heading"><h2>${person?'À traiter':'À traiter en priorité'}</h2><span class="ch-pill">${alerts.length}</span></header>
+   ${shown.map(row).join('')||`<div class="ch-empty"><b>${person?'Tout est à jour':'Rien d’urgent'}</b>${person?'':'Tout est à jour pour aujourd’hui.'}</div>`}
+   ${rest.length?`<details class="ch-more-alerts"><summary class="ch-list-i">${mobileIcon('chevron',15)}<span>Voir les ${rest.length} autres alertes</span><span>Réduire</span></summary>${rest.map(row).join('')}</details>`:''}</section>`;
 }
-
-function proposalUpcoming(session,person=false){
-  if(!session)return '<div class="empty">Aucune session à venir.</div>';
-  const f=formOf(session);
-  return `<div class="pd-next"><div class="pd-next-label">${mobileIcon('calendar',15)} Prochaine ${person?'mission':'session'}</div><div class="pd-next-date">${fmtDate(session.date,{day:'numeric',month:'long'})}<small>${session.start} – ${session.end}</small></div><h3>${esc(clientOf(f).name)}</h3><p>${esc(f.title)}</p><div class="pd-next-meta">${mobileIcon('pin',14)}${esc(session.city)}<span>·</span>${session.people} participants</div><button onclick="${person?`openModal('mission-info',${session.id})`:`openSession(${session.id})`}">Voir la ${person?'mission':'session'} ${mobileIcon('chevron',16)}</button></div>`;
-}
-function proposalSessionRow(session,person=false){
-  return `<button class="pd-session" onclick="${person?`openModal('mission-info',${session.id})`:`openSession(${session.id})`}"><span class="pd-session-date"><strong>${session.date.slice(8)}</strong><small>${fmtDate(session.date,{month:'short'}).replace('.','')}</small></span><span class="pd-session-name"><strong>${esc(clientOf(formOf(session)).name)}</strong><small>${esc(formOf(session).title)}</small></span><span class="pd-session-location">${esc(session.city)}<small>${session.start} – ${session.end}</small></span>${badge(person?session.status:staffingLabel(session))}${mobileIcon('chevron',15)}</button>`;
+function homeScoping(){
+  const labels={todo:'À planifier',pending:'À confirmer',confirmed:'Confirmé'};
+  const rows=formations.map(formation=>[formation,window.amoScopingStatus?.(formation.id)||'todo'])
+    .filter(([formation,status])=>formation.status!=='Annulée'&&labels[status])
+    .map(([formation,status])=>{
+      const record=db.scoping?.calls?.['F'+formation.id];
+      return `<button class="ch-list-i" onclick="openAmoScoping('${esc(formation.id)}')"><span class="ch-ico-t ${status==='todo'?'ch-bad':''}">${mobileIcon('phone',16)}</span>
+       <span class="grow"><span class="ch-t">${esc(clientOf(formation).name)}</span><span class="ch-s">${record?.date?fmtDate(record.date)+(record.start?' · '+esc(record.start):''):'Date à définir'}</span></span>
+       <span class="ch-pill ${status==='confirmed'?'ch-ok':'ch-warn'}">${labels[status]}</span></button>`;
+    }).join('');
+  return homeList('Calls de cadrage',homeButton('Tout voir',"go('scoping-calls')",'','ch-ghost ch-sm'),rows,'Aucun call en cours.');
 }
 function proposalAmoHome(){
   const today=parisToday();
-  const upcoming=db.sessions.filter(s=>s.date>=today && !['Réalisée','Annulée'].includes(s.status) &&
-    formOf(s) && formOf(s).status!=='Annulée').sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
-  const staff=upcoming.filter(s=>openCount(s)>0);
-  const milestones=amoMilestones().filter(step=>step.status==='À traiter');
-  const alerts=amoDashboardAlerts(upcoming,today);
-  return `<header class="pd-page-heading"><div><p class="pd-date">${proposalDateHeading()}</p><h1>Bonjour <span class="pd-greeting-name">Nour</span><span>.</span></h1></div><button class="secondary pd-calendar-button" aria-label="Ouvrir le planning" onclick="go('planning')">${mobileIcon('calendar',16)} <span>Ouvrir le planning</span></button></header>
-    ${proposalStats([['Formations',formations.length,'dossiers en cours',`go('formations')`],['Staffing',staff.length,'sessions à compléter',`dashboardGo('staffing','all')`],['Formateurs',trainers.length,'profils référencés',`go('trainers')`]])}
-    <div class="pd-dashboard pd-amo-dashboard">
-      <section class="pd-panel amo-alerts"><header><h2>À traiter en priorité</h2><span class="pd-counter">${alerts.length}</span></header>${amoAlertRows(alerts)}</section>
-      <aside class="pd-rail"><section class="pd-panel pd-week-panel"><header><h2>Cette semaine</h2><span>${fmtDate(today,{month:'long'})}</span></header>${proposalWeek()}</section>
-        <div id="pd-contact-preview" aria-live="polite" aria-atomic="true">${proposalContactPreview()}</div></aside>
-      <section class="pd-panel amo-sessions"><header><h2>Les prochaines sessions</h2><button class="pd-text-button" onclick="go('formations')">Toutes les formations ${mobileIcon('chevron',14)}</button></header><div>${upcoming.map(s=>proposalSessionRow(s)).join('')||'<p class="empty">Aucune session à venir.</p>'}</div></section>
-      <section class="pd-milestones"><div class="pd-milestones-icon">${mobileIcon('check',18)}</div><div><h2>Jalons de préparation</h2><p>${milestones.length} étapes à traiter dans les dossiers de formation</p></div><button class="secondary tiny" onclick="openModal('amo-milestones')">Consulter ${mobileIcon('chevron',14)}</button></section>
-    </div>`;
+  const sessions=homeWeekItems(false);
+  const upcoming=sessions.filter(s=>!s.eventType&&s.date>=today&&s.status!=='Réalisée');
+  const staff=upcoming.filter(s=>openCount(s)>0).length;
+  return `<div class="claude-home ch-amo">
+   ${homeHeading(false,'Nour')}
+   ${homeStats([['Formations',new Set(upcoming.map(s=>s.formationId)).size,'dossiers en cours',"go('formations')"],['Staffing',staff,staff===1?'session à compléter':'sessions à compléter',"dashboardGo('staffing','all')"],['Formateurs',trainers.length,'profils référencés',"go('trainers')"]])}
+   <div class="ch-home-grid"><aside class="ch-rail">${homeWeekPanel(false,sessions)}<div class="ch-scoping">${homeScoping()}</div></aside>
+   <div class="ch-work">${homePriority(false,amoDashboardAlerts(upcoming,today))}
+   ${homeList('Les prochaines sessions',homeButton('Toutes les formations '+mobileIcon('chevron',13),"go('formations')",'','ch-ghost ch-sm'),upcoming.map(session=>homeSessionRow(session,false)).join(''),'Aucune session à venir.')}</div>
+   </div></div>`;
 }
 function trainerHome(){
-  const t=trainerById(state.trainerId),today=parisToday();
-  const proposals=window.HubDomain.trainerProposals(db.proposals,t.id).active;
-  const missions=trainerMissionsInCalendar(t.id).filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
-  const docs=trainerDocuments().filter(trainerDocPending);
-  const finished=completedTrainerMissionCount(t.id);
-  const actions=proposals.map(p=>proposalAction(esc(clientOf(formOf(sessionById(p.sessionId))).name),'Une nouvelle proposition de mission','Répondre',`dashboardGo('trainer-missions','proposals')`,'violet'));
-  actions.push(...docs.slice(0,3).map(d=>proposalAction(esc(d.title),esc(d.status)+' · '+fmtDate(d.dueDate),'Ouvrir',trainerDocumentAction(d),d.status==='Refusé'||(d.dueDate&&d.dueDate<today)?'red':'amber')));
-  return `<header class="pd-page-heading"><div><p class="pd-date">${proposalDateHeading()}</p><h1>Bonjour <span class="pd-greeting-name">${esc(t.name.split(' ')[0])}</span><span>.</span></h1></div><button id="trainer-home-agenda-toggle" class="secondary pd-calendar-button" aria-label="Mon agenda" aria-expanded="${Boolean(state.trainerHomeAgendaOpen)}" aria-controls="trainer-home-agenda" onclick="toggleTrainerHomeAgenda()">${mobileIcon('calendar',16)} <span>Mon agenda</span></button></header>
-    ${trainerHomeAgenda()}
-    <div class="trainer-shortcuts"><button class="secondary tiny" onclick="state.agendaV2Tab='availability';go('trainer-calendar')">${mobileIcon('calendar',16)} Mes disponibilités</button><button class="secondary tiny" onclick="go('trainer-profile')">${mobileIcon('profile',16)} Mon profil</button></div>
-    ${proposalStats([['Propositions',proposals.length,'à examiner',`dashboardGo('trainer-missions','proposals')`],['Livrables',docs.length,'documents à suivre',`dashboardGo('trainer-docs','open')`],['Missions réalisées',finished,'missions terminées',`dashboardGo('trainer-missions','finished')`],['NPS moyen',personalNps(t.id),'évaluations des missions',`go('trainer-profile')`]])}
-    <div class="pd-dashboard"><div class="pd-work"><section class="pd-panel"><header><h2>À traiter</h2><span class="pd-counter">${actions.length}</span></header>${actions.join('')||'<p class="empty">Tout est à jour.</p>'}</section><section class="pd-panel"><header><h2>Les prochaines missions</h2><button class="pd-text-button" onclick="go('trainer-missions')">Toutes mes missions ${mobileIcon('chevron',14)}</button></header>${missions.map(s=>proposalSessionRow(s,true)).join('')||'<p class="empty">Aucune mission programmée.</p>'}</section></div><aside class="pd-rail"><section class="pd-panel pd-week-panel"><header><h2>Cette semaine</h2></header>${proposalWeek(true)}</section><div id="pd-trainer-preview" aria-live="polite" aria-atomic="true">${proposalTrainerPreview()}</div></aside></div>`;
+  const id=state.trainerId,t=trainerById(id),today=parisToday();
+  const proposals=window.HubDomain.trainerProposals(db.proposals,id).active;
+  const missions=homeWeekItems(true);
+  const upcoming=missions.filter(session=>session.date>=today);
+  const upcomingIds=new Set(upcoming.map(session=>session.id));
+  const docs=trainerDocuments().filter(doc=>upcomingIds.has(doc.sessionId)&&trainerDocPending(doc));
+  const ratings=completedTrainerAssignments(id).filter(a=>Number.isFinite(ratingForAssignment(a,true)?.score)).length;
+  const alerts=proposals.flatMap(p=>{
+    const session=sessionById(p.sessionId);
+    return session?[{title:clientOf(formOf(session)).name,detail:'Nouvelle proposition de mission'+(p.expiresAt?' · réponse avant le '+fmtDate(p.expiresAt.slice(0,10),{day:'numeric',month:'short'}):''),button:'Répondre',action:"dashboardGo('trainer-missions','proposals')",tone:'ch-v'}]:[];
+  });
+  alerts.push(...docs.map(d=>{
+    const overdue=d.status==='Refusé'||(d.dueDate&&d.dueDate<today);
+    const session=sessionById(d.sessionId);
+    return {title:d.title,detail:(d.status==='Refusé'?'Refusé':overdue?'En retard':d.status)+' · '+
+      clientOf(formOf(session)).name+' · '+fmtDate(d.dueDate,{day:'numeric',month:'short'}),
+      button:'Ouvrir',action:trainerDocumentAction(d),tone:overdue?'ch-bad':'ch-warn'};
+  }));
+  const assignedFormations=new Set(upcoming.map(session=>session.formationId));
+  for(const record of Object.values(db.scoping?.calls||{})){
+    if(!assignedFormations.has(record.formationId)||!['confirmed','done'].includes(record.status)||
+      (record.noteOwnerId??record.trainerId)!==id||['submitted','validated'].includes(record.noteStatus))continue;
+    const formation=formations.find(item=>item.id===record.formationId);
+    if(!formation)continue;
+    alerts.push({title:'Note de cadrage finale',detail:'À rédiger après le call · '+clientOf(formation).name,
+      button:'Rédiger',action:`go('trainer-scoping');scopingTrainerSelect('${esc(formation.id)}')`,tone:'ch-warn'});
+  }
+  return `<div class="claude-home ch-trainer">
+   ${homeHeading(true,t.name.split(' ')[0])}
+   ${homeStats([['Propositions',proposals.length,'à examiner',"dashboardGo('trainer-missions','proposals')"],['Livrables',docs.length,'documents à suivre',"dashboardGo('trainer-docs','open')"],['Missions réalisées',completedTrainerMissionCount(id),'missions terminées',"dashboardGo('trainer-missions','finished')",false],['NPS /10',personalNps(id).replace('/10',''),'évaluations des missions',"go('trainer-profile')",false],['Note de formation /5',trainerSatisfaction(id).replace('/5',''),ratings+(ratings===1?' évaluation communicable':' évaluations communicables'),"go('trainer-profile')",false]])}
+   <div class="ch-home-grid"><aside class="ch-rail">${homeWeekPanel(true,missions)}</aside>
+   <div class="ch-work">${homePriority(true,alerts)}
+   ${homeList('Les prochaines missions',homeButton('Toutes mes missions '+mobileIcon('chevron',13),"go('trainer-missions')",'','ch-ghost ch-sm'),upcoming.map(session=>homeSessionRow(session,true)).join(''),'Aucune mission à venir.')}</div></div></div>`;
 }
 
 const overlaySelector='#app > .modal-back, #app > .mobile-sheet-overlay';
