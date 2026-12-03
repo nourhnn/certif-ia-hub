@@ -107,3 +107,7 @@ Mise à niveau ciblée de Vitest vers 5.1.2, version proposée par npm audit pou
 ## Recette des parcours V3
 
 Run 46998764432 : 59 tests unitaires avec Vitest 5.1.2, audit npm zéro vulnérabilité, Operations réussie. QA AMO adapte la navigation Agenda au rendu mobile <=640px et attend le bootstrap après reload. QA Staffing prépare des disponibilités datées et teste le flux V3 client-first : sélection AMO, aucune proposition non confirmée visible côté formateur, confirmation client unique, dépôt et téléchargement du compte rendu. L'ancien scénario de négociation formateur correspondait à une version antérieure et ne représente plus le flux exposé par le produit. Aucun changement métier. Nouvelle CI requise.
+
+## Validation dépôt cadrage
+
+Run 46999223210 : Quality, audit, Operations et AMO réussis. Staffing atteint le dépôt mais bouton désactivé. Lecture explicite des deux champs du formulaire, validation déclenchée sur input et change, contrôle QA de la présence du fichier et de l'état du bouton. Le scénario attend désormais le fichier réellement enregistré (.scope-note-file) au lieu du simple nom affiché au choix du fichier. Hypothèse de correctif à confirmer, aucune modification des règles note facultative (100 caractères si renseignée), PDF/DOCX et 10 Mo.

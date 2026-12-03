@@ -243,6 +243,7 @@ const scopingNoteKey=(formationId,trainerId)=>'scoping-note:'+formationId+':'+tr
 const scopingNoteLimit=10*1024*1024;
 const scopingNoteMin=100;
 const scopingNoteValid=(text,hasFile)=>text.length===0?hasFile:text.length>=scopingNoteMin&&text.length<=12000;
+const scopingNoteFields=form=>({text:String(form.querySelector('textarea[name="noteText"]')?.value||'').trim(),file:form.querySelector('input[type="file"][name="note"]')?.files?.[0]});
 
 function scopingNotePanel(formationId,trainer=false){
  const f=formations.find(x=>x.id===formationId),record=f&&callFor(f);
@@ -260,7 +261,7 @@ function scopingNotePanel(formationId,trainer=false){
      <strong>Choisir un fichier</strong>
      <small id="scope-note-upload-name">PDF ou Word · aucun fichier sélectionné</small>
    </label>
-   <input id="scope-note-upload-input" class="scope-note-upload-input" name="note" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="scopingShowFileName(this)">
+   <input id="scope-note-upload-input" class="scope-note-upload-input" name="note" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" oninput="scopingShowFileName(this)" onchange="scopingShowFileName(this)">
    <button class="primary scope-note-save" type="submit" ${scopingNoteValid(trainerText.trim(),false)?'':'disabled'}>${scopeIcon('check',17)} Enregistrer mon compte rendu</button>
  </form><p class="scope-help">Renseignez une note écrite (100 caractères minimum si renseignée), ajoutez un fichier, ou les deux. Un nouvel enregistrement conserve le fichier précédent si vous n’en choisissez pas un autre. Les données restent dans ce navigateur de démonstration.</p>`:''}
  </section>`;
@@ -290,10 +291,10 @@ async function loadScopingNotes(){
 }
 
 window.scopingUpdateNoteValidation=form=>{
- const text=String(form.elements.noteText?.value||'').trim();
+ const {text,file}=scopingNoteFields(form);
  const count=form.querySelector('#scope-note-count');
  if(count){count.textContent=text.length+' / '+scopingNoteMin+' caractères minimum si renseignée';count.style.color=text.length>=scopingNoteMin?'#9671DE':'inherit';}
- form.querySelector('button[type="submit"]').disabled=!scopingNoteValid(text,!!form.elements.note?.files?.[0]);
+ form.querySelector('button[type="submit"]').disabled=!scopingNoteValid(text,Boolean(file));
 };
 window.scopingShowFileName=input=>{
  const label=document.getElementById('scope-note-upload-name');
@@ -303,8 +304,7 @@ window.scopingShowFileName=input=>{
 window.submitScopingNote=async form=>{
  const call=getTrainerCall(),id=state.trainerId;
  if(!call||!canReadScopingNote(call.f.id,id))return;
- const text=String(form.elements.noteText?.value||'').trim();
- const file=form.elements.note?.files?.[0];
+ const {text,file}=scopingNoteFields(form);
  if(!text&&!file)return notify('Rédigez une note ou sélectionnez un document.');
  if(text&&text.length<scopingNoteMin)return notify('La note doit contenir au moins 100 caractères si elle est renseignée.');
  if(text.length>12000)return notify('La note doit contenir 12 000 caractères maximum.');

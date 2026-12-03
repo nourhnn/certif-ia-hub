@@ -132,12 +132,16 @@ try{
   await page.getByText(/Call confirmé le/).waitFor();
   assert.equal(await page.locator('#scope-alt-date').count(),0);
   const note=page.locator('.scope-note');
+  const submit=button(note,'Enregistrer mon compte rendu');
+  assert.equal(await submit.isEnabled(),false);
   for(const filename of ['cadrage.pdf','cadrage-final.pdf']){
     await note.locator('input[type="file"]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nNote de cadrage')});
-    await button(note,'Enregistrer mon compte rendu').click();
-    await note.getByText(filename,{exact:true}).waitFor();
+    assert.equal(await note.locator('input[type="file"]').evaluate(input=>input.files?.[0]?.name),filename,'File must remain selected after upload');
+    assert.equal(await submit.isEnabled(),true,'A file-only note must enable submission');
+    await submit.click();
+    await note.locator('.scope-note-file').getByText(filename,{exact:true}).waitFor();
   }
-  assert.equal(await note.getByText('cadrage.pdf',{exact:true}).count(),0);
+  assert.equal(await note.locator('.scope-note-file').getByText('cadrage.pdf',{exact:true}).count(),0);
   await page.evaluate(id=>{setRole('amo');openAmoScoping(id);},data.formationId);
   await page.getByRole('tab',{name:'Compte rendu',exact:true}).click();
   await note.getByText('cadrage-final.pdf',{exact:true}).waitFor();
