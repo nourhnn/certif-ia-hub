@@ -65,7 +65,7 @@
  }
  function trainerMobileHome(){
    const trainer = trainerById(state.trainerId);
-   const proposals = db.proposals.filter(p => p.trainerId === state.trainerId && p.status === 'Envoyée');
+   const proposals = window.HubDomain.trainerProposals(db.proposals,state.trainerId).active;
    const docs = trainerDocuments().filter(d => ['À fournir','Refusé'].includes(d.status));
    const upcoming = trainerMissionsInCalendar(state.trainerId).filter(s => s.date >= currentToday()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,2);
    return `<div class="mv3-root mv3-home">

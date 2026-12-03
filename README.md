@@ -39,3 +39,7 @@ Voir [l’architecture](ARCHITECTURE.md), les [consignes de contribution](AGENTS
 Vercel construit `dist/` avec `npm run build` et garde la route `/api/retours-formateur/synthese`. Le worker est généré à la racine du build et enregistré uniquement dans le build de production. Les environnements Vercel et locaux ont chacun leur stockage navigateur.
 
 Les profils et permissions de la démonstration sont simulés. Le stockage navigateur contient les fixtures et les interactions locales. Utiliser des données fictives. Les futurs connecteurs Data Ready sont des contrats et des adaptateurs testés sans appel aux services externes. Le [rapport d’audit](docs/quality/technical-audit.md) précise les conditions d’usage de l’API de synthèse.
+
+## Sprint 3
+
+Voir la [spécification métier](docs/sprints/sprint-3-specifications.md), la [recette](docs/quality/sprint-3-recipe.md) et le [bilan](docs/sprints/sprint-3-closure.md). La synthèse du retour formateur est disponible via Ollama en local. La version hébergée propose la rédaction et la relecture manuelles.

@@ -107,7 +107,7 @@ function proposalAmoHome(){
 }
 function trainerHome(){
   const t=trainerById(state.trainerId),today=parisToday();
-  const proposals=db.proposals.filter(p=>p.trainerId===t.id&&p.status==='Envoyée');
+  const proposals=window.HubDomain.trainerProposals(db.proposals,t.id).active;
   const missions=trainerMissionsInCalendar(t.id).filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
   const docs=trainerDocuments().filter(trainerDocPending);
   const finished=completedTrainerMissionCount(t.id);

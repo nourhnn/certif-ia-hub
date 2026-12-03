@@ -92,3 +92,7 @@ Conserver l’ordre décrit dans [les styles](src/styles/README.md). Les règles
 ## Vérification
 
 Les tests unitaires couvrent modèles, calculs, stockage, adaptateurs et pipelines. Les tests navigateur couvrent le cycle de démarrage, les rôles, les routes et le hors ligne Chromium. Les suites métier continuent de contrôler les opérations, le staffing et les interfaces responsive. Le [rapport V74](docs/quality/v74-recipe.md) décrit les preuves et limites de la comparaison.
+
+## Parcours métiers du Sprint 3
+
+L’application conserve le même stockage de démonstration. La projection des propositions, les délais, la criticité et les règles de dépôt vivent dans `src/domain/`. L’interface utilise ces fonctions à travers le pont existant. Le moteur de notification enregistre les transitions dans l’état métier local et recalcule les échéances au démarrage. Voir [le modèle](docs/architecture/data-model.md) et [l’implémentation](docs/sprints/sprint-3-implementation.md).

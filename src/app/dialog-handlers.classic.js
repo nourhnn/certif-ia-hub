@@ -6,6 +6,7 @@ function modalView(){
  const upload=m=>uploadPanel(m.id,m.kind==='upload-internal');
  const handlers={
    reschedule:sessionEditDialog,
+   'reschedule-formation':m=>formationRescheduleDialog(m.id),
    'edit-session':sessionEditDialog,
    'prepare-proposal':()=>proposalModal(),
    'whatsapp-draft':m=>whatsAppPanel(m.id),
@@ -16,6 +17,7 @@ function modalView(){
    'hub-settings':()=>hubSettingsPanel(),
    'google-calendar':()=>modalBox('Connexion Google Agenda','La connexion à un compte Google sera disponible quand la synchronisation aura été configurée.',`<div class="modal-actions"><button class="primary" onclick="closeModal()">Fermer</button></div>`),
    'trainer-feedback':m=>trainerFeedbackModal(m.id),
+   'create-extra-deliverable':m=>extraDeliverablePanel(m.id),
    'document-preview':m=>documentPreview(m.id),
    'amo-notifications':inbox,
    'trainer-notifications':inbox,

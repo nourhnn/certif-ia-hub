@@ -19,6 +19,20 @@ function syncOperationalNotices() {
       read: Boolean(legacyKey && seen?.includes(legacyKey)) };
     changed = true;
   }
+  function progressAlert(recipient, key, urgency, title, detail, target) {
+    const tracker = db.deadlineStates ||= {};
+    const id = recipient + ':' + key;
+    const previous = tracker[id];
+    if (previous?.urgency === urgency || (!previous && urgency === 'normal')) return;
+    if (previous?.event && history[recipient]?.[previous.event]) {
+      history[recipient][previous.event].resolved = true;
+    }
+    const sequence = (previous?.sequence || 0) + 1;
+    const event = 'deadline:' + key + ':' + sequence;
+    tracker[id] = { urgency, sequence, event };
+    if (urgency !== 'normal') add(recipient, event, urgency === 'critical' ? 'alert' : 'reminder', title, detail, target);
+    changed = true;
+  }
   const today = parisToday();
   const soon = shiftDate(today, 3);
   const sessions = new Map(db.sessions.map(session => [session.id, session]));
@@ -48,9 +62,27 @@ function syncOperationalNotices() {
     const amoDetail = (trainerById(proposal.trainerId)?.name||'Formateur')+' · '+detail;
     const target = ['proposal', id];
     if (proposal.status === 'Brouillon') add('amo', id + ':draft', 'action', 'Proposition à autoriser', amoDetail, target);
-    if (['Envoyée', 'Acceptée', 'Refusée', 'Expirée'].includes(proposal.status) || proposal.sent) {
+    if (window.HubDomain.wasProposalSent(proposal)) {
       add('trainer-' + proposal.trainerId, id + ':sent', 'action', 'Nouvelle proposition de mission',
         detail, ['missions', id], 'proposal:' + id);
+    }
+    const reminders = window.HubDomain.proposalReminders(proposal, Date.now());
+    if (reminders.pwa) add('trainer-' + proposal.trainerId, id + ':response-reminder', 'reminder',
+      'Réponse de staffing attendue', detail, ['missions', id]);
+    if (reminders.whatsApp) add('amo', id + ':whatsapp-reminder', 'reminder',
+      'Suggestion de relance WhatsApp', amoDetail, target);
+    if (!reminders.pwa && history['trainer-' + proposal.trainerId]?.[id + ':response-reminder'] && !history['trainer-' + proposal.trainerId][id + ':response-reminder'].resolved) {
+      history['trainer-' + proposal.trainerId][id + ':response-reminder'].resolved = true;
+      changed = true;
+    }
+    if (!reminders.whatsApp && history.amo?.[id + ':whatsapp-reminder'] && !history.amo[id + ':whatsapp-reminder'].resolved) {
+      history.amo[id + ':whatsapp-reminder'].resolved = true;
+      changed = true;
+    }
+    if (proposal.status === 'Envoyée' && proposal.expiresAt && proposalPastDue(proposal)) {
+      proposal.status = 'Expirée';
+      add('amo', id + ':late', 'reminder', 'Proposition sans réponse', amoDetail, target);
+      changed = true;
     }
     if (proposal.status === 'Envoyée' && proposalPastDue(proposal)) {
       add('amo', id + ':late', 'reminder', 'Proposition sans réponse', amoDetail, target);
@@ -62,6 +94,20 @@ function syncOperationalNotices() {
     if (proposal.status === 'Acceptée') allow(proposal.trainerId, session.id);
     if (proposalAgendaConflict(proposal, session)) {
       add('amo', id + ':conflict:' + session.date, 'alert', 'Conflit d’agenda à arbitrer', amoDetail, target);
+    }
+  }
+  for (const record of Object.values(db.scoping?.calls||{})) {
+    const due = window.HubDomain.scopingNoteReminders(record, Date.now());
+    const owner = record.noteOwnerId ?? record.trainerId;
+    if (!owner || !record.date || !record.formationId) continue;
+    const target = ['scoping', record.formationId];
+    const event = 'scoping-note:' + record.formationId + ':' + record.date;
+    const recipient = 'trainer-' + owner;
+    if (due.trainer) add(recipient, event, 'reminder', 'Compte rendu de cadrage attendu', 'Call du ' + fmtDate(record.date), target);
+    if (due.amo) add('amo', event, 'alert', 'Compte rendu de cadrage manquant', 'Call du ' + fmtDate(record.date), target);
+    for (const [name, active] of [[recipient,due.trainer],['amo',due.amo]]) {
+      const entry = history[name]?.[event];
+      if (!active && entry && !entry.resolved) { entry.resolved = true; changed = true; }
     }
   }
   for (const assignment of db.assignments) {
@@ -86,6 +132,13 @@ function syncOperationalNotices() {
     const revision = version?.number || 0;
     const detail = document.title + ' · ' + clientOf(formOf(session)).name;
     const target = ['document', document.id];
+    const documentOpen = !['Validé','Non applicable','Annulé'].includes(document.status) && session.status !== 'Annulée';
+    const urgency = documentOpen && document.dueDate ? window.HubDomain.deadlineUrgency(document.dueDate,Date.now()) : 'normal';
+    const owner = document.owner === 'formateur' && document.trainerId ? 'trainer-' + document.trainerId : 'amo';
+    const visibleUrgency = owner === 'amo' || access.get(session.id)?.has(document.trainerId) ? urgency : 'normal';
+    progressAlert(owner, document.id, visibleUrgency, 'Échéance du livrable', detail, target);
+    if (owner !== 'amo') progressAlert('amo', document.id, urgency === 'critical' ? urgency : 'normal', 'Supervision · échéance dépassée', detail, target);
+
     if (document.status === 'À fournir' && session.date >= today) {
       add('amo', document.id + ':missing', 'reminder', 'Livrable manquant', detail, target);
     }
@@ -106,6 +159,40 @@ function syncOperationalNotices() {
         'Correction demandée', detail, target, 'refusal:' + document.id + ':' + revision);
     }
   }
+  const currentTasks=new Set();
+  for(const assignment of db.assignments){
+    const session=sessions.get(assignment.sessionId);
+    if(!session||session.status==='Annulée'||!['Confirmée','Réalisée','À revalider'].includes(assignment.status))continue;
+    const recipient='trainer-'+assignment.trainerId;
+    for(const doc of documentRequiredSlots(session,assignment.trainerId)){
+      if(doc.id||doc.owner!=='formateur'||doc.trainerId!==assignment.trainerId||!doc.dueDate)continue;
+      const key='expected:'+assignment.id+':'+doc.type;
+      currentTasks.add(recipient+':'+key);
+      currentTasks.add('amo:'+key);
+      const urgency=window.HubDomain.deadlineUrgency(doc.dueDate,Date.now());
+      const detail=doc.title+' · '+sessionNoticeText(session);
+      progressAlert(recipient,key,urgency,'Livrable attendu',detail,['mission',session.id]);
+      progressAlert('amo',key,urgency==='critical'?urgency:'normal','Supervision · livrable attendu',detail,['session',session.id]);
+    }
+  }
+  for(const id of Object.keys(db.deadlineStates||{})){
+    const index=id.indexOf(':expected:');
+    if(index<0||currentTasks.has(id))continue;
+    progressAlert(id.slice(0,index),id.slice(index+1),'normal','','',['session',null]);
+  }
+  const currentMilestones=new Set();
+  for(const step of amoMilestones()){
+    if(!['goAhead','finalChecks','questionnaire','debrief'].includes(step.phase))continue;
+    const key='milestone:'+step.key;
+    currentMilestones.add(key);
+    const urgency=step.status==='Validé'?'normal':window.HubDomain.deadlineUrgency(step.date,Date.now());
+    progressAlert('amo',key,urgency,'Jalon · '+step.name,sessionNoticeText(step.session),['session',step.session.id]);
+  }
+  for(const id of Object.keys(db.deadlineStates||{})){
+    if(!id.startsWith('amo:milestone:'))continue;
+    const key=id.slice(4);
+    if(!currentMilestones.has(key))progressAlert('amo',key,'normal','','',['session',null]);
+  }
   for (const reminder of db.reminders) {
     if (reminder.channel !== 'PWA') continue;
     const document = db.deliverables.find(d => d.id === reminder.deliverableId);
@@ -122,7 +209,7 @@ const noticeTypes = {action:'Action', alert:'Alerte', reminder:'Rappel', info:'I
 
 function inboxItems() {
   return Object.values(db.operationalNotices?.[noticeRecipient()] || {}).reverse()
-    .filter(item=>!item.deletedAt).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned)));
+    .filter(item=>!item.deletedAt&&!item.resolved).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned)));
 }
 
 function visibleInboxItems() {
@@ -161,12 +248,18 @@ function readOperationsNotice(event, follow = false) {
   }
   if (type === 'session' && state.role === 'amo') return openSession(id);
   if (type === 'proposal' && state.role === 'amo') return openStaffProposal(id);
-  if (type === 'scoping' && state.role === 'formateur' &&
-      db.scoping?.calls?.['F'+id]?.trainerId===state.trainerId &&
-      ['confirmed','done'].includes(db.scoping.calls['F'+id].status)) {
-    state.scopingTrainerSelected=id;
-    state.scopingTrainerMobileDetail=true;
-    return go('trainer-scoping');
+  if (type === 'scoping') {
+    const call = db.scoping?.calls?.['F'+id];
+    if (state.role === 'amo' && call && window.openAmoScoping) {
+      window.openAmoScoping(id);
+      return window.scopingSetTab?.('notes');
+    }
+    if (state.role === 'formateur' && call && (call.participantIds??[call.trainerId]).includes(state.trainerId) &&
+        ['confirmed','done'].includes(call.status)) {
+      state.scopingTrainerSelected=id;
+      state.scopingTrainerMobileDetail=true;
+      return go('trainer-scoping');
+    }
   }
   if (type === 'missions' && state.role === 'formateur') {
     state.missionTab = 'proposals';
@@ -493,7 +586,7 @@ function proposalAgendaConflict(proposal, session) {
 }
 
 function proposalPastDue(proposal) {
-  return Boolean(proposal.expires && proposal.expires < parisToday());
+  return window.HubDomain.isProposalExpired(proposal,Date.now());
 }
 
 function staffingBlock(session, trainer, allowedAssignment) {
@@ -649,15 +742,16 @@ function staffProposalCard(proposal) {
   return `<article class="ops-proposal" id="staff-proposal-${id}" tabindex="-1">
     <div class="ops-card-heading"><div><h3>${trainerName(trainer)}</h3><p>${esc(clientOf(formOf(session)).name+' · '+formOf(session).title)}</p></div>${badge(assigned?'Affectée':proposal.status)}</div>
     ${staffSessionMeta(session)}<p>${esc(proposal.conditions || 'Conditions à préciser')} · ${id}</p>
-    ${active&&next?`<p class="ops-next-step">${next}${proposal.expires&&proposal.status==='Envoyée'?' · Échéance '+fmtDate(proposal.expires):''}</p>`:''}
+    ${active&&next?`<p class="ops-next-step">${next}${proposal.expires&&proposal.status==='Envoyée'?' · Échéance '+(proposal.expiresAt?new Date(proposal.expiresAt).toLocaleString('fr-FR',{timeZone:'Europe/Paris',dateStyle:'short',timeStyle:'short'}):fmtDate(proposal.expires)):''}</p>`:''}
     ${block?`<p class="ops-block">${esc(block)}</p>`:''}
     <div class="ops-actions">
       ${active&&!block&&proposal.status==='Brouillon'?`<button class="primary tiny" onclick="openModal('approve-staff','${id}')">Autoriser</button>`:''}
-      ${active&&!block&&proposal.status==='Autorisée à l’envoi'?`<button class="primary tiny" onclick="sendProposal('${id}')">Simuler l’envoi</button>`:''}
+      ${active&&!block&&proposal.status==='Autorisée à l’envoi'?`<label class="item-sub">Délai de réponse (h)<input class="field" id="proposal-deadline-${id}" type="number" min="0.25" step="0.25" placeholder="Délai conseillé"></label><button class="primary tiny" onclick="sendProposal('${id}')">Simuler l’envoi</button>`:''}
       ${active&&!block&&proposal.status==='Acceptée'?`<button class="primary tiny" onclick="openModal('confirm-staff','${id}')">Confirmer</button>`:''}
       ${overdue?`<button class="secondary tiny" onclick="openModal('expire-staff','${id}')">Clôturer sans réponse</button>`:''}
       ${active?`<button class="ghost tiny" onclick="openModal('withdraw-staff','${id}')">Retirer</button>`:''}
-      <button class="secondary tiny" onclick="openModal('whatsapp-draft','${id}')">Brouillon WhatsApp</button>
+      ${proposal.status==='Expirée'&&!staffingBlock(session,trainer)&&!activeProposal(session.id,proposal.trainerId)?`<button class="secondary tiny" onclick="renewStaffProposal('${id}')">Renouveler</button>`:''}
+      ${window.HubDomain.wasProposalSent(proposal)?`<button class="secondary tiny" onclick="openModal('whatsapp-draft','${id}')">Suggestion WhatsApp</button>`:''}
     </div></article>`;
 }
 
@@ -670,6 +764,7 @@ function operationsStaffingPage() {
   const archived = db.proposals.filter(p => !pending.includes(p));
   const selected = open.find(s => s.id === state.selectedSession) || open[0];
   const tabs = [['todo','À staffer',open.length],['proposals','Propositions en cours',pending.length],['confirmed','Confirmées',assignments.filter(a=>a.status==='Confirmée').length]];
+  const replacement=state.staffTab==='todo'&&selected&&db.assignments.some(a=>a.sessionId===selected.id&&a.status==='Remplacée')?replacementRecommendation(selected):null;
   let content = '<p class="empty">Toutes les sessions ont une équipe complète.</p>';
   if (state.staffTab === 'proposals') {
     const target = archived.some(p=>p.id===state.staffNoticeProposal);
@@ -731,7 +826,7 @@ function operationsStaffingPage() {
   }
   return `<section class="ops-staffing">${intro('Staffing <em>assisté.</em>','Sélection des candidats, propositions et affectations de démonstration.')}
     <div class="ops-tabs" role="group" aria-label="Étape du staffing">${tabs.map(([key,label,count])=>`<button aria-pressed="${state.staffTab===key}" id="ops-stage-${key}" onclick="state.staffNoticeProposal=null;changeStaffComparison('staffTab','${key}',this.id)">${label}<small>${count}</small></button>`).join('')}</div>
-    ${content}</section>`;
+    ${replacement?`<div class="info"><strong>Remplacement recommandé · ${trainerName(replacement)}</strong><button class="secondary tiny" onclick="prepareReplacement(${replacement.id},${selected.id})">Préparer une nouvelle proposition</button></div>`:''}${content}</section>`;
 }
 
 function recordReminderResolution() {

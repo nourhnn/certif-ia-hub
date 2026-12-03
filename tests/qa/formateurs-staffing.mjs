@@ -111,6 +111,23 @@ try{
     openAmoScoping(formationId);
   },data);
   await page.getByRole('tab',{name:'Planifier',exact:true}).click();
+  const secondParticipant=data.trainerId===6?4:6;
+  await page.evaluate(id=>{
+    db.assignments.push({id:'qa-confirmed-other-session',trainerId:id,sessionId:903,status:'Confirmée'});
+    for(let i=1;i<=12;i++){
+      const date=shiftDate(parisToday(),i);
+      db.availability.push({id:'qa-joint-'+i,trainerId:id,date,start:'08:00',end:'18:00',status:'Disponible',source:'QA'});
+    }
+    save();
+    render();
+  },secondParticipant);
+  await page.locator('input[name=scoping-participant][value="'+secondParticipant+'"]').check();
+  await button(page,'Enregistrer les participants').click();
+  const responsibility=page.getByLabel('Responsable du compte rendu');
+  await responsibility.selectOption(String(secondParticipant));
+  assert.equal(await responsibility.inputValue(),String(secondParticipant));
+  await responsibility.selectOption(String(data.trainerId));
+  assert.equal(await responsibility.inputValue(),String(data.trainerId));
   let slots=page.locator('.scope-slot');
   assert.equal(await slots.count(),6);
   await button(page,/Voir plus/).click();
@@ -128,6 +145,15 @@ try{
   page.once('dialog',dialog=>dialog.accept());
   await button(page,'Valider le créneau confirmé avec le client').click();
   assert.equal(await page.evaluate(id=>amoScopingStatus(id),data.formationId),'confirmed');
+  const call=await page.evaluate(id=>Object.values(db.scoping.calls).filter(record=>record.formationId===id),data.formationId);
+  assert.equal(call.length,1);
+  assert.deepEqual(new Set(call[0].participantIds),new Set([secondParticipant,data.trainerId]));
+  assert.equal(call[0].noteOwnerId,data.trainerId);
+  assert.equal(call[0].proposals.length,1);
+  await page.evaluate(id=>{setRole('trainer-'+id);go('trainer-scoping');},secondParticipant);
+  await page.getByText(/Call confirmé le/).waitFor();
+  assert.equal(await button(page,'Enregistrer mon compte rendu').count(),0);
+  await page.evaluate(id=>{const record=db.scoping.calls['F'+id];record.date=parisToday();save();},data.formationId);
   await page.evaluate(id=>{setRole('trainer-'+id);go('trainer-scoping');},data.trainerId);
   await page.getByText(/Call confirmé le/).waitFor();
   assert.equal(await page.locator('#scope-alt-date').count(),0);
@@ -136,6 +162,7 @@ try{
   assert.equal(await submit.isEnabled(),false);
   const pdfContents = filename => Buffer.from('%PDF-1.4\nNote de cadrage ' + filename);
   for(const filename of ['cadrage.pdf','cadrage-final.pdf']){
+    await note.getByLabel('Note accompagnant le dépôt').fill('Pièce jointe fictive pour la recette.');
     await note.locator('input[type="file"]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:pdfContents(filename)});
     assert.equal(await note.locator('input[type="file"]').evaluate(input=>input.files?.[0]?.name),filename,'File must remain selected after upload');
     assert.equal(await submit.isEnabled(),true,'A file-only note must enable submission');
@@ -143,6 +170,7 @@ try{
     await note.locator('.scope-note-file').getByText(filename,{exact:true}).waitFor();
   }
   assert.equal(await note.locator('.scope-note-file').getByText('cadrage.pdf',{exact:true}).count(),0);
+  assert.equal(await page.evaluate(id=>db.scoping.calls['F'+id].noteVersions.at(-1).late,data.formationId),false);
   await page.reload();
   await page.waitForSelector('html[data-hub-ready=true]',{state:'attached'});
   await note.getByText('cadrage-final.pdf',{exact:true}).waitFor();
@@ -154,6 +182,26 @@ try{
   const download=await downloaded;
   assert.equal(download.suggestedFilename(),'cadrage-final.pdf');
   assert.deepEqual(await readFile(await download.path()),pdfContents('cadrage-final.pdf'));
+  await note.locator('summary').filter({hasText:'Versions du compte rendu'}).click();
+  const earlier=page.waitForEvent('download');
+  await button(note,'Télécharger cette version').last().click();
+  assert.deepEqual(await readFile(await (await earlier).path()),pdfContents('cadrage.pdf'));
+  await button(note,'Valider le compte rendu').click();
+  await page.getByRole('status').filter({hasText:'Marquez le call réalisé'}).waitFor();
+  await page.evaluate(id=>{const call=db.scoping.calls['F'+id];call.date=shiftDate(parisToday(),-1);save();render();},data.formationId);
+  await button(note,'Marquer le call réalisé').click();
+  await note.getByLabel('Commentaire AMO').fill('Préciser la synthèse, exercice de recette.');
+  await button(note,'Demander une correction').click();
+  await note.getByText(/Correction demandée/).first().waitFor();
+  await page.evaluate(id=>{setRole('trainer-'+id);go('trainer-scoping');},data.trainerId);
+  await note.getByLabel('Rédiger ma note de cadrage', {exact:false}).fill('Synthèse fictive corrigée pour la recette. Les objectifs de formation et les prochaines étapes ont été confirmés avec les participants.');
+  await note.getByLabel('Note accompagnant le dépôt').fill('Version corrigée de recette.');
+  await button(note,'Enregistrer mon compte rendu').click();
+  await page.waitForFunction(id=>db.scoping.calls['F'+id].noteVersions.at(-1)?.late===true,data.formationId);
+  await page.evaluate(id=>{setRole('amo');openAmoScoping(id);},data.formationId);
+  await page.getByRole('tab',{name:'Compte rendu',exact:true}).click();
+  await button(note,'Valider le compte rendu').click();
+  await page.getByText('Terminé',{exact:true}).waitFor();
   await page.evaluate(()=>{setRole('trainer-2');go('trainer-scoping');});
   assert.equal(await page.getByText('cadrage-final.pdf',{exact:true}).count(),0);
 

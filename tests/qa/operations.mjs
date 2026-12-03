@@ -57,13 +57,17 @@ async function prepare(page) {
   const id = Number((await action.getAttribute('onclick')).match(/\d+/)[0]);
   await action.click();
   await button(dialog(page),'Créer le brouillon').click();
-  await dialog(page).getByRole('heading',{name:/Brouillon WhatsApp/}).waitFor();
-  await page.keyboard.press('Escape');
   await dialog(page).waitFor({state:'hidden'});
+  assert.equal(await button(proposal(page),'Suggestion WhatsApp').count(),0);
   assert.equal(await button(proposal(page),'Simuler l’envoi').count(),0);
+  const draft = await page.evaluate((trainerId)=>{
+    return Object.values(db.operationalNotices?.['trainer-'+trainerId]||{}).some(notice=>notice.event==='P2:sent');
+  },id);
+  assert.equal(draft,false);
   await button(proposal(page),'Autoriser').click();
   await button(dialog(page),'Autoriser la proposition').click();
   await button(proposal(page),'Simuler l’envoi').click();
+  await button(proposal(page),'Suggestion WhatsApp').waitFor();
   return id;
 }
 
@@ -71,6 +75,13 @@ try {
   if (!useWebKit) {
     await run('Staffing · autorisation, réponse, confirmation et remplacement', async page=>{
       const trainer = await prepare(page);
+      await button(proposal(page),'Suggestion WhatsApp').click();
+      await dialog(page).getByLabel('Message à copier').waitFor();
+      page.once('dialog',confirmation=>confirmation.accept());
+      await button(dialog(page),'Déclarer un envoi manuel').click();
+      const tracked = await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).data.proposals.find(p=>p.id==='P2').whatsAppHistory,storage);
+      assert.equal(tracked.at(-1).action,'declared');
+      await button(dialog(page),'Fermer').first().click();
       await chooseRole(page,trainer);
       const messages = await inbox(page);
       const notice = messages.locator('li').filter({hasText:'Nouvelle proposition de mission'}).first();
@@ -82,8 +93,7 @@ try {
       const incoming = await inbox(page);
       await incoming.locator('li').filter({hasText:'Proposition acceptée'}).first().locator('.ops-notice-title').click();
       await page.waitForURL('**/#/interne/staffing');
-      await button(proposal(page),'Confirmer').click();
-      await button(dialog(page),'Confirmer l’affectation').click();
+      assert.equal(await button(proposal(page),'Confirmer').count(),0);
       const status = await page.evaluate(storage=>JSON.parse(localStorage.getItem(storage)).data.assignments.find(a=>a.proposalId==='P2')?.status,storage);
       assert.equal(status,'Confirmée');
       await button(page,/^Confirmées/).click();
@@ -92,6 +102,99 @@ try {
       const data = await page.evaluate(storage=>JSON.parse(localStorage.getItem(storage)).data,storage);
       assert.equal(data.assignments.find(a=>a.proposalId==='P2').status,'Remplacée');
       assert.equal(data.proposals.find(p=>p.id==='P2').status,'Retirée');
+    });
+
+    await run('Staffing · envoi groupé, dernière place, répétition et liste de remplacement',async page=>{
+      await page.goto(url+'#/interne/staffing');
+      await page.waitForSelector('html[data-hub-ready=true]',{state:'attached'});
+      await page.evaluate(()=>{
+        const session=sessionById(102);
+        session.required=1;
+        db.proposals.find(p=>p.id==='P1').status='Retirée';
+        state.selectedSession=session.id;
+        prepareProposal(1);
+      });
+      const draft=dialog(page);
+      await draft.getByText('Ajouter d’autres formateurs').click();
+      await draft.locator('input[name=proposal-trainer][value="6"]').check();
+      await draft.getByLabel('Activer la liste de remplacement').check();
+      await button(draft,'Créer le brouillon').click();
+      const p2=page.locator('#staff-proposal-P2'),p3=page.locator('#staff-proposal-P3');
+      await p2.getByText('Brouillon',{exact:true}).waitFor();
+      await p3.getByText('Brouillon',{exact:true}).waitFor();
+      await button(p2,'Autoriser').click();
+      await button(draft,'Autoriser la proposition').click();
+      await button(p2,'Simuler l’envoi').click();
+      await p3.getByText('Envoyée',{exact:true}).waitFor();
+      const result=await page.evaluate(()=>{
+        setRole('trainer-1');
+        respondProposal('P2','Acceptée');
+        respondProposal('P2','Acceptée');
+        setRole('trainer-6');
+        respondProposal('P3','Acceptée');
+        joinStaffBackup('P3');
+        return { assignments:db.assignments.filter(a=>a.sessionId===102), backup:db.proposals.find(p=>p.id==='P3') };
+      });
+      assert.equal(result.assignments.length,1);
+      assert.equal(result.assignments[0].trainerId,1);
+      assert.equal(result.backup.status,'Liste de remplacement');
+      assert.ok(result.backup.backupJoinedAt);
+      await page.evaluate(id=>{setRole('amo');go('staffing');changeStaffAssignment(id,true);},result.assignments[0].id);
+      await button(page,'Préparer une nouvelle proposition').click();
+      await button(draft,'Créer le brouillon').click();
+      const p4=page.locator('#staff-proposal-P4');
+      await button(p4,'Autoriser').click();
+      await button(draft,'Autoriser la proposition').click();
+      await button(p4,'Simuler l’envoi').click();
+      const replacement=await page.evaluate(()=>{
+        const proposal=db.proposals.find(p=>p.id==='P4');
+        db.proposals.push({...proposal,id:'P5',trainerId:1,backupAllowed:false});
+        setRole('trainer-'+proposal.trainerId);
+        respondProposal('P4','Acceptée');
+        return {trainer:proposal.trainerId,closed:db.proposals.find(p=>p.id==='P5').status,assignments:db.assignments.filter(a=>a.sessionId===102&&a.status==='Confirmée')};
+      });
+      assert.equal(replacement.trainer,6);
+      assert.equal(replacement.closed,'Retirée');
+      assert.equal(replacement.assignments.length,1);
+      assert.equal(replacement.assignments[0].proposalId,'P4');
+    });
+
+    await run('Staffing · relances persistées et expiration horodatée',async page=>{
+      const trainer=await prepare(page);
+      const schedule=await page.evaluate(()=>{
+        const proposal=db.proposals.find(p=>p.id==='P2'), now=Date.now();
+        proposal.sentAt=new Date(now-8000).toISOString();
+        proposal.expiresAt=new Date(now+10000).toISOString();
+        syncOperationalNotices();
+        proposal.sentAt=new Date(now-40000).toISOString();
+        syncOperationalNotices();
+        syncOperationalNotices();
+        return proposal.expiresAt;
+      });
+      assert.ok(schedule);
+      await page.reload();
+      await page.waitForSelector('html[data-hub-ready=true]',{state:'attached'});
+      const outcome=await page.evaluate(trainerId=>{
+        const trainerNotices=db.operationalNotices['trainer-'+trainerId];
+        const keys=Object.keys(trainerNotices).filter(key=>key==='P2:response-reminder');
+        const whatsApp=db.operationalNotices.amo['P2:whatsapp-reminder'];
+        const proposal=db.proposals.find(p=>p.id==='P2');
+        proposal.expiresAt=new Date(Date.now()-1000).toISOString();
+        syncOperationalNotices();
+        setRole('trainer-'+trainerId);
+        respondProposal('P2','Acceptée');
+        return { count:keys.length, whatsApp:!!whatsApp, resolved:trainerNotices['P2:response-reminder']?.resolved, status:proposal.status, assigned:db.assignments.some(a=>a.proposalId==='P2') };
+      },trainer);
+      assert.deepEqual(outcome,{count:1,whatsApp:true,resolved:true,status:'Expirée',assigned:false});
+      await page.goto(url+'#/interne/staffing');
+      await button(page,/^Propositions en cours/).click();
+      await page.locator('.ops-archive summary').click();
+      await button(proposal(page),'Renouveler').click();
+      await button(dialog(page),'Créer le brouillon').click();
+      await page.locator('#staff-proposal-P3').getByText('Brouillon',{exact:true}).waitFor();
+      const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).data.proposals,storage);
+      assert.equal(saved.find(p=>p.id==='P2').status,'Expirée');
+      assert.equal(saved.find(p=>p.id==='P3').sent,false);
     });
 
     await run('Staffing · refus archivé et conflit d’agenda bloquant', async page=>{
@@ -249,8 +352,13 @@ try {
       await dialog(page).locator('input[type=file]').setInputFiles({
         name:'programme-qa.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4')
       });
+      const exception=dialog(page).getByLabel('Justification de la dérogation');
+      if(await exception.isVisible())await exception.fill('Dérogation de recette pour déposer avant la validation du cadrage.');
+      await dialog(page).getByLabel('Note accompagnant le dépôt').fill('Programme de démonstration déposé pour recette.');
       await button(dialog(page),'Déposer le fichier').click();
       await dialog(page).getByText('programme-qa.pdf',{exact:true}).waitFor();
+      const savedException=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).data.deliverables.find(doc=>doc.id==='D6').programException,storage);
+      assert.equal(savedException.actor,'amo');
       const counts = await page.evaluate(()=>{
         const eligible=db.reminders.find(r=>r.deliverableId==='D2');
         eligible.at=new Date(Date.now()-49*3600000).toISOString();

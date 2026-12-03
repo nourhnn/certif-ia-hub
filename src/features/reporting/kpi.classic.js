@@ -84,6 +84,16 @@
     heading.className='section-title';
     heading.textContent='NPS et note de formation par client';
     panel.appendChild(heading);
+    const lateOnboarding = Object.values(db.scoping?.calls||{}).filter(record=>{
+      const first=db.sessions.filter(session=>session.formationId===record.formationId&&session.status!=='Annulée')
+        .sort((left,right)=>(left.date+left.start).localeCompare(right.date+right.start))[0];
+      return first?.date.startsWith(state.monthlyMonth)&&window.HubDomain.scopingTiming(first,record,Date.now()).lateOnboarding;
+    }).length;
+    const handoff=document.createElement('p');
+    handoff.className='item-sub';
+    handoff.textContent='Onboardings tardifs sur la période : '+lateOnboarding;
+    panel.appendChild(handoff);
+
     const wrap=document.createElement('div');wrap.className='table-wrap';
     const table=document.createElement('table');table.className='tbl monthly-report-table';
     const head=document.createElement('thead');

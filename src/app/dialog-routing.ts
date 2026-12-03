@@ -13,6 +13,7 @@ export const staffDecisionKinds = Object.freeze([
 const internalKinds = [
   ...staffDecisionKinds,
   'reschedule',
+  'reschedule-formation',
   'edit-session',
   'prepare-proposal',
   'whatsapp-draft',
@@ -23,6 +24,7 @@ const internalKinds = [
   'agenda-formation',
   'folder',
   'review',
+  'create-extra-deliverable',
 ] as const;
 
 const trainerKinds = ['google-calendar', 'trainer-notifications', 'trainer-folder'] as const;

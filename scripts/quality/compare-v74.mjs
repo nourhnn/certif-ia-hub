@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { chromium, devices, webkit } from 'playwright';
 
 const baseline = process.env.BASELINE_URL || 'http://127.0.0.1:4181/';
+const baselineLabel = process.env.BASELINE_LABEL || 'v74';
 const candidate = process.env.HUB_URL || 'http://127.0.0.1:4173/';
 const output = process.env.QA_OUTPUT || 'qa-results/v74';
 const routes = {
@@ -52,7 +53,7 @@ for (const [engine, browserType, sizes] of [['chromium', chromium, widths], ['we
   try {
     for (const width of sizes) {
       for (const theme of ['light', 'dark']) {
-        for (const [version, origin] of [['v74', baseline], ['candidate', candidate]]) {
+        for (const [version, origin] of [[baselineLabel, baseline], ['candidate', candidate]]) {
           const context = await browser.newContext({
             ...(engine === 'webkit' ? devices['iPhone 13'] : {}),
             viewport: { width, height: width < 768 ? 844 : 900 },
