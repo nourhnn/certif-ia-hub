@@ -1,25 +1,6 @@
 'use strict';
 // Transitional classic script; declarations shared until ES module migration.
-function preparationTiming(docs,today=parisToday()){
-  const totals={onTime:0,late:0,overdue:0,pending:0,unknown:0};
-  const categories=new Map();
-  for(const doc of docs){
-    const category=docCategory(doc);
-    const label=documentColumns.find(([key])=>key===category)?.[1];
-    if(!label||category==='BILANS'||doc.status==='Non applicable')continue;
-    const bucket=categories.get(label)||{onTime:0,late:0,overdue:0,pending:0,unknown:0};
-    const first=doc.versions?.[0]?.at;
-    let status;
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(doc.dueDate||''))status='unknown';
-    else if(!doc.versions?.length)status=doc.dueDate<today?'overdue':'pending';
-    else if(!first||!Number.isFinite(Date.parse(first)))status='unknown';
-    else status=parisToday(new Date(first))<=doc.dueDate?'onTime':'late';
-    bucket[status]++;
-    totals[status]++;
-    categories.set(label,bucket);
-  }
-  return {...totals,categories,measurable:totals.onTime+totals.late+totals.overdue};
-}
+function preparationTiming(docs,today=parisToday()){return window.HubDomain.preparationTiming(docs,today,documentColumns);}
 
 const preparationTimingLabels={
   onTime:'Déposés dans les temps',late:'Déposés en retard',overdue:'Manquants après échéance',
@@ -56,19 +37,18 @@ function monthlyReportBase(){
   const proposals=db.proposals.filter(p=>ids.has(p.sessionId));
   const docs=db.deliverables.filter(d=>ids.has(d.sessionId));
   const assessed=window.HubDomain.missionRatingMetrics(assignments.map(a=>ratingForAssignment(a))).recommendation;
-  const punctual=docs.filter(d=>d.dueDate&&d.versions[0]?.at);
-  const onTime=punctual.filter(d=>d.versions[0].at.slice(0,10)<=d.dueDate).length;
+  const {punctual,onTime}=window.HubDomain.firstDepositPunctuality(docs);
   const cards=db.internalReviews.filter(r=>isActiveCarton(r)&&r.createdAt?.startsWith(month));
   const bonuses=db.internalReviews.filter(r=>r.kind==='bonus'&&r.createdAt?.startsWith(month));
   const bonusCounts=new Map();
   for(const b of bonuses)bonusCounts.set(b.trainerId,(bonusCounts.get(b.trainerId)||0)+1);
-  const bonusByTrainer=[...bonusCounts].map(([id,count])=>({id,name:trainerById(id)?.name||'Formateur',count,points:count*trainerBonusValue})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'fr'));
+  const bonusByTrainer=[...bonusCounts].map(([id,count])=>({id,name:trainerById(id)?.name||'Formateur',count,points:window.HubDomain.bonusPoints(count)})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'fr'));
   const trainersByMission=[...new Set(assignments.map(a=>a.trainerId))].map(id=>{
     const list=assignments.filter(a=>a.trainerId===id);
     const scores=window.HubDomain.missionRatingMetrics(list.map(a=>ratingForAssignment(a))).recommendation;
     return {id,name:trainerById(id).name,count:list.length,done:list.filter(isCompletedAssignment).length,nps:scores.value};
   }).sort((a,b)=>b.count-a.count);
-  return {month,sessions,assignments,proposals,docs,onTime,punctual,preparation:preparationTiming(docs),cards,bonuses,bonusByTrainer,bonusPoints:bonuses.length*trainerBonusValue,trainersByMission,
+  return {month,sessions,assignments,proposals,docs,onTime,punctual,preparation:preparationTiming(docs),cards,bonuses,bonusByTrainer,bonusPoints:window.HubDomain.bonusPoints(bonuses.length),trainersByMission,
     nps:assessed.value,npsCount:assessed.count,
     participants:sessions.reduce((sum,s)=>sum+Number(s.people||0),0),
     staffed:sessions.filter(s=>openCount(s)===0).length,

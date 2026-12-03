@@ -1,0 +1,9 @@
+import {describe,it,expect} from 'vitest';
+import {estimatedGains,bonusPoints,applyBonus,preparationTiming,firstDepositPunctuality,anyDepositPunctuality,lastDepositPunctuality} from '../src/domain/kpi';
+describe('shared operational KPIs',()=>{
+ it('calculates completed mission estimates, including zero and multiple days',()=>{expect(estimatedGains([{rate:500,days:2},{rate:0,days:1},{rate:650,days:1}])).toBe(1650);expect(estimatedGains([])).toBe(0);});
+ it('returns unknown for incomplete or invalid financial inputs',()=>{for(const m of [{rate:null,days:1},{rate:-1,days:1},{rate:500,days:0},{rate:NaN,days:1}])expect(estimatedGains([m])).toBeNull();});
+ it('distinguishes awarded bonus points from capped score increase',()=>{expect(bonusPoints(3)).toBe(15);expect(applyBonus(97,3)).toEqual({total:100,bonusPoints:3});expect(applyBonus(null,3)).toEqual({total:null,bonusPoints:0});});
+ it('classifies preparation by first deposit in Paris and excludes non applicable and bilans',()=>{const docs=[{type:'AUDIT',dueDate:'2026-12-03',versions:[{at:'2026-12-02T23:30:00Z'}]},{type:'AUDIT',dueDate:'2026-12-02',versions:[{at:'2026-12-02T23:30:00Z'}]},{type:'AUDIT',dueDate:'2026-12-01',versions:[]},{type:'AUDIT',dueDate:'2026-12-04',versions:[]},{type:'AUDIT',dueDate:null,versions:[]},{type:'AUDIT',status:'Non applicable'},{type:'BILANS'}];const r=preparationTiming(docs,'2026-12-03',[['AUDIT','Audit'],['BILANS','Bilans']]);expect(r).toMatchObject({onTime:1,late:1,overdue:1,pending:1,unknown:1,measurable:3});expect(r.categories.size).toBe(1);});
+ it('preserves historical first, any and last deposit differences',()=>{const docs=[{dueDate:'2026-12-02',versions:[{at:'2026-12-02T23:30:00Z'},{at:'2026-12-03T08:00:00Z'}]},{dueDate:'2026-12-02',versions:[]}];expect(firstDepositPunctuality(docs).onTime).toBe(1);expect(anyDepositPunctuality(docs)).toBe(50);expect(lastDepositPunctuality(docs)).toBe(0);expect(anyDepositPunctuality([])).toBeNull();});
+});

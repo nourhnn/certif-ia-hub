@@ -119,3 +119,7 @@ Extension des tests de parité aux huit repositories peuplés : snapshots, liste
 ## Centralisation des KPI de notation
 
 Les fiches formateur, espace personnel, reporting mensuel et agrégats clients appellent désormais missionRatingMetrics, avec les mêmes filtres de missions terminées et visibilité publique qu'avant. Notes /10 et /5 indépendantes, repli formationNote5 préservé, zéro distinct de l'absence de mesure. Le libellé historique NPS /10 reste une moyenne de recommandation et non le NPS statistique. Quatre nouveaux tests, total attendu 67. Les KPI documentaires, gains et bonus ne sont pas migrés dans ce lot. CI requise.
+
+## KPI opérationnels
+
+Extraction dans domain/kpi.ts des gains estimés, points de bonus et plafond individuel, ponctualité premier/dernier/tout dépôt et préparation par catégorie. Les divergences historiques de dénominateur et date UTC/Paris sont maintenues explicitement en attendant décision métier. Cinq nouveaux tests (72 attendus). CI requise ; production inchangée.
