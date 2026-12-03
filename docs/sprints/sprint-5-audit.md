@@ -4,7 +4,7 @@ Référence technique `0b9777709d2f25a396bc4adbeda9553b0597825b`. La PR #23 port
 
 | Décisions | Écart constaté et résultat de la première livraison | Suite |
 | --- | --- | --- |
-| 1–3 | Les composants Atelier restent en place. La sidebar s'adapte déjà au thème. Le dock AMO suit l'ordre de la maquette avec Staffing en accès direct et Livrables dans Plus. Le dock Formateur donne accès à Missions et Livrables. À faire et Profil restent accessibles. | Comparer les en-têtes et dispositions de chaque écran. |
+| 1–3 | Les composants Atelier restent en place. La sidebar s'adapte au thème. Le démarrage suit le système lorsque le réglage est automatique. Le dock AMO suit l'ordre de la maquette avec Staffing en accès direct et Livrables dans Plus. Le dock Formateur donne accès à Missions et Livrables. À faire et Profil restent accessibles. | Comparer les en-têtes et dispositions de chaque écran. |
 | 4–8 | Le Monthly garde ses indicateurs et signale une période vide. Les actions principales restent en capsule et les outils de gestion utilisent un rayon modéré. Les cartes de prochaine session et prochaine mission sont déjà présentes. | Revue des onglets, des cartes et des KPI mobiles. Inter reste à intégrer sur laptop. |
 | 9–11 | Le planning AMO propose des filtres repliables avec cinq agendas formateur au maximum. Semaine et Jour affichent des rangées horaires sur laptop et une liste chronologique sur mobile. Les sessions restent ouvrables. Une déclaration partielle indique les intervalles non couverts. Le détail de compatibilité et le contrôle humain de l'envoi existaient déjà. | Représenter les chevauchements et durées par couloir. Vérifier les pauses et la couverture issue du calendrier connecté. Le dernier critère du barème existant utilise l'historique de missions. Le remplacer par la satisfaction requiert une règle pour les données absentes. |
 | 12–14 | La matrice AMO et les dossiers mobiles utilisent les mêmes livrables. Le cadrage Formateur simplifie le passage de la liste à la fiche et au dépôt. L'AMO dispose déjà des quatre étapes consultables. Le Formateur peut regrouper ses livrables par client et filtrer les dépôts à traiter. | Consolider les exceptions de dépôt. |
@@ -12,3 +12,9 @@ Référence technique `0b9777709d2f25a396bc4adbeda9553b0597825b`. La PR #23 port
 | 17–18 | Le centre distingue les notifications à suivre des informations. Les mécanismes de suppression et d'annulation sont réutilisés. La recherche regroupe les résultats et s'affiche en plein écran sur mobile. Les requêtes repartent du catalogue propre au rôle et les derniers résultats sont revalidés. | Étendre la recette des permissions et de la navigation clavier. |
 
 Les rôles du Hub sont simulés. Les tests navigateur couvrent Chromium laptop et WebKit mobile émulé. Une recette sur iPhone physique reste nécessaire.
+
+## Recette du lot
+
+- Installation propre avec le lockfile sous Node 22. TypeScript, ESLint, 130 tests Vitest et build Vite réussis.
+- 51 scénarios Playwright réussis. Le scénario PWA hors connexion est réservé à Chromium et ignoré dans WebKit. Les tests ajoutés couvrent les filtres du planning dans les deux tons, le thème automatique et la recherche selon le rôle.
+- QA Operations, QA AMO et QA Staffing réussies sur le build local. Les parcours Formateur ont été contrôlés dans les deux tons de 320 à 1440 px. La QA Operations inclut les notifications, le staffing, les livrables et la confidentialité du profil.

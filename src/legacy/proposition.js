@@ -181,7 +181,4 @@ window.HubRender.renderPipeline.register('presentation',function(next){
   previousHubRoute=route;
   previousOverlayKey=overlayKey;
 });
-try{
- if(!localStorage.getItem('certifia-hub-theme'))applyHubTheme('light');
-}catch(e){applyHubTheme('light')}
 render();

@@ -209,7 +209,7 @@ const noticeTypes = {action:'Action', alert:'Alerte', reminder:'Rappel', info:'I
 
 function inboxItems() {
   return Object.values(db.operationalNotices?.[noticeRecipient()] || {}).reverse()
-    .filter(item=>!item.deletedAt&&!item.resolved).sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned)));
+    .filter(item=>!item.deletedAt&&!item.resolved).sort((a,b)=>Number(a.type==='info')-Number(b.type==='info')||Number(Boolean(b.pinned))-Number(Boolean(a.pinned)));
 }
 
 function visibleInboxItems() {
@@ -473,6 +473,9 @@ function operationsInboxPanel() {
   const unread = inboxItems().filter(item=>!item.read).length;
   const filtered = visibleInboxItems();
   const selected = state.noticeSelection;
+  const actionable=filtered.filter(item=>item.type!=='info');
+  const information=filtered.filter(item=>item.type==='info');
+  const noticeGroup=(title,items)=>items.length?`<li class="ops-notice-group"><h3>${title}</h3><ul>${items.map(item=>inboxNoticeCard(item,selected)).join('')}</ul></li>`:'';
   const allSelected=Boolean(filtered.length&&filtered.every(item=>selected?.has(item.event)));
   return modalBox('Centre de notifications', `${unread} non lue(s) · historique de démonstration`, `
     <div class="ops-inbox-controls">
@@ -491,7 +494,7 @@ function operationsInboxPanel() {
       </div>
     </div>`:''}
     ${state.noticeUndo?`<div class="ops-inbox-undo" role="status">Suppression effectuée. <button id="ops-undo-delete" class="ghost tiny" onclick="undoInboxDelete()">Annuler la suppression</button></div>`:''}
-    <ul class="ops-inbox-list ${selected?'ops-inbox-selecting':''}">${filtered.map(item=>inboxNoticeCard(item,selected)).join('') || '<li class="empty">Aucune notification pour ces filtres.</li>'}</ul>`);
+    <ul class="ops-inbox-list ${selected?'ops-inbox-selecting':''}">${(noticeGroup('À suivre',actionable)+noticeGroup('Informations',information)) || '<li class="empty">Aucune notification pour ces filtres.</li>'}</ul>`);
 }
 
 function inboxNoticeCard(item,selected) {

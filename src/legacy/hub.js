@@ -109,7 +109,7 @@ function mobileDock(trainer){
  return window.HubComponents.renderMobileDock(items,active);
 }
 
-function mobileHead(trainer,title){const back=mobileIsDetail(state.page);return window.HubComponents.renderMobileHead({trainer,title,back,target:back?mobileBackTarget(state.page):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer?`<button class="avatar profile-trigger" aria-label="Mon profil" onclick="go('trainer-profile')">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
+function mobileHead(trainer,title){const back=mobileIsDetail(state.page);return window.HubComponents.renderMobileHead({trainer,title,back,target:back?mobileBackTarget(state.page):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer?`<button class="avatar profile-trigger" aria-label="Profil et options" aria-haspopup="dialog" onclick="openMobileMore()">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
 function openMobileMore(){state.mobileMore=true;render()}
 function closeMobileMore(){state.mobileMore=false;render()}
 function mobileMoreSheet(){return window.HubExtensions.mobileMoreSheet.run(mobileMoreSheetBase);}

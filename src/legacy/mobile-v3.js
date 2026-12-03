@@ -150,28 +150,12 @@
    return next();
  });
 
- window.HubExtensions.mobileTabItems.register(function(base,trainer){
-   return trainer ? [
-     ['trainer-home','home','Accueil'],
-     ['trainer-tasks','list','À faire'],
-     ['trainer-calendar','calendar','Agenda'],
-     ['trainer-scoping','call','Cadrage'],
-     ['more','more','Plus']
-   ] : [
-     ['home','home','Accueil'],
-     ['planning','calendar','Agenda'],
-     ['mobile-tasks','list','À faire'],
-     ['scoping-calls','call','Cadrage'],
-     ['more','more','Plus']
-   ];
- });
-
  window.HubExtensions.mobileMoreSheet.register(function(base){
    if(!state.mobileMore)return '';
    const trainer=state.role==='formateur';
    const choices=trainer
-     ?[['trainer-missions','missions','Missions','Propositions et interventions'],['trainer-docs','docs','Livrables','Mes documents et dépôts'],['trainer-profile','profile','Profil','Mon profil formateur']]
-     :[['staffing','staff','Staffing','Sessions et affectations'],['formations','missions','Formations','Dossiers et sessions'],['clients','clients','Clients','Annuaire et historique'],['trainers','trainers','Formateurs','Profils et compétences'],['documents','docs','Livrables','Documents et bilans'],['reporting','reporting','Reporting','Indicateurs et Monthly']];
+     ?[['trainer-tasks','list','À faire','Actions et échéances'],['trainer-profile','profile','Profil','Mon profil formateur']]
+     :[['mobile-tasks','list','À faire','Actions et échéances'],['formations','missions','Formations','Dossiers et sessions'],['clients','clients','Clients','Annuaire et historique'],['trainers','trainers','Formateurs','Profils et compétences'],['documents','docs','Livrables','Documents et bilans'],['reporting','reporting','Reporting','Indicateurs et Monthly']];
    return `<div class="mobile-sheet-overlay" role="presentation" onclick="if(event.target===this)closeMobileMore()">
      <section class="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Explorer le Hub">
        <div class="mobile-sheet-grip" aria-hidden="true"></div>

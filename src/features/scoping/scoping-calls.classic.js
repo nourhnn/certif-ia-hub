@@ -618,7 +618,7 @@ function trainerCallPage(){
  const confirmed=assigned.filter(x=>x.record.status==='confirmed').length;
  return `<div class="scope-root scope-trainer-root ${state.scopingTrainerMobileDetail?'scope-v3-detail-open':''}">
  <header class="scope-hero"><div><span class="scope-eyebrow">ESPACE FORMATEUR</span><h1>Call de cadrage<span>.</span></h1>
- <p>Retrouvez uniquement les créneaux confirmés avec les clients. Vos disponibilités se gèrent depuis votre agenda.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>
+ <p>Consultez vos créneaux confirmés et déposez vos comptes rendus.</p></div></header>
  <div class="scope-statgrid"><div class="scope-stat"><span>Confirmés</span><strong>${confirmed}</strong><small>Calls à venir</small></div>
  <div class="scope-stat"><span>Réalisés</span><strong>${assigned.filter(x=>x.record.status==='done').length}</strong><small>Calls passés</small></div></div>
  <div class="scope-layout"><section class="scope-list card"><div class="scope-listhead"><h2>Mes calls confirmés</h2><span>${assigned.length} dossier(s)</span></div>
@@ -630,9 +630,9 @@ function trainerCallPage(){
  <button type="button" class="scope-back-mobile" onclick="scopingTrainerBackToList()">${scopeIcon('chevron',16)} Mes calls</button>
  <div class="scope-detailtitle"><div><span class="scope-eyebrow">CRÉNEAU CONFIRMÉ PAR LE CLIENT</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div>
  <div class="scope-content"><section><p class="scope-success">Call confirmé le ${fmt(selected.record.date)} de ${selected.record.start} à ${selected.record.end}</p>
- <p class="scope-help">Le créneau a été retenu par l’AMO après son appel au client. Cette confirmation est enregistrée dans la démonstration locale ; aucun push externe n’a été envoyé.</p></section>
+ </section>
  <section><div class="scope-sectionhead"><h3>Compte rendu</h3><small>Déposer votre note pour l’AMO</small></div>
- <p class="scope-help">Déposez ici votre note de cadrage au format PDF ou Word. L’AMO la retrouvera dans son onglet Compte rendu pour la transmettre dans HubSpot.</p>
+ <p class="scope-help">Déposez votre note en PDF ou Word pour la transmettre à l’AMO.</p>
  ${scopingNotePanel(selected.f.id,true)}</section></div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
  <p class="scope-footnote">Données de démonstration locales : une synchronisation serveur sera nécessaire pour partager les confirmations entre appareils et envoyer de vraies notifications.</p></div>`;
 }

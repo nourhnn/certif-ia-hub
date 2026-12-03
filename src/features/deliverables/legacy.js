@@ -421,15 +421,27 @@ function createTrainerDocument(sessionId,type){
 }
 
 function trainerDocs(){
-  const filter=state.trainerDocsFilter,listed=state.trainerDocsView==='list';
+  const view=state.trainerDocsView||'folders',filter=state.trainerDocsFilter,listed=view==='list';
   const sessions=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée').sort((a,b)=>b.date.localeCompare(a.date));
   const select=doc=>filter==='open'?trainerDocPending(doc):filter==='review'?['Déposé','En vérification'].includes(doc.status):
     filter==='approved'?doc.status==='Validé':true;
   const tabs=(items,key,active,label)=>`<div class="tabs" role="group" aria-label="${label}">${items.map(([value,label])=>`<button aria-pressed="${active===value}" class="${active===value?'selected':''}" onclick="changeTab('${key}','${value}')">${label}</button>`).join('')}</div>`;
-  const filters=tabs([['all','Tous les dossiers'],['open','À compléter'],['review','À valider'],['approved','Validés']],'trainerDocsFilter',filter,'Filtrer les livrables');
-  const views=tabs([['folders','Par mission'],['list','Liste globale']],'trainerDocsView',listed?'list':'folders','Présentation des livrables');
+  const filters=tabs([['all','Tous les dossiers'],['open','À traiter'],['review','À valider'],['approved','Validés']],'trainerDocsFilter',filter,'Filtrer les livrables');
+  const views=tabs([['folders','Par mission'],['client','Par client'],['list','Liste globale']],'trainerDocsView',view,'Présentation des livrables');
   const unique=[...new Map(sessions.flatMap(trainerMissionDocuments).map(doc=>[doc.id||[doc.attachment?.id??doc.sessionId,doc.type,doc.trainerId].join(':'),doc])).values()];
-  const content=listed?`<section class="card" aria-label="Liste globale des livrables">${unique.filter(select).map(doc=>{
+  const clientGroups=new Map();
+  if(view==='client')for(const doc of unique.filter(select)){
+    const formation=formations.find(item=>item.id===doc.formationId);
+    if(!formation)continue;
+    const client=clientOf(formation);
+    if(!clientGroups.has(client.id))clientGroups.set(client.id,{client,documents:[]});
+    clientGroups.get(client.id).documents.push({doc,formation});
+  }
+  const byClient=[...clientGroups.values()].sort((a,b)=>a.client.name.localeCompare(b.client.name,'fr'));
+  const content=view==='client'?`<div class="folder-grid">${byClient.map(({client,documents})=>`
+    <section class="card folder-card">${cardTitle(esc(client.name))}
+      ${documents.map(({doc,formation})=>`<section class="mission-documents"><p class="item-sub">${esc(formation.title)} · échéance ${fmtDate(doc.dueDate)}</p>${trainerSessionDocumentRow(doc)}</section>`).join('')}
+    </section>`).join('')||'<p class="empty">Aucun livrable dans cette vue.</p>'}</div>`:listed?`<section class="card" aria-label="Liste globale des livrables">${unique.filter(select).map(doc=>{
     const formation=formations.find(item=>item.id===doc.formationId);
     return `<section class="mission-documents"><p class="item-sub">${esc(formation?.title)} · échéance ${fmtDate(doc.dueDate)}</p>${trainerSessionDocumentRow(doc)}</section>`;
   }).join('')||'<p class="empty">Aucun livrable dans cette vue.</p>'}</section>`:

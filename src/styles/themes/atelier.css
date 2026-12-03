@@ -581,9 +581,10 @@
   padding: var(--ds-card-padding);
 }
 :root[data-proposal][data-hub-tone] :is(button.primary, button.secondary, button.ghost, button.danger) {
-  border-radius: var(--ds-radius-pill);
+  border-radius: var(--ds-radius-control);
   transition: background-color var(--ds-motion) ease, color var(--ds-motion) ease, border-color var(--ds-motion) ease, transform var(--ds-motion) var(--ds-viewport-ease);
 }
+:root[data-proposal][data-hub-tone] button.primary { border-radius: var(--ds-radius-pill); }
 :root[data-proposal][data-hub-tone] :is(button.primary,button.secondary,button.ghost,button.danger):active:not(:disabled) { transform: scale(.98); }
 :root[data-proposal][data-hub-tone] :is(button,input,textarea,select):disabled { opacity: .63; cursor: not-allowed; }
 :root[data-proposal][data-hub-tone] :is(button,a,summary,input,textarea,select):focus-visible,
@@ -646,7 +647,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-proposal][data-hub-tone] :is(.modal,.mobile-more-sheet) { animation: none; }
-  :root[data-proposal][data-hub-tone] :is(button.primary,button.secondary,button.ghost,button.danger):active { transform: none; }
+  :root[data-proposal][data-hub-tone] button.primary { border-radius: var(--ds-radius-pill); }
+:root[data-proposal][data-hub-tone] :is(button.primary,button.secondary,button.ghost,button.danger):active { transform: none; }
 }
 
 :root[data-proposal][data-hub-tone] .badge.ds-status {
@@ -679,3 +681,12 @@
 :root[data-proposal][data-hub-tone] .table-wrap { max-width: 100%; overflow-x: auto; }
 
 .ds-sparkline { width: 100px; height: 32px; color: var(--pd-accent); }
+
+.client-fiche-identity { display: flex; align-items: center; gap: 14px; }
+.client-fiche-identity > div { min-width: 0; }
+@media (max-width: 640px) {
+  .client-fiche-identity { flex-direction: column; gap: 8px; text-align: center; }
+  .ops-profile .fiche-hero { justify-content: center; flex-wrap: wrap; text-align: center; }
+  .ops-profile .fiche-hero > .grow { display: none; }
+  .ops-profile .fiche-hero > div:has(h1) { flex-basis: 100%; }
+}

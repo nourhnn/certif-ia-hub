@@ -796,3 +796,28 @@ html[data-hub-appearance] :is(.primary,.mobile-dock-item.is-active .mobile-dock-
     width:44px;height:44px;min-height:44px;flex-basis:44px;
   }
 }
+
+.planning-filters { margin-bottom: 18px; }
+.planning-filters summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 650; }
+.planning-filters summary span { color: var(--muted); font-weight: 400; margin-inline-start: 8px; }
+.planning-filters .agenda-option:has(input:disabled) { cursor: default; opacity: .7; }
+.planning-hours { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.planning-hours :is(th, td) { border: 1px solid var(--border); padding: 4px; vertical-align: top; }
+.planning-hours th:first-child { width: 65px; font-size: 11px; color: var(--muted); }
+.planning-hours td { height: 36px; }
+.agenda-shell .agenda-event { border-inline-start-color: var(--agenda-trainer-color, currentColor); }
+.agenda-availability { background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, currentColor 8%, transparent) 6px 8px) !important; }
+
+:is(.hub-search-group, .ops-notice-group) h3 { margin: 12px 0 6px; font-size: 13px; }
+:is(.hub-search-group, .ops-notice-group) ul { list-style: none; margin: 0; padding: 0; }
+.ops-notice-group ul { display: grid; gap: 8px; }
+@media (max-width: 640px) {
+  .modal:has(.hub-search-panel) {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0 !important;
+    padding-top: calc(24px + env(safe-area-inset-top, 0px)) !important;
+    animation: none;
+  }
+  .modal:has(.hub-search-panel)::before { display: none; }
+}

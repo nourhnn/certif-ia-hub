@@ -44,19 +44,25 @@
     const profile=db.agendaV2?.[id];
     const slots=db.availability.filter(a=>a.trainerId===id&&a.date===entry.date&&a.status==='Disponible')
       .sort((a,b)=>(a.start||'00:00').localeCompare(b.start||'00:00'));
+    const uncovered=[];
     let covered=entry.start;
-    for(const slot of slots){
-      if((slot.start||'00:00')>covered)break;
-      if((slot.end||'24:00')>covered)covered=slot.end||'24:00';
+    const overlaps=slots.filter(slot=>(slot.start||'00:00')<entry.end&&(slot.end||'24:00')>entry.start);
+    for(const slot of overlaps){
+      const start=slot.start||'00:00';
+      if(start>covered)uncovered.push(covered+'–'+start);
+      const end=slot.end||'24:00';
+      if(end>covered)covered=end;
     }
-    const declared=Boolean(entry.start&&entry.end&&covered>=entry.end);
+    if(covered<entry.end)uncovered.push(covered+'–'+entry.end);
+    const declared=Boolean(entry.start&&entry.end&&overlaps.length&&!uncovered.length);
     const weekday=entry.date&&weekdayPreference(profile,entry.date);
     const habitual=weekday?.on&&weekday.start<=entry.start&&weekday.end>=entry.end;
     const connectionLabel=external.connection==='unavailable'?' · synchronisation indisponible':' · agenda non vérifié';
-    if(declared||habitual)return {state:'preference',label:'Préférence déclarée'+connectionLabel,dated:declared,connection:external.connection};
+    const partialLabel=overlaps.length&&uncovered.length?'Disponibilité partielle · à vérifier : '+uncovered.join(', '):'';
+    if(declared||habitual)return {state:'preference',label:partialLabel||'Préférence déclarée'+connectionLabel,dated:declared,connection:external.connection};
     if(profile?.demoCalendar)return {state:'simulation',label:'Libre · simulation',connection:external.connection};
     return {state:external.connection==='unavailable'?'unavailable':'unknown',
-      label:external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée',connection:external.connection};
+      label:partialLabel||(external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée'),connection:external.connection};
   }
 
   window.HubExtensions.calendarConflict.register(function(base,entry,id,options={}){

@@ -18,9 +18,10 @@ test('route, details, browser history and refresh keep a single current item', a
   await page.goto('/#/formateur/trainer-home');
   await expect(current).toHaveCount(1);
   if (mobile) {
-    await menu.getByRole('button', { name: 'Plus' }).click();
+    await menu.getByRole('button', { name: 'Livrables' }).click();
+    await expect(current).toHaveText(/Livrables/);
+    await page.getByRole('button', { name: 'Profil et options' }).click();
     await expect(current).toHaveCount(1);
-    await expect(current).toHaveText(/Plus/);
     await expect(page.getByRole('dialog')).toBeVisible();
   }
 });
@@ -135,4 +136,47 @@ test('keyboard activates the selected segment and lateness coexists with review 
   await page.goto('/#/interne/session-detail/101');
   await expect(row.locator('.ds-status-action')).toHaveText('À corriger');
   await expect(row.locator('.ds-status-danger')).toHaveText('En retard');
+});
+
+test('planning filters cap overlays and keep the selected view in both themes', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name.includes('mobile');
+  for (const tone of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: tone });
+    await page.goto('/#/interne/planning');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-hub-tone', tone);
+    const filters = page.locator('.planning-filters');
+    await expect(filters).not.toHaveAttribute('open', '');
+    await filters.locator('summary').click();
+    const trainers = filters.locator('.agenda-pickers input');
+    const before = await trainers.count();
+    expect(before).toBeGreaterThan(0);
+    const checked = filters.locator('.agenda-pickers input:checked');
+    await expect(checked).toHaveCount(5);
+    await trainers.first().uncheck();
+    await expect(checked).toHaveCount(4);
+    await expect(filters).toHaveAttribute('open', '');
+    await expect(filters.locator('.agenda-pickers input:focus')).toHaveCount(1);
+    const views = page.getByRole('group', { name: 'Vue de l’agenda' }).filter({ visible: true });
+    await views.getByRole('button', { name: 'Jour' }).click();
+    await expect(views.getByRole('button', { name: 'Jour' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(mobile ? '.agenda-day-summary' : '.planning-hours')).toBeVisible();
+  }
+});
+
+test('search groups permitted results after switching roles', async ({ page }) => {
+  const trigger = page.getByRole('button', { name: 'Rechercher dans le Hub' }).filter({ visible: true }).first();
+  await page.goto('/#/interne/home');
+  await trigger.click();
+  const search = page.getByRole('dialog', { name: 'Rechercher dans le Hub' });
+  const input = search.getByRole('searchbox');
+  await input.fill('Formateurs');
+  await expect(search.getByRole('heading', { name: 'Page', exact: true })).toBeVisible();
+  await expect(search.getByRole('button', { name: 'Annuaire Formateurs' })).toBeVisible();
+  await page.goto('/#/formateur/trainer-home');
+  await trigger.click();
+  await input.fill('Annuaire Formateurs');
+  await expect(search.getByRole('status')).toHaveText('Aucun résultat.');
+  await input.fill('cadrage');
+  await expect(search.getByRole('button', { name: 'Call de cadrage' })).toBeVisible();
 });

@@ -42,7 +42,7 @@ async function run(name, test, viewport={width:390,height:844}) {
 }
 
 async function chooseRole(page, target) {
-  if(target==='amo') return page.getByRole('combobox',{name:'Changer d’espace'}).selectOption('amo');
+  if(target==='amo') return page.getByLabel('Changer de profil démo').selectOption('amo');
   await button(page,'Plus').click();
   await page.getByLabel('Changer de profil démo').selectOption('trainer-'+target);
   await page.waitForURL('**/#/formateur/trainer-home');
@@ -84,14 +84,14 @@ try {
       await button(dialog(page),'Fermer').first().click();
       await chooseRole(page,trainer);
       const messages = await inbox(page);
-      const notice = messages.locator('li').filter({hasText:'Nouvelle proposition de mission'}).first();
+      const notice = messages.locator('.ops-notice').filter({hasText:'Nouvelle proposition de mission'}).first();
       await notice.locator('.ops-notice-title').click();
       await page.waitForURL('**/#/formateur/trainer-missions');
       await button(page,'Accepter').first().click();
-      await button(page.locator('.mobile-app-head'),'Mon profil').click();
+      await button(page.locator('.mobile-app-head'),'Profil et options').click();
       await chooseRole(page,'amo');
       const incoming = await inbox(page);
-      await incoming.locator('li').filter({hasText:'Proposition acceptée'}).first().locator('.ops-notice-title').click();
+      await incoming.locator('.ops-notice').filter({hasText:'Proposition acceptée'}).first().locator('.ops-notice-title').click();
       await page.waitForURL('**/#/interne/staffing');
       assert.equal(await button(proposal(page),'Confirmer').count(),0);
       const status = await page.evaluate(storage=>JSON.parse(localStorage.getItem(storage)).data.assignments.find(a=>a.proposalId==='P2')?.status,storage);
@@ -200,8 +200,7 @@ try {
     await run('Staffing · refus archivé et conflit d’agenda bloquant', async page=>{
       const trainer = await prepare(page);
       await chooseRole(page,trainer);
-      await page.locator('.mobile-dock').getByRole('button',{name:'Plus',exact:true}).click();
-      await page.locator('.mobile-more-sheet').getByRole('button',{name:/Missions/}).click();
+      await page.locator('.mobile-dock').getByRole('button',{name:'Missions',exact:true}).click();
       await page.evaluate(()=>{
         const proposal=db.proposals.find(p=>p.id==='P2');
         const session=sessionById(proposal.sessionId);
@@ -212,10 +211,10 @@ try {
       await button(page,'Accepter').first().click();
       await page.getByRole('status').filter({hasText:'Conflit'}).waitFor();
       await button(page,'Refuser').first().click();
-      await button(page.locator('.mobile-app-head'),'Mon profil').click();
+      await button(page.locator('.mobile-app-head'),'Profil et options').click();
       await chooseRole(page,'amo');
       const panel = await inbox(page);
-      await panel.locator('li').filter({hasText:'Proposition refusée'}).first().locator('.ops-notice-title').click();
+      await panel.locator('.ops-notice').filter({hasText:'Proposition refusée'}).first().locator('.ops-notice-title').click();
       await proposal(page).getByText('Refusée',{exact:true}).waitFor();
     });
 
@@ -407,7 +406,8 @@ try {
       await dialog(page).getByRole('heading',{name:'Préparer une proposition'}).waitFor();
       await page.keyboard.press('Escape');
       await chooseRole(page,1);
-      await button(page.locator('.mobile-app-head'),'Mon profil').click();
+      await button(page.locator('.mobile-app-head'),'Profil et options').click();
+      await button(page.locator('.mobile-more-sheet'),/^Profil/).click();
       await page.getByText('Ponctualité documentaire',{exact:true}).waitFor();
       assert.doesNotMatch(await page.locator('#app').innerHTML(),/Note de démonstration privée|Carton jaune|Vérification corrective de démonstration/);
       await button(page,'Modifier mon profil').click();

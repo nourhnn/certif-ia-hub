@@ -1,8 +1,37 @@
 'use strict';
 // Transitional classic script; declarations shared until ES module migration.
-function planningPage(){return `${intro('Planning <em>global.</em>','Vue synchronisée de démonstration : superposez plusieurs agendas et modifiez les sessions sous contrôle.') }<div class="card" style="margin-bottom:18px">${cardTitle('Agendas affichés')}<label class="agenda-option contact-option"><input type="checkbox" ${state.contactAgenda?'checked':''} onchange="changeTab('contactAgenda',this.checked)"><span><strong>contact@certif-ia.fr</strong><small>Toutes les formations</small></span></label><div class="agenda-pickers"><button class="secondary tiny" onclick="selectAllAgendas(true)">Tout sélectionner</button><button class="secondary tiny" onclick="selectAllAgendas(false)">Tout masquer</button>${trainers.map(t=>`<label class="agenda-option"><input type="checkbox" ${state.selectedAgendaIds.includes(t.id)?'checked':''} onchange="toggleAgenda(${t.id},this.checked)"><span class="agenda-color" style="background:${t.accent}"></span><span>${trainerName(t)}</span></label>`).join('')}</div><div class="toolbar"><div class="group"><label><input type="checkbox" ${state.agendaShow==='both'||state.agendaShow==='availability'?'checked':''} onchange="state.agendaShow=this.checked?'both':'missions';render()"> Afficher les disponibilités / indisponibilités</label></div><span class="badge purple">Événements privés masqués · disponibilité inconnue ≠ libre</span></div></div>${agendaConflictCell()}${calendarUI(false)}<div class="card" style="margin-top:18px">${cardTitle('Sessions et modifications','Modifier date, horaires, lieu, modalité et formateur ; revalidation des affectations')} ${db.sessions.filter(s=>s.status!=='Réalisée').sort((a,b)=>a.date.localeCompare(b.date)).map(s=>`<div class="line-item"><div class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></div><div class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><div class="item-sub">${s.start}–${s.end} · ${esc(s.city)} · ${activeAssignments(s.id).map(a=>trainerName(trainerById(a.trainerId))).join(', ')||'À staffer'}</div></div><button class="secondary tiny" onclick="openModal('edit-session',${s.id})">Modifier</button></div>`).join('')}</div>`}
-function selectAllAgendas(yes){state.selectedAgendaIds=yes?trainers.map(t=>t.id):[];render()}
-function toggleAgenda(id,checked){state.selectedAgendaIds=checked?[...state.selectedAgendaIds,id]:state.selectedAgendaIds.filter(t=>t!==id);render()}
+function planningTrainerColor(trainer){
+  return /^#[0-9a-f]{6}$/i.test(trainer?.accent??'')?trainer.accent:'';
+}
+
+function planningPage(){
+  const limit=window.HubCore.MAX_PLANNING_TRAINERS;
+  const count=state.selectedAgendaIds.length;
+  const filters=`<details class="card planning-filters" ${state.planningFiltersOpen?'open':''} ontoggle="state.planningFiltersOpen=this.open">
+    <summary>Agendas affichés <span>${count}/${limit} formateurs</span></summary>
+    <label class="agenda-option contact-option"><input type="checkbox" ${state.contactAgenda?'checked':''} onchange="updatePlanningFilters(this,'contactAgenda',this.checked)"><span><strong>contact@certif-ia.fr</strong><small>Toutes les formations</small></span></label>
+    <div class="agenda-pickers">${trainers.map(t=>{
+      const selected=state.selectedAgendaIds.includes(t.id);
+      return `<label class="agenda-option"><input type="checkbox" ${selected?'checked':''} ${!selected&&count>=limit?'disabled':''} onchange="toggleAgenda(this,${t.id})"><span class="agenda-color" style="background:${planningTrainerColor(t)||'currentColor'}"></span><span>${trainerName(t)}</span></label>`;
+    }).join('')}</div>
+    <div class="toolbar"><label><input type="checkbox" ${state.agendaShow!=='missions'?'checked':''} onchange="updatePlanningFilters(this,'agendaShow',this.checked?'both':'missions')"> Afficher les disponibilités et indisponibilités</label></div>
+    <p class="item-sub">Seuls les créneaux partagés sont visibles. Un créneau sans information reste à vérifier.</p>
+  </details>`;
+  return `${intro('Planning <em>global.</em>','Consultez les sessions et comparez les disponibilités des formateurs.')}${filters}${agendaConflictCell()}${calendarUI(false)}<div class="card" style="margin-top:18px">${cardTitle('Sessions et modifications','Date, horaires, lieu, modalité et formateur')} ${db.sessions.filter(s=>s.status!=='Réalisée').sort((a,b)=>a.date.localeCompare(b.date)).map(s=>`<div class="line-item"><div class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></div><div class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><div class="item-sub">${s.start}–${s.end} · ${esc(s.city)} · ${activeAssignments(s.id).map(a=>trainerName(trainerById(a.trainerId))).join(', ')||'À staffer'}</div></div><button class="secondary tiny" onclick="openModal('edit-session',${s.id})">Modifier</button></div>`).join('')}</div>`}
+
+function updatePlanningFilters(input,key,value){
+  const index=[...document.querySelectorAll('.planning-filters input')].indexOf(input);
+  state.planningFiltersOpen=true;
+  state[key]=value;
+  render();
+  document.querySelectorAll('.planning-filters input')[index]?.focus();
+}
+function toggleAgenda(input,id){
+  const checked=input.checked;
+  const ids=state.selectedAgendaIds;
+  if(checked&&(ids.includes(id)||ids.length>=window.HubCore.MAX_PLANNING_TRAINERS))return;
+  updatePlanningFilters(input,'selectedAgendaIds',checked?[...ids,id]:ids.filter(value=>value!==id));
+}
 function calendarUI(person){
   const view=state[person?'trainerCalendarView':'calendarView'];
   const date=state.calendarDate;
@@ -24,8 +53,12 @@ function calendarUI(person){
     const title=e.kind==='slot'&&!person?trainerName(trainerById(e.trainerId))+' · '+esc(e.status):esc(e.title);
     const action=e.kind==='session'?`openSessionFromCalendar(${e.id},${person})`:e.kind==='event'?`openCalendarEvent('${e.date}','${e.id}')`:person?`openCalendarEvent('${e.date}','${e.id}',true)`:'';
     const cls=e.kind==='slot'?(e.status==='Occupé'?'red':'green'):'purple';
-    const details=[e.start&&e.end?e.start+'–'+e.end:'Journée entière',e.kind==='session'?e.status:e.kind==='slot'?e.zone:e.eventType==='formation'?(e.location||'Formation'):''].filter(Boolean).join(' · ');
-    return `<${action?'button':'div'} class="agenda-event ${cls} ${agenda?'agenda-event-list':''}" ${action?`onclick="${action}"`:''}><strong>${title}</strong><small>${esc(details)}</small></${action?'button':'div'}>`;
+    const assigned=e.kind==='session'&&!person?activeAssignments(e.id).map(a=>trainerById(a.trainerId)).filter(Boolean):[];
+    const owner=e.kind==='slot'&&!person?trainerById(e.trainerId):assigned[0];
+    const color=planningTrainerColor(owner);
+    const people=assigned.map(t=>t.name).join(', ');
+    const details=[e.start&&e.end?e.start+'–'+e.end:'Journée entière',e.kind==='session'?[e.status,people].filter(Boolean).join(' · '):e.kind==='slot'?e.zone:e.eventType==='formation'?(e.location||'Formation'):''].filter(Boolean).join(' · ');
+    return `<${action?'button':'div'} class="agenda-event ${cls} ${agenda?'agenda-event-list':''} ${e.kind==='slot'?'agenda-availability':''}" ${color?`style="--agenda-trainer-color:${color}"`:''} ${action?`onclick="${action}"`:''}><strong>${title}</strong><small>${esc(details)}</small></${action?'button':'div'}>`;
   };
   const dayButton=(day,cls='',label='')=>`<button class="agenda-day-button ${cls}" aria-label="Ajouter un événement le ${fmtDate(day,{weekday:'long',day:'numeric',month:'long'})}" onclick="openCalendarEvent('${day}')">${label||fmtDate(day,{weekday:'short',day:'numeric'})}<span aria-hidden="true">＋</span></button>`;
   const pager=(inc,label,cls='')=>`<button class="secondary tiny ${cls}" aria-label="${label}" onclick="changeCalendar(${inc},${person})">${inc<0?'‹':'›'}</button>`;
@@ -46,12 +79,23 @@ function calendarUI(person){
   const mobileDay=day=>`<section class="agenda-day-summary ${day===date?'selected':''}">
     <div class="agenda-mobile-heading"><strong>${fullDay(day)}</strong>${addButton(day,view==='week')}</div>
     <div class="agenda-timeline">${dayEvents(day).map(e=>eventMarkup(e,true)).join('')||'<p class="empty">Aucun événement prévu.</p>'}</div></section>`;
+  const timedGrid=()=>{
+    const entries=days.map(day=>dayEvents(day));
+    const timedHours=entries.flat().filter(e=>e.start&&e.end).map(e=>Number(e.start.slice(0,2))).filter(Number.isInteger);
+    const firstHour=Math.min(8,...timedHours);
+    const hours=Array.from({length:Math.max(18,...timedHours)-firstHour+1},(_,index)=>firstHour+index);
+    const row=(label,renderCell)=>`<tr><th scope="row">${label}</th>${entries.map(items=>`<td>${renderCell(items)}</td>`).join('')}</tr>`;
+    return `<table class="planning-hours agenda-desktop" aria-label="Planning horaire">
+      <thead><tr><th scope="col">Heure</th>${days.map(day=>`<th scope="col">${dayButton(day)}</th>`).join('')}</tr></thead>
+      <tbody>${row('Journée',items=>items.filter(e=>!e.start||!e.end).map(e=>eventMarkup(e)).join(''))}
+      ${hours.map(hour=>row(String(hour).padStart(2,'0')+':00',items=>items.filter(e=>e.start&&e.end&&Number(e.start.slice(0,2))===hour).map(e=>eventMarkup(e)).join(''))).join('')}</tbody></table>`;
+  };
   const weeklyDays=weekDays.filter(day=>day===date||hasEvents(day));
   return `<div class="agenda-shell card">
-    <div class="agenda-toolbar"><div class="group agenda-desktop">${pager(-1,'Période précédente')}<strong>${fmtDate(date,{month:'long',year:'numeric'})}</strong>${pager(1,'Période suivante')}</div>
+    <div class="agenda-toolbar"><div class="group agenda-desktop">${pager(-1,'Période précédente')}<strong>${displayDate}</strong>${pager(1,'Période suivante')}</div>
       ${viewPicker('agenda-desktop group')}
       <button class="secondary tiny agenda-desktop" onclick="pickAgendaDay(parisToday())">Aujourd’hui</button><button class="primary tiny agenda-desktop" onclick="openCalendarEvent('${date}')">+ Ajouter</button></div>
-    <div class="agenda-desktop agenda-grid agenda-${view}">${view==='month'?'<span class="agenda-pad"></span>'.repeat(monthOffset):''}${days.map(day=>`<div class="agenda-cell ${day===date?'selected':''}">${dayButton(day)}${dayEvents(day).map(e=>eventMarkup(e)).join('')}</div>`).join('')}</div>
+    ${!person&&view!=='month'?timedGrid():`<div class="agenda-desktop agenda-grid agenda-${view}">${view==='month'?'<span class="agenda-pad"></span>'.repeat(monthOffset):''}${days.map(day=>`<div class="agenda-cell ${day===date?'selected':''}">${dayButton(day)}${dayEvents(day).map(e=>eventMarkup(e)).join('')}</div>`).join('')}</div>`}
     <div class="agenda-mobile">
       ${viewPicker('agenda-mobile-views')}
       <div class="agenda-today-row"><button class="secondary tiny" onclick="pickAgendaDay(parisToday())">Aujourd’hui</button></div>

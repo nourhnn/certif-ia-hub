@@ -299,3 +299,13 @@
  .scope-note-upload-drop{min-height:120px}
 }
 @media(prefers-reduced-motion:reduce){.scope-note-upload-drop{transition:none}}
+
+@media (max-width: 640px) {
+  .scope-trainer-root .scope-detailtitle {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .scope-trainer-root .scope-content > section { padding: 14px; }
+  .scope-trainer-root .scope-back-mobile { min-height: 44px; }
+}

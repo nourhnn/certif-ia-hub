@@ -21,6 +21,7 @@ function hubSearchEntries(){
     ['home','Vue d’ensemble','accueil tableau de bord'],
     ['planning','Planning global','agenda calendrier gestion des conflits'],
     ['staffing','Staffing assisté','affectations propositions à staffer'],
+    ['scoping-calls','Calls de cadrage','créneaux préparation compte rendu'],
     ['documents','Livrables & bilans','documents dossiers audit cadrage programme support'],
     ['formations','Formations','sessions'],
     ['trainers','Annuaire Formateurs','profils intervenants'],
@@ -30,6 +31,7 @@ function hubSearchEntries(){
     ['trainer-home','Accueil','mon espace'],
     ['trainer-missions','Mes missions','propositions sessions formations'],
     ['trainer-calendar','Mon agenda','calendrier planning disponibilités'],
+    ['trainer-scoping','Call de cadrage','créneaux confirmés compte rendu'],
     ['trainer-docs','Mes livrables','documents dossiers audit cadrage programme support'],
     ['trainer-profile','Mon profil','coordonnées']
   ];
@@ -144,11 +146,16 @@ function renderHubSearch(input){
     :entries.filter(entry=>entry.type==='Page'));
   const results=$('hub-search-results');
   const shown=matches.slice(0,20);
-  results.innerHTML=shown.map(entry=>`<li><button class="hub-search-result" type="button">
-    <span><strong>${esc(entry.title)}</strong>${entry.detail?`<small>${esc(entry.detail)}</small>`:''}</span>
-    <span class="badge purple">${esc(entry.type)}</span>
-  </button></li>`).join('');
-  results.querySelectorAll('button').forEach((button,i)=>button.addEventListener('click',()=>openHubSearchEntry(shown[i])));
+  const groups=new Map();
+  for(const entry of shown){
+    if(!groups.has(entry.type))groups.set(entry.type,[]);
+    groups.get(entry.type).push(entry);
+  }
+  results.innerHTML=[...groups].map(([type,entries])=>`<li class="hub-search-group">
+    <h3>${esc(type)}</h3><ul>${entries.map(entry=>`<li><button class="hub-search-result" type="button" data-result="${shown.indexOf(entry)}">
+      <span><strong>${esc(entry.title)}</strong>${entry.detail?`<small>${esc(entry.detail)}</small>`:''}</span>
+    </button></li>`).join('')}</ul></li>`).join('');
+  results.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>openHubSearchEntry(shown[Number(button.dataset.result)])));
   $('hub-search-status').textContent=!terms.length?'Accès rapides':!matches.length?'Aucun résultat.':matches.length>shown.length?`${shown.length} résultats affichés sur ${matches.length}. Affine ta recherche.`:`${matches.length} résultat${matches.length===1?'':'s'}`;
 }
 
