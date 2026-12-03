@@ -28,6 +28,11 @@
    <div class="mv3-card-bottom"><span>${taskLabel(a)}</span>
      <button type="button" class="mv3-link" onclick="${a.action}">${safe(a.button)} ${mobileIcon('chevron',15)}</button></div>
  </article>`;
+ function homeWeekPreview(trainer=false){
+   const id=trainer?'pd-trainer-preview':'pd-contact-preview';
+   return `<section class="pd-panel pd-week-panel"><header><h2>Cette semaine</h2></header>${proposalWeek(trainer)}</section>
+     <div id="${id}" aria-live="polite" aria-atomic="true">${trainer?proposalTrainerPreview():proposalContactPreview()}</div>`;
+ }
  function amoMobileHome(){
    const alerts = amoAlerts();
    const upcoming = upcomingAmo().slice(0,2);
@@ -35,7 +40,8 @@
    return `<div class="mv3-root mv3-home">
      <header class="mv3-heading"><span class="mv3-overline">ESPACE AMO · ${fmtDate(today,{day:'numeric',month:'long'})}</span>
        <h1>Bonjour<span class="mv3-accent">.</span></h1>
-       <p>L'essentiel pour aujourd'hui</p></header>
+       <button class="secondary tiny" onclick="go('planning')">${mobileIcon('calendar',16)} Ouvrir le planning</button></header>
+     ${homeWeekPreview()}
      <div class="mv3-section-heading"><h2>À traiter en priorité</h2><span class="mv3-count">${alerts.length}</span></div>
      <div class="mv3-stack">${alerts.slice(0,3).map(actionCard).join('') || '<div class="mv3-card mv3-empty">Tout est à jour pour le moment.</div>'}</div>
      ${alerts.length > 3 ? `<button class="mv3-see-all" onclick="go('mobile-tasks')">Voir les ${alerts.length - 3} autres actions ${mobileIcon('chevron',16)}</button>` : ''}
@@ -71,7 +77,8 @@
    return `<div class="mv3-root mv3-home">
      <header class="mv3-heading"><span class="mv3-overline">ESPACE FORMATEUR</span>
        <h1>Bonjour ${safe(trainer.name.split(' ')[0])}<span class="mv3-accent">.</span></h1>
-       <p>Ton espace, simplement</p></header>
+       <button class="secondary tiny" onclick="go('trainer-calendar')">${mobileIcon('calendar',16)} Mon agenda</button></header>
+     ${homeWeekPreview(true)}
      <div class="mv3-section-heading"><h2>À traiter</h2><span class="mv3-count">${proposals.length + docs.length}</span></div>
      <div class="mv3-stack">
        ${proposals.slice(0,2).map(p => {const s = sessionById(p.sessionId);return `<button class="mv3-card mv3-list-row" onclick="dashboardGo('trainer-missions','proposals')">

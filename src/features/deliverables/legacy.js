@@ -143,7 +143,13 @@ function prepareMissingDoc(id,key,sessionId,trainerId=null){
 }
 
 function requiresDepositNote(deliverable){
-  return deliverable.type!=='COMPLEMENT'||deliverable.noteOptional!==true;
+  return window.HubDomain.depositRequiresNote(docCategory(deliverable),deliverable.noteOptional);
+}
+
+function allowedDepositFormats(deliverable){
+  const type=docCategory(deliverable);
+  return type==='COMPLEMENT'&&deliverable.allowedFormats
+    ?deliverable.allowedFormats:window.HubDomain.depositFormats(type);
 }
 
 async function simulateUpload(id,internal=false){
@@ -157,7 +163,7 @@ async function simulateUpload(id,internal=false){
     log('Dérogation programme consignée',id);
   }
   const format=$('upload-format')?.value||'file';
-  const formats=d.allowedFormats??workflow.depositFormats(docCategory(d));
+  const formats=allowedDepositFormats(d);
   const note=$('upload-note')?.value.trim()||'';
   if((requiresDepositNote(d)&&!note)||note.length>2000)return flash('Ajoutez une note de dépôt (2 000 caractères maximum).');
   if(!formats.includes(format))return flash('Ce mode de dépôt n’est pas autorisé.');
@@ -187,7 +193,7 @@ async function simulateUpload(id,internal=false){
     return;
   }
   const status=workflow.depositStatus(docCategory(d),d.requiresReview);
-  d.versions.push({id:crypto.randomUUID(),number:d.versions.length+1,filename:binary?file.name:format==='link'?'Lien externe':'Dépôt texte',fileKey,format,note,link,text:format==='text'?text:undefined,uploader:internal?'amo':'formateur',author:internal?'amo':trainerId,status,at:new Date().toISOString()});
+  d.versions.push({id:crypto.randomUUID(),number:d.versions.length+1,filename:binary?file.name:format==='link'?'Lien externe':format==='note'?'Note de dépôt':'Dépôt texte',fileKey,format,note,link,text:format==='text'?text:undefined,uploader:internal?'amo':'formateur',author:internal?'amo':trainerId,status,at:new Date().toISOString()});
   d.status=status;
   recordReminderResolution();
   log('Livrable déposé',id);
@@ -260,7 +266,7 @@ function documentPreview(id){
     ${versions.map(v=>`<div class="line-item"><div class="grow"><strong>${esc(v.filename)}</strong><div class="item-sub">Version ${v.number} · ${esc(v.status)}</div>${v.note?`<p>${esc(v.note)}</p>`: ''}${v.text?`<p>${esc(v.text)}</p>`: ''}</div>${v.fileKey?`<div class="action-wrap">
       <button class="ghost tiny" onclick="downloadDocumentVersion('${d.id}',${v.number},true)">Ouvrir le fichier</button>
       <button class="secondary tiny" onclick="downloadDocumentVersion('${d.id}',${v.number})">${mobileIcon('download',16)} Télécharger</button>
-    </div>`:v.link?`<a class="text-link" href="${esc(window.HubDomain.safeDepositLink(v.link)||'#')}" target="_blank" rel="noopener noreferrer">Ouvrir le lien · droits à vérifier</a>`:v.text?'':'<span class="item-sub">Fichier de démonstration · téléchargement indisponible</span>'}</div>`).join('')||'<p class="empty">Aucune version déposée.</p>'}
+    </div>`:v.link?`<a class="text-link" href="${esc(window.HubDomain.safeDepositLink(v.link)||'#')}" target="_blank" rel="noopener noreferrer">Ouvrir le lien · droits à vérifier</a>`:v.text||v.format==='note'?'':'<span class="item-sub">Fichier de démonstration · téléchargement indisponible</span>'}</div>`).join('')||'<p class="empty">Aucune version déposée.</p>'}
     <div class="modal-actions">${!formateur&&latest&&!['Validé','Annulé'].includes(d.status)?`<button class="secondary" onclick="openModal('review','${d.id}')">Vérifier</button>`:''}
     ${!formateur&&d.status==='Validé'?`<button class="secondary" onclick="reopenDeliverable('${d.id}')">Autoriser une nouvelle version</button>`:''}
     ${!['Validé','Annulé'].includes(d.status)&&(!formateur||owner)?`<button class="primary" onclick="openModal('${formateur?'upload':'upload-internal'}','${d.id}')">${d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un fichier'}</button>`:''}</div>`);
@@ -334,13 +340,13 @@ function downloadBlob(blob,name){
 function uploadPanel(id,internal){
   const d=db.deliverables.find(x=>x.id===id);
   if(!d||['Validé','Annulé'].includes(d.status)||(!internal&&(state.role!=='formateur'||d.trainerId!==state.trainerId||d.owner!=='formateur'||!trainerCanReadDocument(d)))||(internal&&state.role!=='amo'))return '';
-  const formats=d.allowedFormats??window.HubDomain.depositFormats(docCategory(d));
+  const formats=allowedDepositFormats(d);
   const initialFormat=formats[0];
   const initialBinary=isBinaryDeposit(initialFormat);
   return modalBox(d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un livrable',esc(d.title),`
     ${internal&&docCategory(d)==='PROGRAMME'&&db.scoping?.calls?.['F'+d.formationId]?.noteStatus!=='validated'?`<p class="notice">Le compte rendu du cadrage reste à valider.</p>${d.programException?`<p>Dérogation : ${esc(d.programException.reason)}</p>`:`<label class="form-label">Justification de la dérogation<textarea class="field" id="program-exception" maxlength="2000"></textarea></label>`}`:''}
-    <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${formats.map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale'})[format]}</option>`).join('')}</select></label>
-    <label class="form-label" id="upload-content-field" ${initialBinary?'hidden':''}><span id="upload-content-label">${initialFormat==='link'?'Lien HTTPS':'Texte à déposer'}</span><textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
+    <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${formats.map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale',note:'Note seule'})[format]}</option>`).join('')}</select></label>
+    <label class="form-label" id="upload-content-field" ${!['link','text'].includes(initialFormat)?'hidden':''}><span id="upload-content-label">${initialFormat==='link'?'Lien HTTPS':'Texte à déposer'}</span><textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
     <label class="form-label">Note accompagnant le dépôt${requiresDepositNote(d)?'':' (facultative)'}<textarea class="field" id="upload-note" maxlength="2000" ${requiresDepositNote(d)?'required':''}></textarea></label>
     <div class="upload-drop" id="upload-drop" ${initialBinary?'':'hidden'} ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
       ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span id="upload-file-formats">${initialFormat==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG'}</span>
@@ -366,7 +372,7 @@ function depositFileAccept(format){
 function setDepositFormat(format){
   const binary=isBinaryDeposit(format);
   $('upload-drop').hidden=!binary;
-  $('upload-content-field').hidden=binary;
+  $('upload-content-field').hidden=!['link','text'].includes(format);
   $('upload-selection').hidden=!binary;
   $('upload-content-label').textContent=format==='link'?'Lien HTTPS':'Texte à déposer';
   $('upload-file-formats').textContent=format==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG';

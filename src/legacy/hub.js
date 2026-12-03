@@ -1,7 +1,7 @@
 'use strict';
 // Certif-IA Hub — maquette interactive HTML, reprise fidèle du prototype fourni.
 // Les données et toutes les actions restent fictives : aucune API, aucun envoi réel.
-const {DEMO_KEY,trainers,clients,formations,seedSessions,initialData,trainerDetails,clientDetails,missionRatings,proposedMatchingWeights,proposedReliabilityWeights,historyScenarios}=window.HubDemoData;
+const {DEMO_KEY,trainers,clients,formations,seedSessions,initialData,trainerDetails,clientDetails,missionRatings,proposedReliabilityWeights,historyScenarios}=window.HubDemoData;
 function initV17(){window.HubMigrations.initializeDemo({db,historyScenarios,seedSessions,initialData,feedbackDemoSources,parisToday,shiftDate,clone,save,sessionById,docCategory,documentDeadline,feedbackRecord,syncDocumentDeadlines});}
 function clientById(id){return window.HubQueries.byId(clients,id)}
 function assignedTrainersOfClient(id){return window.HubQueries.trainerIdsForClient(db.sessions,formations,db.assignments,id).map(trainerById).filter(Boolean)}
@@ -13,7 +13,7 @@ function linkSafe(...args){return window.HubComponents.linkSafe(...args)}
 function compatDetails(t,s){
  const skills=[...(t.skills||[]),...(t.verified||[]),...trainerProfileField(t.id).llm];
  const check=window.agendaV2Check?.(s,t.id,{sessionId:s.id});
- return window.HubDomain.compatibility({skills,topic:s.topic,trainerCity:t.city,sessionCity:s.city,missionCount:completedTrainerMissionCount(t.id),check,eligible:staffingAvailable(t,s)});
+ return window.HubDomain.compatibility({skills,topic:s.topic,trainerCity:t.city,sessionCity:s.city,satisfaction5:trainerFormationRating(t.id),check,eligible:staffingAvailable(t,s)});
 }
 const trainerBonusValue=window.HubDomain.trainerBonusValue;
 function reliabilityScore(t){

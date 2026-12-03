@@ -1,14 +1,16 @@
 import {applyBonus} from './kpi';
+import {validRating} from './ratings';
 type Part=[string,number|null,number];
 export interface AvailabilityCheck {state?:string;dated?:boolean}
-export function compatibility<T extends AvailabilityCheck|undefined>(input:{skills:readonly unknown[];topic:unknown;trainerCity?:string;sessionCity?:string;missionCount:number;check:T;eligible:boolean}){
+export function compatibility<T extends AvailabilityCheck|undefined>(input:{skills:readonly unknown[];topic:unknown;trainerCity?:string;sessionCity?:string;satisfaction5:number|null;check:T;eligible:boolean}){
  const normalize=(value:unknown)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
  const topic=normalize(input.topic),expertise=input.skills.filter(Boolean).map(normalize).filter(Boolean);
  const matches=!topic||!expertise.length?null:expertise.includes(topic)?40:expertise.some(skill=>skill.includes(topic)||topic.includes(skill))?30:10;
  const availability=input.check?.state==='busy'?0:input.check?.state==='verified'||input.check?.dated?30:null;
- const location=input.trainerCity&&input.sessionCity?(input.trainerCity===input.sessionCity?20:8):null;
- const experience=input.missionCount>=10?10:input.missionCount>=5?7:4;
- const parts:Part[]=[['Expertise et formation',matches,40],['Disponibilité connue',availability,30],['Zone géographique',location,20],['Expérience',experience,10]];
+ const location=input.trainerCity&&input.sessionCity?(input.trainerCity===input.sessionCity?15:6):null;
+ const rating=validRating(input.satisfaction5,5);
+ const satisfaction=rating===null?null:Math.round(rating*3);
+ const parts:Part[]=[['Expertise et formation',matches,40],['Disponibilité connue',availability,30],['Zone géographique',location,15],['Satisfaction formation',satisfaction,15]];
  const total=parts.every(([,value])=>value!==null)?parts.reduce((sum,[,value])=>sum+(value??0),0):null;
  return {total,eligible:input.eligible,parts,check:input.check,reasons:[matches===40?'Compétence adaptée au sujet':matches===30?'Compétence apparentée':'Expertise à vérifier']};
 }

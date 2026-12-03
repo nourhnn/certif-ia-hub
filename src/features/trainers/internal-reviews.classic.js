@@ -15,6 +15,7 @@ function trainerObservationPanel(id){
      ${related.length?`<label>Formation associée<select class="field" name="formation">
        <option value="">Aucune formation</option>${related.map(f=>`<option value="${esc(f.id)}">${esc(clientOf(f).name+' · '+f.title)}</option>`).join('')}
      </select></label>`:''}
+     <button class="secondary tiny" type="button" onclick="insertObservationMention(this.form)">Insérer @</button>
      <label>Pièce jointe facultative
        <input class="field" name="attachment" type="file" accept="${depositFileAccept('file')}" aria-describedby="observation-attachment-hint">
        <small id="observation-attachment-hint">PDF, Word, PowerPoint, Excel, PNG ou JPEG · 12 Mo maximum</small>
@@ -27,6 +28,17 @@ function trainerObservationPanel(id){
      <div class="modal-actions"><button class="secondary" type="button" onclick="closeModal()">Annuler</button>
        <button class="primary" type="submit">Enregistrer l’observation</button></div>
    </form>`);
+}
+
+function insertObservationMention(form){
+ const text=form.elements.namedItem('observation');
+ if(!text)return;
+ const start=text.selectionStart;
+ const end=text.selectionEnd;
+ const marker=start>0&&!/\s/.test(text.value[start-1])?' @':'@';
+ if(text.value.length-(end-start)+marker.length>text.maxLength)return;
+ text.setRangeText(marker,start,end,'end');
+ text.focus();
 }
 
 async function submitInternalReview(id,form){

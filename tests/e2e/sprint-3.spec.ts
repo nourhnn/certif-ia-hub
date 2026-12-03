@@ -291,7 +291,8 @@ test('the common photo deliverable appears in the global list and validates afte
   const dialog = page.getByRole('dialog');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0xkAAAAASUVORK5CYII=', 'base64');
   await dialog.locator('input[type=file]').setInputFiles({ name: 'photo-fictive.png', mimeType:'image/png', buffer:png });
-  await dialog.getByLabel('Note accompagnant le dépôt').fill('Image fictive de recette.');
+  await expect(dialog.getByLabel('Note accompagnant le dépôt (facultative)')).toBeVisible();
+  await expect(dialog.getByLabel('Mode de dépôt').locator('option')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Déposer le fichier' }).click();
   await expect(dialog.getByText('Validé', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Déposer un fichier' })).toHaveCount(0);

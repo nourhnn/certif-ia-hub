@@ -195,7 +195,11 @@ test('AMO observations persist with a private follow-up', async ({ page }) => {
   await page.getByRole('button', { name: 'Gestion interne' }).click();
   await page.getByRole('button', { name: 'Nouvelle observation' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nouvelle observation' });
-  await dialog.getByLabel('Observation', { exact: true }).fill('Observation AMO de recette locale.');
+  const observation = dialog.getByLabel('Observation', { exact: true });
+  await dialog.getByRole('button', { name: 'Insérer @' }).click();
+  await expect(observation).toBeFocused();
+  await expect(observation).toHaveValue('@');
+  await observation.fill('Observation AMO de recette locale.');
   await dialog.getByLabel('Pièce jointe facultative').setInputFiles({
     name: 'observation-recette.pdf',
     mimeType: 'application/pdf',
@@ -217,4 +221,22 @@ test('AMO observations persist with a private follow-up', async ({ page }) => {
   await expect(page.getByText('Observation AMO de recette locale.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Nouvelle observation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /observation-recette/ })).toHaveCount(0);
+});
+
+test('mobile home shows the week before priority actions in both roles', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('mobile'), 'Mobile layout only');
+  for (const [route, preview] of [
+    ['interne/home', 'pd-contact-preview'],
+    ['formateur/trainer-home', 'pd-trainer-preview'],
+  ]) {
+    await page.goto('/#/' + route);
+    const week = page.getByRole('group', { name: 'Jour de la semaine' });
+    await expect(week).toBeVisible();
+    await week.getByRole('button').first().click();
+    await expect(week.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#' + preview)).toBeVisible();
+    expect(await page.locator('#' + preview).evaluate(node =>
+      Boolean(node.compareDocumentPosition(document.querySelector('.mv3-section-heading')!) & Node.DOCUMENT_POSITION_FOLLOWING),
+    )).toBe(true);
+  }
 });

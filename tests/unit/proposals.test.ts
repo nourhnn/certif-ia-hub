@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parisInstant } from '../../src/domain/dates';
 import { isProposalExpired, proposalDeadline, proposalReminders, trainerProposals } from '../../src/domain/proposals';
-import { safeDepositLink, depositStatus } from '../../src/domain/deliverable-workflow';
+import { safeDepositLink, depositStatus, depositFormats, depositRequiresNote } from '../../src/domain/deliverable-workflow';
 import { scopingNoteReminders, scopingTiming } from '../../src/domain/scoping';
 
 const now = Date.parse('2026-03-01T10:00:00Z');
@@ -89,4 +89,14 @@ it('waits until a late call actually ends before reminding the owner', () => {
   expect(scopingNoteReminders(call, Date.parse('2026-03-29T17:30:00Z'))).toEqual({ trainer:true, amo:false });
   expect(scopingNoteReminders(call, Date.parse('2026-03-29T22:00:00Z'))).toEqual({ trainer:true, amo:true });
   expect(scopingNoteReminders({...call, noteStatus:'submitted'}, Date.parse('2026-03-29T22:00:00Z'))).toEqual({ trainer:false, amo:false });
+});
+
+it('preserves standard deposit rules and explicit complementary exceptions', () => {
+  expect(depositFormats('CADRAGE')).toContain('note');
+  expect(depositFormats('RETOUR')).toContain('note');
+  expect(depositFormats('PHOTOS')).toEqual(['file']);
+  expect(depositRequiresNote('PHOTOS')).toBe(false);
+  expect(depositRequiresNote('SUPPORT', true)).toBe(true);
+  expect(depositRequiresNote('COMPLEMENT')).toBe(true);
+  expect(depositRequiresNote('COMPLEMENT', true)).toBe(false);
 });

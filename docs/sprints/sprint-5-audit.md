@@ -42,3 +42,12 @@ Les règles standard par type restent à confirmer. La reprise couvre aussi les 
 ## Cinquième livraison
 
 Le composeur AMO accepte une pièce jointe par observation, avec les formats bureautiques et image du Hub et une limite de 12 Mo. Le fichier est conservé dans le navigateur et téléchargeable depuis l’historique de la fiche. Le téléchargement est contrôlé à l’ouverture et après la lecture du fichier. La recette vérifie le téléchargement après rechargement et l’absence de la pièce jointe côté Formateur sur les deux navigateurs. 131 tests Vitest, 55 scénarios Playwright et trois suites métier passent localement.
+
+## Sixième livraison et comparaison
+
+- Le barème de compatibilité suit l'arbitrage 40/30/15/15. La satisfaction est la note de formation moyenne des missions terminées. Une donnée absente laisse le total indisponible. Le contrôle humain de l'envoi reste en vigueur.
+- Le cadrage et le retour acceptent une note seule. Le support demande une note et un document, par fichier ou lien autorisé. Les photos demandent un fichier et la note est facultative. Les livrables complémentaires conservent leurs options. Les versions existantes et la validation AMO sont conservées.
+- Le raccourci de mention insère `@` au curseur, comme dans la maquette. La démonstration n'a pas d'annuaire interne pour résoudre une mention vers un compte et déclencher une notification.
+- Les accueils mobiles affichent la semaine et l'aperçu session ou mission avant les actions prioritaires, à partir des données existantes.
+- Comparaison de 19 écrans à 390 et 1440 px, en clair et sombre sous Chromium. Sur les 76 paires, les deux titres sont présents et aucun débordement horizontal de la page Hub n'a été mesuré. Les captures ciblées montrent des écarts de composition, dont la fiche Client à deux colonnes au lieu des onglets de la maquette. Les jeux de données diffèrent et le cadrage Formateur suit la règle de visibilité des rendez-vous confirmés du Hub.
+- Recette locale réussie. 133 tests Vitest, 56 scénarios Playwright et trois suites métier passent. Les deux scénarios ignorés correspondent aux contrôles propres à Chromium ou WebKit mobile. L'installation PWA et les gestes sur iPhone physique, ainsi que l'agenda connecté réel, restent à valider.
