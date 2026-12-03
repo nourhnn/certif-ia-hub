@@ -115,3 +115,7 @@ Run 46999223210 : Quality, audit, Operations et AMO réussis. Staffing atteint l
 ## Parité fournisseurs
 
 Extension des tests de parité aux huit repositories peuplés : snapshots, listes, identifiants présents/absents, lecture fraîche et isolation des mutations. Le fournisseur API clone désormais le snapshot reçu comme le fournisseur démo. Quatre nouveaux tests, total attendu 63. Contrat de lecture uniquement ; aucun backend réel connecté. CI requise.
+
+## Centralisation des KPI de notation
+
+Les fiches formateur, espace personnel, reporting mensuel et agrégats clients appellent désormais missionRatingMetrics, avec les mêmes filtres de missions terminées et visibilité publique qu'avant. Notes /10 et /5 indépendantes, repli formationNote5 préservé, zéro distinct de l'absence de mesure. Le libellé historique NPS /10 reste une moyenne de recommandation et non le NPS statistique. Quatre nouveaux tests, total attendu 67. Les KPI documentaires, gains et bonus ne sont pas migrés dans ce lot. CI requise.

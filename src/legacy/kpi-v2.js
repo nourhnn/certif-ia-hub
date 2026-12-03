@@ -1,32 +1,26 @@
 (function kpiV2Addon(){
   'use strict';
 
-  const valid5=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=5?v:null;
-  const average=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
   const text5=v=>v===null?'Non renseigné':reportNumber(v)+' /5';
   const sourceRating=id=>ratingForAssignment(db.assignments.find(a=>a.id===id));
-  const formation5=id=>valid5(sourceRating(id)?.formation5??sourceRating(id)?.formationNote5);
+  const metrics=(assignments,publicOnly=false)=>window.HubDomain.missionRatingMetrics(assignments.map(a=>sourceRating(a.id)),publicOnly);
   function trainerFormationMetric(id){
-    const values=completedTrainerAssignments(id)
-      .filter(a=>sourceRating(a.id)?.public===true)
-      .map(a=>formation5(a.id)).filter(Number.isFinite);
-    return {value:average(values),count:values.length};
+    return metrics(completedTrainerAssignments(id),true).formation;
   }
   function monthlyClientStats(r){
     return [...new Set(r.sessions.map(s=>formOf(s).clientId))].map(id=>{
       const sessions=r.sessions.filter(s=>formOf(s).clientId===id);
       const ids=new Set(sessions.map(s=>s.id));
       const assignments=r.assignments.filter(a=>ids.has(a.sessionId));
-      const nps=assignments.map(a=>sourceRating(a.id)?.nps).filter(v=>Number.isFinite(v)&&v>=0&&v<=10);
-      const notes=assignments.map(a=>formation5(a.id)).filter(Number.isFinite);
-      return {id,name:clientById(id)?.name||'Client',sessions:sessions.length,nps:average(nps),note:average(notes),npsCount:nps.length,noteCount:notes.length};
+      const {recommendation:nps,formation:note}=metrics(assignments);
+      return {id,name:clientById(id)?.name||'Client',sessions:sessions.length,nps:nps.value,note:note.value,npsCount:nps.count,noteCount:note.count};
     }).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
   }
   window.HubExtensions.monthlyReport.register(function(base){
     const r=base();
-    const notes=r.assignments.map(a=>formation5(a.id)).filter(Number.isFinite);
-    r.formationNote5=average(notes);
-    r.formationCount=notes.length;
+    const note=metrics(r.assignments).formation;
+    r.formationNote5=note.value;
+    r.formationCount=note.count;
     r.clientNotes=monthlyClientStats(r);
     return r;
   });

@@ -19,3 +19,13 @@ export function netPromoterScore(values:readonly unknown[]):number|null {
  if(!valid.length)return null;
  return 100*(valid.filter(v=>v>=9).length-valid.filter(v=>v<=6).length)/valid.length;
 }
+
+export interface RatingMetric { value:number|null; count:number }
+export interface RatingInput { nps?:unknown; formation5?:unknown; formationNote5?:unknown; public?:boolean }
+/** Caller supplies completed assignments only; preserve legacy fallback and visibility. */
+export function missionRatingMetrics(ratings:readonly (RatingInput|null|undefined)[], publicOnly=false):{recommendation:RatingMetric;formation:RatingMetric}{
+ const selected=ratings.filter(r=>r&&(!publicOnly||r.public===true));
+ const recommendation=selected.map(r=>validRating(r?.nps,10)).filter((v):v is number=>v!==null);
+ const formation=selected.map(r=>validRating(r?.formation5??r?.formationNote5,5)).filter((v):v is number=>v!==null);
+ return {recommendation:{value:ratingAverage(recommendation),count:recommendation.length},formation:{value:ratingAverage(formation),count:formation.length}};
+}

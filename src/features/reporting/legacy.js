@@ -55,7 +55,7 @@ function monthlyReportBase(){
   const assignments=db.assignments.filter(a=>ids.has(a.sessionId)&&['Confirmée','Réalisée'].includes(a.status));
   const proposals=db.proposals.filter(p=>ids.has(p.sessionId));
   const docs=db.deliverables.filter(d=>ids.has(d.sessionId));
-  const assessed=assignments.map(a=>validRating(ratingForAssignment(a)?.nps,10)).filter(Number.isFinite);
+  const assessed=window.HubDomain.missionRatingMetrics(assignments.map(a=>ratingForAssignment(a))).recommendation;
   const punctual=docs.filter(d=>d.dueDate&&d.versions[0]?.at);
   const onTime=punctual.filter(d=>d.versions[0].at.slice(0,10)<=d.dueDate).length;
   const cards=db.internalReviews.filter(r=>isActiveCarton(r)&&r.createdAt?.startsWith(month));
@@ -65,11 +65,11 @@ function monthlyReportBase(){
   const bonusByTrainer=[...bonusCounts].map(([id,count])=>({id,name:trainerById(id)?.name||'Formateur',count,points:count*trainerBonusValue})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'fr'));
   const trainersByMission=[...new Set(assignments.map(a=>a.trainerId))].map(id=>{
     const list=assignments.filter(a=>a.trainerId===id);
-    const scores=list.map(a=>validRating(ratingForAssignment(a)?.nps,10)).filter(Number.isFinite);
-    return {id,name:trainerById(id).name,count:list.length,done:list.filter(isCompletedAssignment).length,nps:scores.length?scores.reduce((sum,n)=>sum+n,0)/scores.length:null};
+    const scores=window.HubDomain.missionRatingMetrics(list.map(a=>ratingForAssignment(a))).recommendation;
+    return {id,name:trainerById(id).name,count:list.length,done:list.filter(isCompletedAssignment).length,nps:scores.value};
   }).sort((a,b)=>b.count-a.count);
   return {month,sessions,assignments,proposals,docs,onTime,punctual,preparation:preparationTiming(docs),cards,bonuses,bonusByTrainer,bonusPoints:bonuses.length*trainerBonusValue,trainersByMission,
-    nps:assessed.length?assessed.reduce((sum,n)=>sum+n,0)/assessed.length:null,npsCount:assessed.length,
+    nps:assessed.value,npsCount:assessed.count,
     participants:sessions.reduce((sum,s)=>sum+Number(s.people||0),0),
     staffed:sessions.filter(s=>openCount(s)===0).length,
     deposited:docs.filter(d=>d.versions.length).length};

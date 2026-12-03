@@ -52,7 +52,7 @@ function sessionEndDate(s){return window.HubDomain.sessionEndDate(s,seedSessions
 function ratingForAssignment(a,publicOnly=false){const r=isCompletedAssignment(a)?missionRatings[a.id]:null;return r&&(!publicOnly||r.public===true)?r:null;}
 function validRating(v,max){return window.HubDomain.validRating(v,max);}
 function ratingAverage(values){return window.HubDomain.ratingAverage(values);}
-function trainerFormationRating(id,publicOnly=false){return ratingAverage(completedTrainerAssignments(id).map(a=>{const r=ratingForAssignment(a,publicOnly);return validRating(r?.formation5??r?.formationNote5,5)}));}
+function trainerFormationRating(id,publicOnly=false){return window.HubDomain.missionRatingMetrics(completedTrainerAssignments(id).map(a=>ratingForAssignment(a)),publicOnly).formation.value;}
 function trainerSatisfaction(id){const v=trainerFormationRating(id,state.role==='formateur');return v===null?'—':reportNumber(v)+' / 5';}
 function completedTrainerMissionCount(id){return completedTrainerAssignments(id).length;}
 function gainsEstimate(t){const list=completedTrainerAssignments(t.id);let total=0;for(const a of list){const s=sessionById(a.sessionId),rate=a.dailyRate??t.rate,days=sessionDayCount(s);if(!Number.isFinite(rate)||rate<0||!Number.isFinite(days)||days<=0)return null;total+=rate*days;}return total;}
@@ -324,14 +324,11 @@ function breadcrumbs(pageTitle){
 }
 
 function trainerNpsValue(id){
-  return ratingAverage(completedTrainerAssignments(id).map(a=>validRating(ratingForAssignment(a)?.nps,10)));
+  return window.HubDomain.missionRatingMetrics(completedTrainerAssignments(id).map(a=>ratingForAssignment(a))).recommendation.value;
 }
 
 function personalNps(id){
- const scores=completedTrainerAssignments(id)
-   .map(a=>missionRatings[a.id]).filter(r=>r?.public===true)
-   .map(r=>r.nps).filter(value=>Number.isFinite(value)&&value>=0&&value<=10);
- return trainerNps(id,scores.length?scores.reduce((sum,value)=>sum+value,0)/scores.length:null);
+ return trainerNps(id,window.HubDomain.missionRatingMetrics(completedTrainerAssignments(id).map(a=>ratingForAssignment(a)),true).recommendation.value);
 }
 
 function trainerNps(id,value=trainerNpsValue(id)){
