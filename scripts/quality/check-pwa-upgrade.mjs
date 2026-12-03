@@ -74,10 +74,27 @@ try {
     }
   }
 
+  await upgraded.waitForFunction(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    return navigator.serviceWorker.controller?.state === 'activated' && !registration?.waiting;
+  });
+  const shell = await upgraded.evaluate(async () => {
+    const keys = await caches.keys();
+    const cache = await caches.open(keys.find((key) => key.startsWith('certifia-hub-build-')));
+    const html = await (await cache.match(location.origin + '/')).text();
+    return { keys, vite: html.includes('type="module"'), controller: navigator.serviceWorker.controller?.scriptURL };
+  });
+  assert.equal(shell.vite, true, JSON.stringify(shell));
+  await upgraded.close();
   await context.setOffline(true);
-  await upgraded.reload();
-  await upgraded.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
-  assert.equal(await upgraded.locator('#main-content').isVisible(), true);
+  const offline = await context.newPage();
+  const response = await offline.goto(origin + '/#/interne/home');
+  assert.equal(response?.fromServiceWorker(), true, 'Offline navigation comes from the service worker');
+  assert.ok((await response.text()).includes('type="module"'), 'Offline navigation serves the Vite shell');
+  await offline.waitForSelector('html[data-hub-ready=true]', { state: 'attached', timeout: 8000 });
+  assert.equal(await offline.locator('#main-content').isVisible(), true);
+  await offline.reload();
+  await offline.waitForSelector('html[data-hub-ready=true]', { state: 'attached', timeout: 8000 });
   console.log('V74 → build Vite, rotation du cache, stockage V1, thème, trois manifests et rechargement hors ligne : OK.');
 } finally {
   await browser?.close();

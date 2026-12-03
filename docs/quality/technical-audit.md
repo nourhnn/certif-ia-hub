@@ -1,28 +1,55 @@
-# Audit de clôture — sprint 2
+# Audit technique du sprint 2
 
-État constaté sur 1725b64 (3 décembre 2026). Main reste 59eae49. Preview uniquement.
+Références initiales du 3 décembre 2026 : production `59eae49`, branche de refactoring `f78751d`. Les contrôles sont exécutés dans un worktree indépendant de la copie de travail précédente.
 
-## Dépendances
+## Dépendances et build
 
-Dix dépendances directes de développement : Vite, TypeScript, @types/node, Vitest, ESLint, @eslint/js, typescript-eslint, Prettier, @playwright/test et playwright. Pas de dépendance npm de production déclarée. Node 22.x. Le double nom Playwright est intentionnel pour les scénarios historiques qui importent playwright directement. Le lockfile n'est pas encore versionné : risque de dérive transitive. Le job dependency-audit génère un lockfile et un rapport npm audit, bloque sur les vulnérabilités high/critical ou un résultat non interprétable. Le rapport doit être lu avant validation ; aucune affirmation d'absence de vulnérabilité à ce stade. Ne pas appliquer npm audit fix --force sans recette.
+| Dépendance directe | Fonction |
+|---|---|
+| vite | serveur de développement et compilation |
+| typescript, @types/node | typage de l’application, des outils et des tests |
+| vitest | suite unitaire |
+| eslint, @eslint/js, typescript-eslint | règles de maintenance et analyse statique |
+| prettier | formatage à la demande |
+| @playwright/test, playwright | runner navigateur et API importée directement par les suites QA |
 
-## Branches historiques
+Le lockfile npm v3 est versionné. `npm ci` et les trois jobs qui installent les dépendances utilisent cette résolution. L’audit du lockfile compte 194 dépendances de développement résolues, dont 53 optionnelles, et zéro vulnérabilité signalée à la date du contrôle. Le compteur npm « prod 1 » comprend le projet racine, sans dépendance d’exécution déclarée. `npm ls --all` détaille les liens, le lockfile couvre aussi les plateformes hors machine de recette.
 
-24 branches recensées : main (production), refactor/typescript-vite (migration), 16 feat/*, 5 fix/* et 1 release/* (22 historiques au total). Les anciennes branches sont conservées ; aucune suppression ni fusion sans validation. Vérifier la divergence et les PR ouvertes avant archivage. Les noms et têtes sont consultables dans GitHub.
+L’entrée HTML charge 15 feuilles dans l’ordre documenté, puis `src/main.ts` initialise les ponts TypeScript. `classic-scripts.ts` fixe l’ordre des scripts classiques, des primitives et fonctions de fonctionnalités jusqu’au premier rendu de `hub.js`, puis aux extensions Proposition, Agenda, KPI, Cadrage et Mobile. Vite écrit `dist/`, copie `public/` et les scripts classiques, et génère `sw.js` à partir de la sortie réelle. Vercel exécute la route de synthèse séparément de `dist/`. L’ancien double inventaire des scripts et le précache manuel sont supprimés.
 
-## Recette et dette
+## Cartographie des modules et globales
 
-- 59 tests unitaires et 8 smoke tests réussis sur bf0064b ; suite Operations réussie.
-- QA AMO : sélection de carte rendue ambiguë par du texte secondaire ; ciblage par titre exact. Staffing et offline restent à valider.
-- 9 avertissements ESLint connus ; formatage global et migration des scripts classiques non achevés.
-- Revoir le service worker et la comparaison visuelle V74 ; installation native non validée.
-- Les données de démonstration et les rôles côté navigateur ne garantissent pas la confidentialité réelle.
-- L'historique public doit être examiné pour d'éventuelles données personnelles ; la correction d'une fixture dans la branche ne purge pas les versions précédentes.
-- L'API de synthèse nécessite un audit d'authentification, d'autorisation, de limitation de débit et de gestion des secrets avant usage réel ; aucun secret ne doit être ajouté au dépôt.
-- Contrats de sources de vérité proposés ; pas de connexion réelle ni de persistance du moteur de synchronisation.
+Exécuter `node scripts/quality/module-inventory.mjs > qa-results/modules.json` depuis la racine après avoir créé `qa-results/`. Le rapport JSON comprend chaque import TypeScript local, les cycles trouvés et les noms classiques avec leurs déclarants et références candidates. Il couvre 37 modules TypeScript, zéro cycle statique identifié et 410 déclarations classiques distinctes. Les références classiques sont lexicales et peuvent inclure des homonymes, commentaires ou chaînes. Les appels dynamiques, les attributs inline et les extensions restent à contrôler lors de chaque retrait.
 
-## Résultats vérifiés
+| Pont | Responsabilité | Consommateurs à migrer |
+|---|---|---|
+| HubDomain | Dates, documents, staffing, KPI, métriques, cartons | Hub classique, fonctionnalités et extensions |
+| HubCore | État, routeur, navigation, événements, calendrier, thème et interaction de recherche | Hub classique et paramètres |
+| HubData | Fournisseur démo et diagnostics d’intégrité | Initialisation du Hub |
+| HubDemoData | Fixtures, données de scénario et identifiants historiques | Hub et parcours démo |
+| HubStorage | Persistance V1 et encodage | Initialisation, sauvegarde et réinitialisation |
+| HubQueries | Requêtes typées sur les listes | Hub et fonctionnalités |
+| HubMigrations | Amorçage et mise à niveau des données locales | Initialisation et réinitialisation |
+| HubComponents | HTML commun, icônes, menus, dialogues et shell | Hub et primitives classiques |
+| HubRender | Pipelines page et rendu | Hub et extensions qui les enveloppent |
+| HubExtensions | Pipelines agenda, navigation mobile et règles contextuelles | Hub, agenda et extensions mobile |
 
-Run 46998160470 : 59 tests unitaires, 9 tests navigateur réussis (dont rechargement hors ligne Chromium), 1 scénario WebKit offline ignoré. Run 46998447860 : audit npm en échec, 2 vulnérabilités critiques et 1 modérée. Les détails des dépendances et corrections sont nécessaires ; le job imprime désormais les noms, plages affectées et correctifs proposés avant de bloquer. Aucune mise à jour aveugle ni validation de sécurité.
+`trainerHome` change de fournisseur après l’initialisation de Proposition. `trainerSatisfaction` possède une implémentation antérieure dans AMO Phase 1 et une résolution active dans le Hub. Les deux doublons de déclaration sont conservés avec leur ordre documenté jusqu’à migration des consommateurs. Les relations classiques sont implicitement cycliques à l’exécution, car les renderers appellent des fonctions de l’application qui appellent ensuite les renderers. Les chargements restent déterministes et le graphe d’imports moderne est acyclique.
 
-Audit 46998638860 : vitest et tinypool critiques, @vitest/mocker modérée ; npm propose vitest 5.1.2 (migration majeure). Mise à niveau ciblée vers cette version exacte, sans npm audit fix --force. Compatibilité Node/Vite et résultat de l'audit à vérifier dans la CI ; aucun changement métier.
+## CSS, fichiers et assets
+
+La copie identique placée au début de `overrides/extra.css` est retirée et la source reste dans `responsive/base.css`. Le bundle Vite CSS garde la même empreinte, `index-DMceVGQX.css`. L’inventaire initial compte 78 déclarations `!important`, dont 43 dans `extra.css`, 12 dans Cadrage et 12 dans Atelier. La règle dupliquée de réduction du mouvement est consolidée. Les surcharges et tokens historiques restants sont chargés dans l’ordre historique. Modifier les surfaces, la navigation et les règles à spécificité élevée exige des preuves visuelles couvrant leurs états et leurs breakpoints.
+
+La racine ne porte plus de serveur local, worker source, dossiers de tests parallèles ou assets publics. Les PNG d’icônes contrôlés ont des contenus distincts. Les deux variantes d’icônes et leurs manifests sont référencés dynamiquement par les réglages. L’icône historique `certifia-icon.png` demeure publique pour les anciens consommateurs de l’URL. Le PDF de charte est référencé côté réglages et explicitement servi en téléchargement par Vercel. Il doit être traité comme un fichier distribué publiquement. Les autres suppressions de code restent limitées aux duplications démontrées. Voir [l’inventaire des branches](branch-audit.md).
+
+## Sécurité et conditions de publication
+
+- Une fixture client potentiellement réelle, repérée par son identifiant interne, a été anonymisée sur la branche de refactoring. La valeur précédente reste dans `main` V74 et dans l’historique accessible. Aucune valeur n’est reproduite dans ce rapport. Il faut vérifier l’exposition avec le responsable et décider du retrait des déploiements historiques après validation.
+- La recherche ciblée de clés Groq, jetons GitHub, clés d’accès AWS et blocs de clés privées dans les changements historiques n’a trouvé aucune correspondance. Aucun fichier `.env` suivi n’a été relevé. Cette vérification par signatures ne couvre pas toute forme de secret ou donnée personnelle.
+- Le serveur Vercel n’exporte pas la clé Groq au navigateur. La fonction refuse les méthodes autres que POST, vérifie le type JSON et l’origine si fournie, valide le jour et le texte, limite la taille et la durée de l’appel et renvoie des erreurs bornées. Les réponses utilisent `Cache-Control: no-store`. Le worker exclut `/api/`. Le code ne journalise pas le texte de la requête.
+- La vérification d’origine protège une partie des appels navigateur. L’endpoint ne dispose pas d’une identité serveur, d’une autorisation mission ni d’un quota Hub par acteur. Si une clé est configurée et que l’URL est accessible, l’endpoint peut engager des appels coûteux et faire traiter du texte par un prestataire externe. Les rôles simulés ne sont pas un contrôle d’accès. La protection de prévisualisation doit être inspectée séparément.
+- Avant promotion, décider entre une synthèse locale pour les démos publiques et un endpoint distant protégé par une identité, une autorisation métier et un quota résilient. Vérifier également l’accès aux anciens déploiements et les conditions de rétention fournisseur. La démonstration actuelle doit rester alimentée par du contenu fictif.
+
+## Corrélation avec la CI
+
+Le [run historique 47004379662](https://github.com/nourhnn/certif-ia-hub/actions/runs/47004379662) correspond à `f78751d`. Les cinq jobs qualité, Operations, AMO, Staffing et audit étaient verts. Voir le [bilan Sprint 2](../sprints/sprint-2-closure.md) pour les résultats sur le nouveau code.

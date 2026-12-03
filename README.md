@@ -1,42 +1,41 @@
-# Certif-IA Hub — migration V2 (branche de refactoring)
+# Certif-IA Hub
 
-Prototype PWA AMO / Formateur. La production V74 reste la référence jusqu'à validation de la recette et fusion explicite.
+PWA interne de démonstration pour les opérations Certif-IA et le portail Formateur. Le Hub couvre le staffing assisté, les formations, le cadrage client-first, les agendas, les livrables et le reporting. Les interactions de démonstration sont enregistrées dans le navigateur.
 
-## Installation
+## Démarrage
 
 Node.js 22 et npm.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Le serveur Vite affiche l'URL de développement. Pour les API locales simulées, lancer séparément `npm run dev:api`. Le proxy Vite cible le port 8787. Les connecteurs réels ne font pas partie de cette recette.
+`npm run dev:api` démarre le serveur local sur le port 8787, ciblé par le proxy Vite. La synthèse locale utilise Ollama avec `qwen2.5:3b`. Ce serveur peut également servir `dist/` après un build. Les écrans de démonstration fonctionnent sans Ollama.
 
-## Qualité et recette
+## Vérification
 
 ```bash
 npm run build
 npx playwright install chromium webkit
 npm run test:e2e
+npm audit
 ```
 
-Le build exécute TypeScript, ESLint et Vitest. Playwright démarre le serveur de prévisualisation du build sur le port 4173, puis contrôle Chromium desktop et WebKit mobile. Les scénarios historiques QA restent disponibles : voir qa/README.md. Les tests de navigateur ne sont pas inclus dans le build Vercel ; ils sont prévus dans le workflow GitHub Actions.
+`build` exécute TypeScript strict, ESLint et Vitest avant Vite. Les commandes `typecheck`, `lint`, `test`, `format:check` et `format` sont aussi disponibles séparément. Démarrer `npm run preview:qa` avant `npm run qa:operations`, `npm run qa:amo` et `npm run qa:staffing`. Voir la [recette métier](docs/quality/business-qa.md).
 
-## Architecture
+## Organisation
 
-- src/core : état, routage, navigation, rendu, événements et extensions
-- src/domain : types et règles métier
-- src/data : fixtures, migrations, stockage, requêtes
-- src/components : primitives réutilisables
-- src/features : modules fonctionnels en transition
-- src/styles : fondations, thème, layouts et styles fonctionnels
-- src/legacy : scripts classiques de compatibilité
+- `src/` contient l’application Vite, les modules TypeScript, les interfaces classiques en migration et les styles.
+- `public/` contient les ressources servies sous leurs URL historiques, dont les trois manifests.
+- `api/` et `server/` contiennent la fonction Vercel et les traitements de synthèse côté serveur.
+- `tests/` regroupe tests unitaires, Playwright et QA métier.
+- `scripts/` contient les outils de développement, de build et de recette.
 
-Voir docs/migration-typescript-vite.md et src/styles/README.md.
+Voir [l’architecture](ARCHITECTURE.md), les [consignes de contribution](AGENTS.md), les [contrats Data Ready](docs/integrations/integration-contracts.md) et le [bilan Sprint 2](docs/sprints/sprint-2-closure.md).
 
-## Limites et sécurité
+## Déploiement et limites
 
-Le rôle AMO/Formateur est une simulation locale, pas une authentification. Les workflows de relance et de staffing sont simulés. Les anciens commits et anciens déploiements ne sont pas purgés par cette migration. Ne pas injecter de données personnelles, clients réels, secrets ou documents privés dans les fixtures publiques. Les API et autorisations serveur restent à auditer avant mise en production réelle.
+Vercel construit `dist/` avec `npm run build` et garde la route `/api/retours-formateur/synthese`. Le worker est généré à la racine du build et enregistré uniquement dans le build de production. Les environnements Vercel et locaux ont chacun leur stockage navigateur.
 
-Les fichiers HTML autonomes historiques ne constituent plus le point d'entrée de cette branche. La validation visuelle et PWA native reste nécessaire.
+Les profils et permissions de la démonstration sont simulés. Le stockage navigateur contient les fixtures et les interactions locales. Utiliser des données fictives. Les futurs connecteurs Data Ready sont des contrats et des adaptateurs testés sans appel aux services externes. Le [rapport d’audit](docs/quality/technical-audit.md) précise les conditions d’usage de l’API de synthèse.

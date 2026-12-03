@@ -86,7 +86,7 @@ Contrats Proposal, Availability, TrainerFeedback, ExternalReference et BusinessS
 
 ## Sprint 2B — Contrats API et adaptateurs normalisés
 
-Matrice proposée des sources de vérité dans docs/integration-contracts.md. Cinq mappers typés HubSpot, Notion, Drive, Agenda et Typeform, sans appels externes. Le fournisseur API injecté implémente le même contrat de lecture que le fournisseur démo ; aucun endpoint ni authentification réelle. Sept tests supplémentaires couvrent le mapping, les échelles, la confidentialité des créneaux, les erreurs et l'interchangeabilité. Champs réels et décisions métier restent à valider. Aucun changement de l'interface.
+Matrice proposée des sources de vérité dans docs/integrations/integration-contracts.md. Cinq mappers typés HubSpot, Notion, Drive, Agenda et Typeform, sans appels externes. Le fournisseur API injecté implémente le même contrat de lecture que le fournisseur démo ; aucun endpoint ni authentification réelle. Sept tests supplémentaires couvrent le mapping, les échelles, la confidentialité des créneaux, les erreurs et l'interchangeabilité. Champs réels et décisions métier restent à valider. Aucun changement de l'interface.
 
 ## Sprint 2B — Rapprochement et reprises
 
@@ -98,7 +98,7 @@ Run 46997751985 : 59/59 tests unitaires, 8/8 smoke tests navigateur, Operations 
 
 ## Audit de clôture
 
-Inventaire des dépendances et des branches dans docs/technical-audit.md. Job CI npm audit avec génération du lockfile en artefact ; résultat à confirmer, lockfile pas encore versionné. QA AMO : ciblage de la carte par titre exact plutôt que texte de toute la carte. Aucune suppression de branche, production intacte.
+Inventaire des dépendances et des branches dans docs/quality/technical-audit.md. Job CI npm audit avec génération du lockfile en artefact ; résultat à confirmer, lockfile pas encore versionné. QA AMO : ciblage de la carte par titre exact plutôt que texte de toute la carte. Aucune suppression de branche, production intacte.
 
 Run 46998160470 : recette Quality réussie, dont PWA hors ligne Chromium. 59 tests unitaires et 9 tests navigateur réussis, WebKit offline exclu. Audit npm 46998447860 en échec (2 critiques, 1 modérée), diagnostic détaillé ajouté au job. Étape sécurité/dépendances reste ouverte.
 
