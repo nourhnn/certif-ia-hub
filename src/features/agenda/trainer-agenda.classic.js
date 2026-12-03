@@ -288,7 +288,7 @@
       if(!periods.has(slot.periodId))periods.set(slot.periodId,[]);
       periods.get(slot.periodId).push(slot);
     }
-    return `<section class="card av2-pane av2-availability">
+    return `<section class="av2-availability">
       <div class="av2-tabs av2-scope" role="group" aria-label="Appliquer les modifications">
         <button class="${habitual?'selected':''}" aria-pressed="${habitual}" onclick="setAvailabilityScope('habitual')">Chaque semaine</button>
         <button class="${habitual?'':'selected'}" aria-pressed="${!habitual}" onclick="setAvailabilityScope('week')">Cette semaine</button>
@@ -306,7 +306,7 @@
         const override=!habitual&&p.weeklyOverrides?.[date];
         return `<div class="av2-weekrow">
           <div class="av2-weekday"><strong>${label} ${habitual?'':`<time datetime="${date}">${fmtDate(date,{day:'numeric',month:'long'})}</time>`}</strong>
-          ${confirmed?'<small class="av2-muted">Mission confirmée</small>':blocked?'<small class="av2-muted">Période d’indisponibilité</small>':ranges.length?`<div class="av2-ranges">${ranges.map((slot,index)=>`<button class="av2-range" onclick="editAvailabilityRange('${date}',${index})">${esc(slot.start)} – ${esc(slot.end)}</button>`).join('')}<button class="av2-range-add" aria-label="Ajouter un créneau · ${label}" onclick="editAvailabilityRange('${date}',-1)">＋ Créneau</button></div>`:'<small class="av2-muted">Indisponible</small>'}
+          ${confirmed?'<small class="av2-muted">Mission confirmée</small>':blocked?'<small class="av2-muted">Période d’indisponibilité</small>':ranges.length?`<div class="av2-ranges">${ranges.map((slot,index)=>`<button class="av2-range" onclick="editAvailabilityRange('${date}',${index})">${esc(slot.start)} – ${esc(slot.end)}</button>`).join('')}<button class="av2-range-add" aria-label="Ajouter un créneau · ${label}" onclick="editAvailabilityRange('${date}',-1)">${mobileIcon('plus',13)} Créneau</button></div>`:'<small class="av2-muted">Indisponible</small>'}
           ${override&&!blocked&&!confirmed?'<small class="av2-muted">Modifié pour cette semaine</small>':''}
           </div>
           ${confirmed?badge('Confirmée'):`<label class="av2-switch"><input id="av2-week-${date}-on" type="checkbox" role="switch" aria-label="${label}" ${day.on&&!blocked?'checked':''} ${blocked?'disabled':''} onchange="toggleAvailabilityDay('${date}',this.checked)"><span></span></label>`}
@@ -316,14 +316,14 @@
       <div class="av2-periods">${[...periods.values()].map(days=>{
         days.sort((a,b)=>a.date.localeCompare(b.date));
         const first=days[0],last=days.at(-1),label=first.periodKind||'Indisponibilité';
-        return `<div class="av2-period"><span class="av2-period-icon">${mobileIcon('calendar',18)}</span><button class="av2-period-edit" onclick="editUnavailablePeriod('${esc(first.periodId)}')"><strong>${esc(label)}</strong><small>${first.date===last.date?fmtDate(first.date):'Du '+fmtDate(first.date)+' au '+fmtDate(last.date)+' · '+days.length+' jours'}${first.periodNote?' · '+esc(first.periodNote):''}</small></button><button class="secondary tiny" aria-label="Supprimer la période du ${fmtDate(first.date)}" onclick="deleteUnavailablePeriod('${esc(first.periodId)}')">${mobileIcon('trash',16)}</button></div>`;
+        return `<div class="av2-period"><span class="av2-period-icon">${mobileIcon('calendar',15)}</span><button class="av2-period-edit" onclick="editUnavailablePeriod('${esc(first.periodId)}')"><strong>${esc(label)}</strong><small>${first.date===last.date?'Le '+fmtDate(first.date,{weekday:'long',day:'numeric',month:'long'}):'Du '+fmtDate(first.date,{day:'numeric',month:'short'})+' au '+fmtDate(last.date,{day:'numeric',month:'short',year:'numeric'})+' · '+days.length+' jours'}${first.periodNote?' · '+esc(first.periodNote):''}</small></button><button class="av2-period-delete" aria-label="Supprimer la période du ${fmtDate(first.date)}" onclick="deleteUnavailablePeriod('${esc(first.periodId)}')">${mobileIcon('trash',15)}</button></div>`;
       }).join('')||'<p class="av2-muted">Aucune période déclarée.</p>'}</div>
-      <button class="secondary tiny" onclick="editUnavailablePeriod()">＋ Ajouter une période ou un jour off</button>
-      <details class="av2-spaced"><summary>Créneaux datés</summary>
+      <button class="av2-outline av2-outline-small" onclick="editUnavailablePeriod()">${mobileIcon('plus',14)} Ajouter une période ou un jour off</button>
+    </section>
+    <details class="av2-dated"><summary>Créneaux datés</summary>
       <label class="av2-month-field">Mois affiché<input class="field" type="month" value="${esc(month)}" onchange="if(this.value){state.availabilityMonth=this.value;render()}"></label>
       <button class="secondary tiny" onclick="agendaV2AddException()">Ajouter un créneau daté</button>
-      <div class="av2-exceptions">${slots.filter(slot=>!slot.periodId).map(slot=>`<div class="line-item"><button class="ghost grow" onclick="openCalendarEvent('${esc(slot.date)}','${esc(slot.id)}',true)"><strong>${fmtDate(slot.date)}</strong> <span class="item-sub">${esc(slot.start||'Journée entière')} ${slot.end?'– '+esc(slot.end):''}</span></button>${badge(slot.status)}<button class="secondary tiny" aria-label="Supprimer le créneau du ${fmtDate(slot.date)}" onclick="deleteAvailabilitySlot('${esc(slot.id)}')">${mobileIcon('close',16)}</button></div>`).join('')||'<p class="item-sub">Aucun créneau déclaré pour ce mois.</p>'}</div></details>
-    </section>`;
+      <div class="av2-exceptions">${slots.filter(slot=>!slot.periodId).map(slot=>`<div class="line-item"><button class="ghost grow" onclick="openCalendarEvent('${esc(slot.date)}','${esc(slot.id)}',true)"><strong>${fmtDate(slot.date)}</strong> <span class="item-sub">${esc(slot.start||'Journée entière')} ${slot.end?'– '+esc(slot.end):''}</span></button>${badge(slot.status)}<button class="secondary tiny" aria-label="Supprimer le créneau du ${fmtDate(slot.date)}" onclick="deleteAvailabilitySlot('${esc(slot.id)}')">${mobileIcon('close',16)}</button></div>`).join('')||'<p class="item-sub">Aucun créneau déclaré pour ce mois.</p>'}</div></details>`;
   }
   function v2Connections(){
     const profile=agendaProfile(state.trainerId);
@@ -340,7 +340,7 @@
     const tab=state.agendaV2Tab||'calendar';
     return `<div class="av2-root">
       <header class="av2-hero"><div><span class="av2-eyebrow">PORTAIL FORMATEUR · AGENDA</span><h1 class="headline">Mon <em>agenda.</em></h1><p>Vos missions confirmées, vos calls de cadrage et vos disponibilités. Une disponibilité non renseignée n’est jamais considérée comme disponible.</p></div>
-      <button class="secondary" onclick="agendaV2SetTab('${tab==='connections'?'calendar':'connections'}')">${mobileIcon('link',18)} Connecter Google Agenda</button></header>
+      <button class="av2-outline" onclick="agendaV2SetTab('${tab==='connections'?'calendar':'connections'}')">${mobileIcon('link',15)} Connecter Google Agenda</button></header>
       <div class="av2-tabs av2-main-tabs" role="tablist" aria-label="Sections de l'agenda">
         ${[['calendar','Calendrier'],['availability','Disponibilités']].map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===tab}" class="${key===tab?'selected':''}" onclick="agendaV2SetTab('${key}')">${label}</button>`).join('')}
       </div>
