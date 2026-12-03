@@ -18,3 +18,11 @@ Les rôles du Hub sont simulés. Les tests navigateur couvrent Chromium laptop e
 - Installation propre avec le lockfile sous Node 22. TypeScript, ESLint, 130 tests Vitest et build Vite réussis.
 - 51 scénarios Playwright réussis. Le scénario PWA hors connexion est réservé à Chromium et ignoré dans WebKit. Les tests ajoutés couvrent les filtres du planning dans les deux tons, le thème automatique et la recherche selon le rôle.
 - QA Operations, QA AMO et QA Staffing réussies sur le build local. Les parcours Formateur ont été contrôlés dans les deux tons de 320 à 1440 px. La QA Operations inclut les notifications, le staffing, les livrables et la confidentialité du profil.
+
+## Deuxième livraison
+
+- En Semaine et Jour, les événements sont placés sur une échelle commune. Les chevauchements occupent des couloirs distincts. Les créneaux très courts bénéficient d'une hauteur minimale de lecture. La liste chronologique reste disponible sur mobile.
+- Inter 4.1 est servie localement à partir de 901 px et précachée avec les autres ressources PWA. La licence SIL OFL est livrée avec la police. Sur mobile, le Hub conserve la police système.
+- Les onglets de la fiche Formateur défilent horizontalement et la sélection est soulignée. La recherche permet de parcourir les résultats avec les flèches et de revenir au champ.
+- Le dépôt présente dès l'ouverture les champs et les formats correspondant au premier mode autorisé. La note obligatoire par défaut et les validations du Sprint 3 restent en vigueur. Les exceptions par type restent à arbitrer.
+- Recette locale réussie. 131 tests Vitest, 51 scénarios Playwright et les suites Operations, AMO et Staffing passent. Le scénario hors connexion est réservé à Chromium.

@@ -42,14 +42,19 @@ test('keyboard focus stays in the settings dialog and returns to the opener', as
   await expect(settings).toBeFocused();
 });
 
-test('Atelier uses motion preferences and standard typography in both schemes', async ({ page }) => {
+test('Atelier uses motion preferences and standard typography in both schemes', async ({ page }, testInfo) => {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.goto('/#/interne/home');
     await page.evaluate(tone => localStorage.setItem('certifia-hub-theme', tone), colorScheme);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-hub-tone', colorScheme);
-    expect(await page.locator('body').evaluate(node => getComputedStyle(node).fontFamily)).toContain('system-ui');
+    const mobile = testInfo.project.name.includes('mobile');
+    const family = await page.locator('body').evaluate(node => getComputedStyle(node).fontFamily);
+    expect(family.startsWith(mobile ? 'system-ui' : 'Inter')).toBe(true);
+    if (!mobile) {
+      expect(await page.evaluate(async () => (await document.fonts.load('400 14px Inter')).length)).toBe(1);
+    }
     await page.getByRole('button', { name: 'Réglages' }).filter({ visible: true }).first().click();
     const modal = page.getByRole('dialog', { name: 'Réglages' });
     expect(await modal.evaluate(node => getComputedStyle(node).animationName)).toBe('none');
@@ -173,6 +178,10 @@ test('search groups permitted results after switching roles', async ({ page }) =
   await input.fill('Formateurs');
   await expect(search.getByRole('heading', { name: 'Page', exact: true })).toBeVisible();
   await expect(search.getByRole('button', { name: 'Annuaire Formateurs' })).toBeVisible();
+  await input.press('ArrowDown');
+  await expect(search.locator('.hub-search-result').first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(input).toBeFocused();
   await page.goto('/#/formateur/trainer-home');
   await trigger.click();
   await input.fill('Annuaire Formateurs');

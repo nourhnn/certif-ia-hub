@@ -9,7 +9,7 @@ function hubSearchPanel(){
     <input id="hub-search-query" class="field" type="search" aria-label="Rechercher dans le Hub" placeholder="Un nom, un document, une date…" autocomplete="off" oninput="renderHubSearch(this)" onkeydown="handleHubSearchKey(event)">
     <div id="hub-search-history"></div>
     <div id="hub-search-status" class="item-sub" role="status"></div>
-    <ul id="hub-search-results" class="hub-search-results"></ul>
+    <ul id="hub-search-results" class="hub-search-results" onkeydown="handleHubSearchResultKey(event)"></ul>
   </div>`);
 }
 
@@ -168,3 +168,13 @@ function handleHubSearchKey(event){
   else first.focus();
 }
 
+function handleHubSearchResultKey(event){
+  const buttons=[...$('hub-search-results').querySelectorAll('button')];
+  const index=buttons.indexOf(event.target);
+  if(index<0)return;
+  const target=event.key==='ArrowDown'?buttons[index+1]:
+    event.key==='ArrowUp'?(buttons[index-1]??$('hub-search-query')):null;
+  if(!target)return;
+  event.preventDefault();
+  target.focus();
+}

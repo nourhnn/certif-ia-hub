@@ -461,3 +461,19 @@
 .ops-agenda-details section { margin-block: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
 .ops-agenda-details ul { list-style: none; margin: 6px 0; padding: 0; }
 .ops-agenda-details li { padding: 5px 0; }
+
+.ops-profile .ops-profile-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 2px 3px 4px;
+}
+.ops-profile .ops-profile-tabs button {
+  flex: 0 0 auto;
+  border-radius: 0;
+  white-space: nowrap;
+}
+.ops-profile .ops-profile-tabs button[aria-pressed="true"] {
+  border-color: transparent;
+  border-bottom-color: var(--pd-accent, var(--purple));
+  color: var(--pd-accent, var(--purple));
+}

@@ -801,10 +801,32 @@ html[data-hub-appearance] :is(.primary,.mobile-dock-item.is-active .mobile-dock-
 .planning-filters summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 650; }
 .planning-filters summary span { color: var(--muted); font-weight: 400; margin-inline-start: 8px; }
 .planning-filters .agenda-option:has(input:disabled) { cursor: default; opacity: .7; }
-.planning-hours { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.planning-hours :is(th, td) { border: 1px solid var(--border); padding: 4px; vertical-align: top; }
-.planning-hours th:first-child { width: 65px; font-size: 11px; color: var(--muted); }
-.planning-hours td { height: 36px; }
+.planning-scroll { overflow-x: auto; }
+.planning-hours {
+  --planning-minute: 1.2px;
+  --planning-hour: calc(60 * var(--planning-minute));
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.planning-hours :is(th, td) { border: 1px solid var(--border); padding: 0; vertical-align: top; }
+.planning-hours th:first-child { font-size: 11px; color: var(--muted); }
+.planning-hour-labels { margin: 0; padding: 0; list-style: none; }
+.planning-hour-labels li { height: var(--planning-hour); padding: 5px 4px; }
+.planning-day {
+  position: relative;
+  height: calc(var(--planning-hour-count) * var(--planning-hour));
+  background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--planning-hour));
+}
+.planning-block {
+  position: absolute;
+  inset-block-start: calc(var(--planning-offset) * var(--planning-minute));
+  inset-inline-start: calc(var(--planning-lane) * 100% / var(--planning-lanes));
+  width: calc(100% / var(--planning-lanes));
+  height: calc(var(--planning-duration) * var(--planning-minute));
+  padding: 2px;
+}
+.planning-block .agenda-event { height: 100%; margin: 0; overflow: auto; }
 .agenda-shell .agenda-event { border-inline-start-color: var(--agenda-trainer-color, currentColor); }
 .agenda-availability { background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, currentColor 8%, transparent) 6px 8px) !important; }
 

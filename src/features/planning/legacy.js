@@ -80,15 +80,18 @@ function calendarUI(person){
     <div class="agenda-mobile-heading"><strong>${fullDay(day)}</strong>${addButton(day,view==='week')}</div>
     <div class="agenda-timeline">${dayEvents(day).map(e=>eventMarkup(e,true)).join('')||'<p class="empty">Aucun événement prévu.</p>'}</div></section>`;
   const timedGrid=()=>{
-    const entries=days.map(day=>dayEvents(day));
-    const timedHours=entries.flat().filter(e=>e.start&&e.end).map(e=>Number(e.start.slice(0,2))).filter(Number.isInteger);
-    const firstHour=Math.min(8,...timedHours);
-    const hours=Array.from({length:Math.max(18,...timedHours)-firstHour+1},(_,index)=>firstHour+index);
-    const row=(label,renderCell)=>`<tr><th scope="row">${label}</th>${entries.map(items=>`<td>${renderCell(items)}</td>`).join('')}</tr>`;
-    return `<table class="planning-hours agenda-desktop" aria-label="Planning horaire">
+    const {columns,firstHour,hourCount}=window.HubCore.buildPlanningTimeline(days.map(dayEvents));
+    const minWidth=60+columns.reduce((width,column)=>width+column.laneCount*96,0);
+    const hours=Array.from({length:hourCount},(_,index)=>String(firstHour+index).padStart(2,'0')+':00');
+    return `<div class="agenda-desktop planning-scroll" role="region" aria-label="Planning horaire" tabindex="0">
+      <table class="planning-hours" aria-label="Planning horaire" style="min-width:${minWidth}px;--planning-hour-count:${hourCount}">
+      <colgroup><col style="width:60px">${columns.map(({laneCount})=>`<col style="width:${laneCount*96}px">`).join('')}</colgroup>
       <thead><tr><th scope="col">Heure</th>${days.map(day=>`<th scope="col">${dayButton(day)}</th>`).join('')}</tr></thead>
-      <tbody>${row('Journée',items=>items.filter(e=>!e.start||!e.end).map(e=>eventMarkup(e)).join(''))}
-      ${hours.map(hour=>row(String(hour).padStart(2,'0')+':00',items=>items.filter(e=>e.start&&e.end&&Number(e.start.slice(0,2))===hour).map(e=>eventMarkup(e)).join(''))).join('')}</tbody></table>`;
+      <tbody>${columns.some(column=>column.untimed.length)?`<tr><th scope="row">Journée</th>${columns.map(({untimed})=>`<td>${untimed.map(e=>eventMarkup(e)).join('')}</td>`).join('')}</tr>`:''}
+      <tr><th scope="row"><ol class="planning-hour-labels">${hours.map(hour=>`<li>${hour}</li>`).join('')}</ol></th>
+      ${columns.map(({laneCount,placements})=>`<td><div class="planning-day" style="--planning-lanes:${laneCount}">
+        ${placements.map(({event,start,displayEnd,lane})=>`<div class="planning-block" style="--planning-offset:${start-firstHour*60};--planning-duration:${displayEnd-start};--planning-lane:${lane}">${eventMarkup(event)}</div>`).join('')}
+      </div></td>`).join('')}</tr></tbody></table></div>`;
   };
   const weeklyDays=weekDays.filter(day=>day===date||hasEvents(day));
   return `<div class="agenda-shell card">

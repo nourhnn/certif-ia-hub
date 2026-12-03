@@ -162,7 +162,7 @@ async function simulateUpload(id,internal=false){
   const link=format==='link'?workflow.safeDepositLink(text):null;
   if(format==='link'&&!link)return flash('Indiquez une URL HTTPS valide.');
   if(format==='text'&&(!text||text.length>12000))return flash('Saisissez un texte de 12 000 caractères maximum.');
-  const binary=['file','audio'].includes(format);
+  const binary=isBinaryDeposit(format);
   if(binary&&!validDepositFile(file,format))return flash('Choisissez un fichier autorisé de 12 Mo maximum.');
   const button=$('upload-submit');
   if(button?.disabled)return;
@@ -330,16 +330,19 @@ function downloadBlob(blob,name){
 function uploadPanel(id,internal){
   const d=db.deliverables.find(x=>x.id===id);
   if(!d||['Validé','Annulé'].includes(d.status)||(!internal&&(state.role!=='formateur'||d.trainerId!==state.trainerId||d.owner!=='formateur'||!trainerCanReadDocument(d)))||(internal&&state.role!=='amo'))return '';
+  const formats=d.allowedFormats??window.HubDomain.depositFormats(docCategory(d));
+  const initialFormat=formats[0];
+  const initialBinary=isBinaryDeposit(initialFormat);
   return modalBox(d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un livrable',esc(d.title),`
     ${internal&&docCategory(d)==='PROGRAMME'&&db.scoping?.calls?.['F'+d.formationId]?.noteStatus!=='validated'?`<p class="notice">Le compte rendu du cadrage reste à valider.</p>${d.programException?`<p>Dérogation : ${esc(d.programException.reason)}</p>`:`<label class="form-label">Justification de la dérogation<textarea class="field" id="program-exception" maxlength="2000"></textarea></label>`}`:''}
-    <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${(d.allowedFormats??window.HubDomain.depositFormats(docCategory(d))).map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale'})[format]}</option>`).join('')}</select></label>
-    <label class="form-label" id="upload-content-field" hidden>Lien HTTPS ou texte<textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
+    <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${formats.map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale'})[format]}</option>`).join('')}</select></label>
+    <label class="form-label" id="upload-content-field" ${initialBinary?'hidden':''}><span id="upload-content-label">${initialFormat==='link'?'Lien HTTPS':'Texte à déposer'}</span><textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
     <label class="form-label">Note accompagnant le dépôt<textarea class="field" id="upload-note" maxlength="2000" required></textarea></label>
-    <div class="upload-drop" id="upload-drop" ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
-      ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span>PDF, Word, PowerPoint, Excel, PNG ou JPEG</span>
-      <label for="upload-file" class="secondary tiny">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xlsx,.png,.jpg,.jpeg" onchange="selectUploadFile(this.files[0])">
-    </div><div id="upload-selection" class="upload-selection" role="status">Aucun fichier sélectionné</div>
-    <div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button id="upload-submit" class="primary" disabled onclick="simulateUpload('${d.id}',${internal})">Déposer le fichier</button></div>`);
+    <div class="upload-drop" id="upload-drop" ${initialBinary?'':'hidden'} ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
+      ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span id="upload-file-formats">${initialFormat==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG'}</span>
+      <label for="upload-file" class="secondary tiny">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept="${depositFileAccept(initialFormat)}" onchange="selectUploadFile(this.files[0])">
+    </div><div id="upload-selection" ${initialBinary?'':'hidden'} class="upload-selection" role="status">Aucun fichier sélectionné</div>
+    <div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button id="upload-submit" class="primary" ${initialBinary?'disabled':''} onclick="simulateUpload('${d.id}',${internal})">${initialFormat==='file'?'Déposer le fichier':'Déposer'}</button></div>`);
 }
 
 function validDepositFile(file,format){
@@ -348,13 +351,26 @@ function validDepositFile(file,format){
     : /\.(pdf|docx?|pptx?|xlsx|png|jpe?g)$/i.test(file.name)));
 }
 
+function isBinaryDeposit(format){
+  return format==='file'||format==='audio';
+}
+
+function depositFileAccept(format){
+  return format==='audio'?'audio/*':'.pdf,.doc,.docx,.ppt,.pptx,.xlsx,.png,.jpg,.jpeg';
+}
+
 function setDepositFormat(format){
-  const binary=format==='file'||format==='audio';
+  const binary=isBinaryDeposit(format);
   $('upload-drop').hidden=!binary;
   $('upload-content-field').hidden=binary;
-  $('upload-file').accept=format==='audio'?'audio/*':'.pdf,.doc,.docx,.ppt,.pptx,.xlsx,.png,.jpg,.jpeg';
+  $('upload-selection').hidden=!binary;
+  $('upload-content-label').textContent=format==='link'?'Lien HTTPS':'Texte à déposer';
+  $('upload-file-formats').textContent=format==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG';
+  $('upload-file').value='';
+  $('upload-file').accept=depositFileAccept(format);
   selectUploadFile(null);
   $('upload-submit').disabled=binary;
+  $('upload-submit').textContent=format==='file'?'Déposer le fichier':'Déposer';
 }
 
 function selectUploadFile(file){
