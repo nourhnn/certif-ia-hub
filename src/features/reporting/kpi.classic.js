@@ -61,7 +61,6 @@
   function decorateMonthly(){
     const r=monthlyReport();
     const cards=document.querySelector('.cards');
-    if(cards)cards.insertAdjacentHTML('beforeend',metric('Note de formation /5',text5(r.formationNote5),r.formationCount+' évaluation(s) renseignée(s)'));
     const panel=document.createElement('section');
     panel.className='card hub-v2-monthly-clients';
     const heading=document.createElement('h3');

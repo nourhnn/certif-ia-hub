@@ -77,3 +77,7 @@ Les deux fiches ont été comparées à la maquette à 390 et 1440 px, en clair 
 - La fiche Formateur sépare les notes AMO dans un onglet. Le profil du portail Formateur reprend la structure de la maquette avec l’identité, les coordonnées, la présentation et les expertises à gauche, puis les indicateurs et les évaluations communicables à droite. Les droits d’affichage et les actions d’édition restent ceux du Hub.
 - Le cadre général adopte la largeur de sidebar, le fond du bandeau desktop, les marges et les titres colorés du prototype.
 - 133 tests unitaires, 62 scénarios Playwright et les trois suites métier passent localement. Le contrôle automatisé couvre 76 paires sur 19 écrans, sans débordement horizontal constaté. Le contrôle de géométrie ne vaut pas validation visuelle exhaustive. Les compositions propres au Staffing et au Monthly, les variantes de modales et les états secondaires restent à valider contre le prototype.
+
+## Monthly AMO
+
+Le Monthly reprend les quatre indicateurs du prototype et les barres hebdomadaires. Les valeurs sont calculées sur la période choisie, à partir des sessions réalisées, des évaluations et des dépôts datés. Une période sans session affiche un état vide. Les exports et tableaux métier restent disponibles. La recette vérifie une période avec et sans sessions. 133 tests unitaires, 64 scénarios Playwright et trois suites métier passent localement.

@@ -299,3 +299,14 @@ test('mobile directories open client and trainer fiches from alphabetical contac
     await expect(page.locator('.fiche-sheet-header h1')).toHaveText(name);
   }
 });
+
+test('Monthly draws weekly bars only for recorded completed sessions', async ({ page }) => {
+  await page.goto('/#/interne/reporting');
+  await page.getByLabel('Période').fill('2026-11');
+  const chart = page.getByRole('list', { name: 'Sessions réalisées par semaine' });
+  await expect(chart).toBeVisible();
+  expect(await chart.getByRole('listitem').count()).toBeGreaterThan(0);
+  await page.getByLabel('Période').fill('2099-12');
+  await expect(chart).toHaveCount(0);
+  await expect(page.getByText('Aucune session réalisée sur cette période.')).toBeVisible();
+});
