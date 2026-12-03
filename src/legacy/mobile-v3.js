@@ -101,6 +101,7 @@
 
  window.HubExtensions.mobileMoreSheet.register(function(base){
    if(!state.mobileMore)return '';
+   if(state.role==='amo')return hubAmoMoreSheet();
    const trainer=state.role==='formateur';
    const choices=trainer
      ?[['trainer-tasks','list','À faire','Actions et échéances'],['trainer-profile','profile','Profil','Mon profil formateur']]

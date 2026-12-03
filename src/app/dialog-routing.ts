@@ -34,6 +34,7 @@ const sharedKinds = [
   'client-presentation-message',
   'hub-search',
   'hub-settings',
+  'hub-terms',
   'trainer-feedback',
   'document-preview',
   'availability',

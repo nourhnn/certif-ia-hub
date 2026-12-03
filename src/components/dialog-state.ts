@@ -29,6 +29,7 @@ const dialogLabels: Readonly<Record<string, string>> = {
   'document-preview': 'Détail du document',
   'google-calendar': 'Connexion Google Agenda',
   'hub-settings': 'Réglages',
+  'hub-terms': 'Conditions d’utilisation',
 };
 
 export function renderDialog(kind: string, content: string, operational: boolean): string {
@@ -36,7 +37,8 @@ export function renderDialog(kind: string, content: string, operational: boolean
   const composer = kind === 'trainer-observation';
   const fullScreen = composer || kind === 'hub-search';
   const size = fullScreen ? 'dialog-full' : 'dialog-sheet';
-  const close = composer ? '' : '<button type="button" class="modal-close" aria-label="Fermer" onclick="closeModal()">Fermer</button>';
-  const handle = fullScreen ? '' : '<div class="dialog-grip" aria-hidden="true"></div>';
-  return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${operational ? 'ops-modal' : ''} ${size}${composer ? ' dialog-composer' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">${handle}${close}${content}</div></div>`;
+  const referenceSheet = kind === 'hub-settings' || kind === 'hub-terms';
+  const close = composer || referenceSheet ? '' : '<button type="button" class="modal-close" aria-label="Fermer" onclick="closeModal()">Fermer</button>';
+  const handle = fullScreen || referenceSheet ? '' : '<div class="dialog-grip" aria-hidden="true"></div>';
+  return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${operational ? 'ops-modal' : ''} ${size}${composer ? ' dialog-composer' : ''}${referenceSheet ? ' reference-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">${handle}${close}${content}</div></div>`;
 }

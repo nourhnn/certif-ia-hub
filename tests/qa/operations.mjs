@@ -42,9 +42,14 @@ async function run(name, test, viewport={width:390,height:844}) {
 }
 
 async function chooseRole(page, target) {
-  if(target==='amo') return page.getByLabel('Changer de profil démo').selectOption('amo');
-  await button(page,'Plus').click();
-  await page.getByLabel('Changer de profil démo').selectOption('trainer-'+target);
+  await button(page,'Réglages').first().click();
+  const settings=page.getByRole('dialog',{name:'Réglages',exact:true});
+  if(target==='amo'){
+    await button(settings,'AMO / Espace interne').click();
+    await page.waitForURL('**/#/interne/home');
+    return;
+  }
+  await settings.locator(`button[onclick="setRole('trainer-${target}')"]`).click();
   await page.waitForURL('**/#/formateur/trainer-home');
 }
 

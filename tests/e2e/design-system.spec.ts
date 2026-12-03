@@ -20,7 +20,7 @@ test('route, details, browser history and refresh keep a single current item', a
   if (mobile) {
     await menu.getByRole('button', { name: 'Livrables' }).click();
     await expect(current).toHaveText(/Livrables/);
-    await page.getByRole('button', { name: 'Profil et options' }).click();
+    await page.getByRole('button', { name: 'Réglages' }).filter({ visible: true }).click();
     await expect(current).toHaveCount(1);
     await expect(page.getByRole('dialog')).toBeVisible();
   }
