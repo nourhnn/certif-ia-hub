@@ -1,6 +1,6 @@
 # Recette Atelier V2
 
-37 contrôles réussis sur 60. 23 contrôles restent à vérifier au niveau demandé. Les résultats partiels figurent dans les preuves.
+38 contrôles réussis sur 60. 22 contrôles restent à vérifier au niveau demandé. Les résultats partiels figurent dans les preuves.
 
 | ID | Précondition et action | Attendu | Résultat | Preuve ou limite |
 | --- | --- | --- | --- | --- |
@@ -11,7 +11,7 @@
 | 05 | Retour depuis une fiche | Cadrage de nouveau actif | OK | E2E navigation |
 | 06 | Actualiser le cadrage | Une entrée active | OK | E2E navigation |
 | 07 | Ouvrir Plus sur mobile | Seul Plus est sélectionné | OK | E2E WebKit |
-| 08 | Tabuler dans le menu | Contour visible | À vérifier | Focus Réglages testé, menu à vérifier |
+| 08 | Placer le focus clavier dans le menu | Contour visible | OK | E2E Chromium et WebKit |
 | 09 | Parcourir les en-têtes AMO | Grammaire visuelle commune | À vérifier | Captures disponibles |
 | 10 | Parcourir les en-têtes Formateur | Grammaire visuelle commune | À vérifier | Captures disponibles |
 | 11 | Changer les données affichées | Contexte calculé | À vérifier | Couverture des titres incomplète |
@@ -59,7 +59,7 @@
 | 53 | Chercher les boutons iconographiques | Noms accessibles | À vérifier | Réglages, Plus et fermeture vérifiés |
 | 54 | Activer reduced motion | Animation de dialogue neutralisée | OK | E2E typographie et mouvement |
 | 55 | Mesurer les cibles au tactile | 44 × 44 px sur contrôles prioritaires | À vérifier | Objectif CSS, mesures exhaustives en attente |
-| 56 | Mesurer la largeur à 320–1440 px, 2 thèmes | Aucun débordement de page sur les routes capturées | OK | 156 captures, Monthly 768 inclus |
+| 56 | Mesurer la largeur à 320–1440 px, 2 thèmes | Aucun débordement de page sur les routes capturées | OK | 168 routes capturées, Monthly 768 inclus |
 | 57 | Exécuter le parcours staffing existant | Autorisation et affectation préservées | OK | QA Operations et Staffing |
 | 58 | Exécuter le cadrage existant | Créneaux et sélection client préservés | OK | QA Staffing |
 | 59 | Exécuter dépôt, revue et réouverture | Cycle du document préservé | OK | E2E Sprint 3 |

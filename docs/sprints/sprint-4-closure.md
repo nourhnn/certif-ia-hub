@@ -17,9 +17,9 @@ Consulter [les 14 décisions et le catalogue](../architecture/design-system-v2.m
 
 La référence passe 119 tests unitaires, 33 Playwright et les trois suites métier. Le candidat passe 130 unitaires, 41 Playwright et les trois suites métier locales. Un scénario hors ligne est réservé à Chromium. Les tests WebKit utilisent l’émulation iPhone.
 
-Les captures locales avant/après couvrent 156 vues par version aux six largeurs, dans les deux tons, sur 13 routes. Six doubles sélections sont observées dans la référence et aucune sur le candidat. Le débordement Monthly à 768 px mesuré à 210 px dans la référence n’apparaît plus. Les captures restent dans `qa-results/sprint-4`, exclu de Git. Le script `scripts/quality/capture-design-system.mjs` permet de les régénérer.
+Les captures locales avant/après couvrent 168 vues et 24 captures des réglages par version aux six largeurs, dans les deux tons, sur 14 routes. Six doubles sélections sont observées dans la référence et aucune sur le candidat. Le débordement Monthly à 768 px mesuré à 210 px dans la référence n’apparaît plus. Les captures restent dans `qa-results/sprint-4`, exclu de Git. Le script `scripts/quality/capture-design-system.mjs` permet de les régénérer.
 
-Le bundle CSS compressé passe de 37,44 à 38,75 kB et le JavaScript de 19,12 à 20,28 kB. La médiane locale jusqu’au contenu visible passe de 22 à 24 ms. C’est une mesure exploratoire sur serveur local et navigation hash, sans conclusion de performance en production. Aucune dépendance ajoutée.
+Le bundle CSS compressé passe de 37,44 à 38,75 kB et le JavaScript de 19,12 à 20,28 kB. La médiane locale jusqu’au contenu visible passe de 21 à 23 ms. C’est une mesure exploratoire sur serveur local et navigation hash, sans conclusion de performance en production. Aucune dépendance ajoutée.
 
 ## Points ouverts
 

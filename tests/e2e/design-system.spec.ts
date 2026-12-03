@@ -80,3 +80,31 @@ test('semantic badge palettes meet normal-text contrast in both themes', async (
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test('visible navigation focus, reporting label and input focus follow Atelier tokens', async ({ page }, testInfo) => {
+  await page.goto('/#/interne/home');
+  const menu = page.locator(testInfo.project.name.includes('mobile') ? '.mobile-dock' : '.sidebar .nav');
+  const active = menu.locator('[aria-current=page]');
+  await active.focus();
+  await expect(active).toBeFocused();
+  expect(await active.evaluate(node => getComputedStyle(node).outlineWidth)).toBe('2px');
+  await page.goto('/#/interne/reporting');
+  const field = page.getByLabel('Période');
+  await expect(page.locator('label[for=report-month]')).toBeVisible();
+  expect(await field.evaluate(node => (node as HTMLInputElement).labels?.[0]?.textContent)).toBe('Période');
+  await field.focus();
+  await expect(field).toBeFocused();
+  expect(await field.evaluate(node => getComputedStyle(node).outlineWidth)).toBe('2px');
+});
+
+test('Monthly fits 768px and leaves its data tables in the document', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  for (const theme of ['light', 'dark']) {
+    await page.goto('/#/interne/reporting');
+    await page.evaluate(tone => localStorage.setItem('certifia-hub-theme', tone), theme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-hub-tone', theme);
+    await expect(page.locator('.monthly-report-table').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
+  }
+});

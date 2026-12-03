@@ -586,7 +586,8 @@
 }
 :root[data-proposal][data-hub-tone] :is(button.primary,button.secondary,button.ghost,button.danger):active:not(:disabled) { transform: scale(.98); }
 :root[data-proposal][data-hub-tone] :is(button,input,textarea,select):disabled { opacity: .63; cursor: not-allowed; }
-:root[data-proposal][data-hub-tone] :is(button,a,summary,input,textarea,select):focus-visible {
+:root[data-proposal][data-hub-tone] :is(button,a,summary,input,textarea,select):focus-visible,
+:root[data-proposal][data-hub-tone] :is(.field,.role-select):focus {
   outline: 2px solid var(--ds-focus);
   outline-offset: 3px;
 }
