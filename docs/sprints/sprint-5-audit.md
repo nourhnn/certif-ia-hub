@@ -51,3 +51,9 @@ Le composeur AMO accepte une pièce jointe par observation, avec les formats bur
 - Les accueils mobiles affichent la semaine et l'aperçu session ou mission avant les actions prioritaires, à partir des données existantes.
 - Comparaison de 19 écrans à 390 et 1440 px, en clair et sombre sous Chromium. Sur les 76 paires, les deux titres sont présents et aucun débordement horizontal de la page Hub n'a été mesuré. Les captures ciblées montrent des écarts de composition, dont la fiche Client à deux colonnes au lieu des onglets de la maquette. Les jeux de données diffèrent et le cadrage Formateur suit la règle de visibilité des rendez-vous confirmés du Hub.
 - Recette locale réussie. 133 tests Vitest, 56 scénarios Playwright et trois suites métier passent. Les deux scénarios ignorés correspondent aux contrôles propres à Chromium ou WebKit mobile. L'installation PWA et les gestes sur iPhone physique, ainsi que l'agenda connecté réel, restent à valider.
+
+## Candidat de publication
+
+La fiche Client reprend l’organisation en onglets de la maquette. Formations conserve ses filtres et l’équipe mobilisée. Interlocuteurs, Documents, Notes et Entreprise s’appuient sur les données du Hub. L’onglet Notes présente les observations AMO déjà rattachées aux formations du client.
+
+La recette finale locale passe avec 133 tests unitaires, 58 scénarios Playwright et les trois suites métier. La mise à niveau PWA depuis la version de production V74 a été vérifiée sur une même origine, y compris le stockage V1, le thème, la rotation du cache, les trois manifests et le rechargement hors ligne. Les rôles restent simulés. Les connecteurs et mentions nominatives sont reportés. La vérification sur iPhone physique reste à effectuer.

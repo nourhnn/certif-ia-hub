@@ -240,3 +240,16 @@ test('mobile home shows the week before priority actions in both roles', async (
     )).toBe(true);
   }
 });
+
+test('client fiche switches sections in place', async ({ page }) => {
+  await page.goto('/#/interne/client-detail/C1');
+  const sections = page.getByRole('group', { name: 'Sections de la fiche client' });
+  await expect(sections.getByRole('button', { name: 'Formations' })).toHaveAttribute('aria-pressed', 'true');
+  await sections.getByRole('button', { name: 'Documents' }).click();
+  await expect(sections.getByRole('button', { name: 'Documents' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
+  await sections.getByRole('button', { name: 'Entreprise' }).click();
+  await expect(page.getByRole('heading', { name: 'Informations sur l’entreprise' })).toBeVisible();
+  await sections.getByRole('button', { name: 'Formations' }).click();
+  await expect(page.getByRole('group', { name: 'Filtrer les formations du client' })).toBeVisible();
+});

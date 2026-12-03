@@ -41,7 +41,7 @@
     return s.status==='Réalisée'||s.date<today?'past':'upcoming';
   }
   function decorateClient(){
-    const card=document.querySelector('.client-dashboard > section.card');
+    const card=document.querySelector('.client-dashboard > section.card[data-client-section="formations"]');
     if(!card)return;
     const period=state.clientSessionPeriod||'all';
     const group=document.createElement('div');
