@@ -37,3 +37,7 @@ Le module sync.ts propose un rapprochement sans effet réseau ni écriture persi
 Avant un usage réel, stocker atomiquement les données, conflits, rejets détaillés et curseurs ; résoudre les références métier ; sécuriser les accès ; définir suppressions et réconciliations manuelles ; ajouter un journal persistant, les limites de pagination globales et les tests avec les véritables fournisseurs. Pas de synchronisation automatique active.
 
 Les fonctions de KPI distinguent moyenne recommandation /10, satisfaction /5 et NPS statistique. Le libellé et les calculs historiques de l'interface ne sont pas modifiés tant que la définition métier n'est pas validée.
+
+## Validation des entrées normalisées
+
+Les cinq mappers projettent explicitement les champs autorisés ; les champs supplémentaires ne sont pas propagés. Contrôles de types, valeurs d'énumération, dates calendaires et horodatages avec fuseau explicite. Les entrées invalides produisent une erreur typée sans reprendre le contenu source. Cette validation ne remplace ni la vérification des schémas réels ni les permissions serveur.

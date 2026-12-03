@@ -123,3 +123,5 @@ Les fiches formateur, espace personnel, reporting mensuel et agrégats clients a
 ## KPI opérationnels
 
 Extraction dans domain/kpi.ts des gains estimés, points de bonus et plafond individuel, ponctualité premier/dernier/tout dépôt et préparation par catégorie. Les divergences historiques de dénominateur et date UTC/Paris sont maintenues explicitement en attendant décision métier. Cinq nouveaux tests (72 attendus). CI requise ; production inchangée.
+
+Validation des cinq mappers normalisés : projection explicite, dates strictes, types et énumérations. Six tests supplémentaires (78 attendus). Aucun connecteur réel activé. CI requise.
