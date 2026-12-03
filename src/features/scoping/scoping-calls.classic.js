@@ -136,8 +136,7 @@ function slotsFor(f,record,days=14){
   const declared=(db.availability||[]).filter(x=>x.trainerId===trainerId&&x.date===date&&x.status==='Disponible');
   for(const item of declared)if(item.start)candidates.add(item.start);
   const profile=db.agendaV2?.[trainerId];
-  const weekly=profile?.weeklyOverrides?.[date]||profile?.weekly?.[weekday];
-  if(weekly?.on&&weekly.start)candidates.add(weekly.start);
+  for(const slot of window.trainerRecurringRanges?.(trainerId,date)||[])candidates.add(slot.start);
   const snapshots=profile?.externalAvailability?.windows||[];
   for(const item of snapshots)if(item.date===date&&item.status==='free'&&item.start)candidates.add(item.start);
   for(const start of [...candidates].sort()){
