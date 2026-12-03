@@ -1,25 +1,41 @@
-# Certif-IA Hub V1.9 — évolution du suivi documentaire et des formateurs
+# Certif-IA Hub
 
-## Démarrer
-- Démo HTML autonome : double-cliquez sur `Certif-IA-Hub-V1.9-autonome.html` (aucun npm).
-- PWA : lancer `python3 -m http.server 8000` dans ce dossier et ouvrir `http://localhost:8000` pour vérifier dans un navigateur. Installer uniquement sur origine HTTPS ou localhost compatible.
+PWA interne de démonstration pour les opérations Certif-IA et le portail Formateur. Le Hub couvre le staffing assisté, les formations, le cadrage client-first, les agendas, les livrables et le reporting. Les interactions de démonstration sont enregistrées dans le navigateur.
 
-## Changements
-- Livrables & bilans AMO : tableau de conformité Audit / Cadrage / Programme PDF / Support / Bilan, compteurs, recherche, tri, liens d'ouverture de dossier, fiches mobiles, dépôt et rappels fictifs conservés.
-- Formateurs AMO : fiabilité en pourcentage **illustratif (démo)** colorée 85–100 vert, 60–84 orange, 0–59 rouge ; missions, TJM TTC et gains **estimés** (TJM actuel × nombre de missions fictives).
-- Fiche Formateur : grille de pondération proposée 40% satisfaction, 30% ponctualité, 20% incidents vérifiés et 10% retours ; notes et cartons internes avec justificatif et historique en démonstration ; taux de réponse des propositions reçues.
-- Présentation : liens e-mail, téléphone, LinkedIn lorsque ces informations existent ; ne pas inventer les données absentes.
-- Formateur : état de réception de l'audit dans Mes missions ; retour client communicable dans la fiche de mission ; documents regroupés par client avec progression, états de dépôt et validation distincts.
-- Interface desktop initiale conservée hors modules concernés ; mobile V1.8 avec navigation inférieure à cinq onglets et bottom sheets maintenu.
+## Démarrage
 
-## Très important
-Tout est **fictif et local** : aucune donnée réelle Notion/HubSpot/Drive/Google Agenda, aucun message PWA/WhatsApp réellement envoyé, aucun fichier stocké après sélection (seul le nom est enregistré), pas d'authentification ni de sécurité de production. Les cartons internes ne sont pas rendus dans les vues Formateur, mais une vraie séparation des données côté serveur sera impérative avant usage réel.
+Node.js 22 et npm.
 
-La source HTML de référence « Préparation formation - Certif-ia.html » contient une logique de connecteurs spécifique aux artefacts Claude. Cette logique n'a pas été recopiée car elle ne fonctionnerait pas dans Vercel sans backend autorisé.
+```bash
+npm ci
+npm run dev
+```
 
-## Vérifications
-- Syntaxe JS : `node --check hub.js`.
-- Vérification des sorties HTML de la page documentaire, des Cards formateurs, fiche interne, missions et livrables via tests Node `vm`.
-- Browser QA non exécutée : le navigateur Chromium de l'environnement bloque les URLs locales. Prévoir tests manuels 1440px, iPad portrait/paysage et iPhone réel avant publication.
+`npm run dev:api` démarre le serveur local sur le port 8787, ciblé par le proxy Vite. La synthèse locale utilise Ollama avec `qwen2.5:3b`. Ce serveur peut également servir `dist/` après un build. Les écrans de démonstration fonctionnent sans Ollama.
 
-Cette archive ne modifie pas le dépôt GitHub et n'a pas été publiée sur Vercel.
+## Vérification
+
+```bash
+npm run build
+npx playwright install chromium webkit
+npm run test:e2e
+npm audit
+```
+
+`build` exécute TypeScript strict, ESLint et Vitest avant Vite. Les commandes `typecheck`, `lint`, `test`, `format:check` et `format` sont aussi disponibles séparément. Démarrer `npm run preview:qa` avant `npm run qa:operations`, `npm run qa:amo` et `npm run qa:staffing`. Voir la [recette métier](docs/quality/business-qa.md).
+
+## Organisation
+
+- `src/` contient l’application Vite, les modules TypeScript, les interfaces classiques en migration et les styles.
+- `public/` contient les ressources servies sous leurs URL historiques, dont les trois manifests.
+- `api/` et `server/` contiennent la fonction Vercel et les traitements de synthèse côté serveur.
+- `tests/` regroupe tests unitaires, Playwright et QA métier.
+- `scripts/` contient les outils de développement, de build et de recette.
+
+Voir [l’architecture](ARCHITECTURE.md), les [consignes de contribution](AGENTS.md), les [contrats Data Ready](docs/integrations/integration-contracts.md) et le [bilan Sprint 2](docs/sprints/sprint-2-closure.md).
+
+## Déploiement et limites
+
+Vercel construit `dist/` avec `npm run build` et garde la route `/api/retours-formateur/synthese`. Le worker est généré à la racine du build et enregistré uniquement dans le build de production. Les environnements Vercel et locaux ont chacun leur stockage navigateur.
+
+Les profils et permissions de la démonstration sont simulés. Le stockage navigateur contient les fixtures et les interactions locales. Utiliser des données fictives. Les futurs connecteurs Data Ready sont des contrats et des adaptateurs testés sans appel aux services externes. Le [rapport d’audit](docs/quality/technical-audit.md) précise les conditions d’usage de l’API de synthèse.
