@@ -23,6 +23,7 @@ const internalKinds = [
   'agenda-formation',
   'folder',
   'review',
+  'create-extra-deliverable',
 ] as const;
 
 const trainerKinds = ['google-calendar', 'trainer-notifications', 'trainer-folder'] as const;

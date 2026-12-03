@@ -136,6 +136,7 @@ try{
   assert.equal(await submit.isEnabled(),false);
   const pdfContents = filename => Buffer.from('%PDF-1.4\nNote de cadrage ' + filename);
   for(const filename of ['cadrage.pdf','cadrage-final.pdf']){
+    await note.getByLabel('Note accompagnant le dépôt').fill('Pièce jointe fictive pour la recette.');
     await note.locator('input[type="file"]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:pdfContents(filename)});
     assert.equal(await note.locator('input[type="file"]').evaluate(input=>input.files?.[0]?.name),filename,'File must remain selected after upload');
     assert.equal(await submit.isEnabled(),true,'A file-only note must enable submission');

@@ -1,7 +1,7 @@
 name: Hub quality
 on:
   push:
-    branches: ['refactor/typescript-vite']
+    branches: ['refactor/typescript-vite', 'feat/sprint-3-business-workflows']
   pull_request:
 permissions:
   contents: read

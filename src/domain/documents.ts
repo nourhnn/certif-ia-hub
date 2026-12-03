@@ -1,8 +1,9 @@
 import type { Session } from './types';
 import { shiftDate } from './dates';
+import { formationMilestoneOffsets as offsetsByKind } from './workflow-policy';
 import { sessionDayCount } from './sessions';
 
-const offsets: Readonly<Record<string, number>> = { AUDIT:-28, CADRAGE:-14, PROGRAMME:-7, SUPPORT:-3, BILANS:7, BILAN:7 };
+const offsets: Readonly<Record<string, number>> = { AUDIT:offsetsByKind.audit, CADRAGE:offsetsByKind.scoping, PROGRAMME:offsetsByKind.program, SUPPORT:offsetsByKind.support, BILANS:offsetsByKind.report, BILAN:offsetsByKind.report, PHOTOS:offsetsByKind.photos, RETOUR:offsetsByKind.debrief };
 type DatedSession = Pick<Session,'id'|'date'|'feedbackDays'>;
 export function documentDeadline(session: DatedSession | null | undefined, type: string, defaults: readonly Pick<Session,'id'|'feedbackDays'>[] = []): string | null {
   if (!session?.date || !Object.hasOwn(offsets,type)) return null;

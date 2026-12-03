@@ -25,7 +25,7 @@ function scopeIcon(name,size=16){
  return '<svg class="scope-svg-icon" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(shapes[name]||shapes.help)+'</svg>';
 }
 
-const LABELS={todo:'À planifier',pending:'À confirmer avec le client',confirmed:'Confirmé',done:'Réalisé',cancelled:'Annulé'};
+const LABELS={todo:'À planifier',pending:'À confirmer avec le client',confirmed:'Confirmé',done:'Réalisé',closed:'Terminé',cancelled:'Annulé'};
 const PREP=[['audit','Audit client récupéré'],['shared','Audit transmis au formateur'],['objectives','Objectifs pédagogiques identifiés'],['program','Programme accessible'],['contact','Contact client identifié'],['attendees','Participants au call identifiés'],['date','Date du call confirmée'],['meet','Lien de visioconférence prêt'],['questions','Questions préparées']];
 const DATE_FORMAT=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',year:'numeric'});
 const localDate=()=>typeof parisToday==='function'?parisToday():new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -55,6 +55,42 @@ function formTrainer(f){
  }
  return null;
 }
+function eligibleParticipants(f){
+ const sessionIds=new Set(sessionsOf(f).map(session=>session.id));
+ return [...new Set(db.assignments.filter(assignment=>sessionIds.has(assignment.sessionId)&&['Confirmée','Réalisée'].includes(assignment.status)).map(assignment=>assignment.trainerId))];
+}
+function callParticipants(f,r){
+ return r.participantIds??[r.trainerId??formTrainer(f)?.id].filter(Boolean);
+}
+function availableForCall(f,r,date,start,end){
+ return callParticipants(f,r).every(id=>{
+   const trainer=trainerById(id);
+   const result=window.agendaV2Check?.({date,start,end},id,{ignoreCall:f.id});
+   return !trainerBusy(trainer,date,start,end,f.id)&&result&&['verified','preference'].includes(result.state);
+ });
+}
+function participantControls(f,r){
+ const available=eligibleParticipants(f),selected=callParticipants(f,r),frozen=['confirmed','done','cancelled'].includes(r.status);
+ return `<fieldset><legend>Formateurs participants</legend>${available.map(id=>`<label class="item-sub"><input type="checkbox" name="scoping-participant" value="${id}" ${selected.includes(id)?'checked':''} ${frozen?'disabled':''}> ${escapeText(trainerById(id)?.name)}</label>`).join('')}
+ ${!frozen&&available.length?`<button class="secondary tiny" onclick="scopingSaveParticipants()">Enregistrer les participants</button>`:''}</fieldset>
+ ${selected.length?`<label class="scope-field">Responsable du compte rendu <select onchange="scopingSetNoteOwner(Number(this.value))">${selected.map(id=>`<option value="${id}" ${id===(r.noteOwnerId??r.trainerId??selected[0])?'selected':''}>${escapeText(trainerById(id)?.name)}</option>`).join('')}</select></label>`:''}`;
+}
+window.scopingSaveParticipants=()=>{
+ const d=getSelected();if(!d||['confirmed','done','cancelled'].includes(d.r.status))return;
+ const eligible=eligibleParticipants(d.f);
+ const ids=[...document.querySelectorAll('input[name=scoping-participant]:checked')].map(input=>Number(input.value));
+ if(!ids.length||ids.some(id=>!eligible.includes(id)))return notify('Choisissez au moins un formateur affecté.');
+ d.r.participantIds=ids;
+ if(!ids.includes(d.r.noteOwnerId))d.r.noteOwnerId=ids[0];
+ d.r.proposals=[];
+ d.r.status='todo';
+ persist(d,'Participants actualisés ; créneaux à vérifier.');
+};
+window.scopingSetNoteOwner=id=>{
+ const d=getSelected();if(!d||!callParticipants(d.f,d.r).includes(id)||d.r.noteStatus==='validated')return;
+ d.r.noteOwnerId=id;
+ persist(d,'Responsable du compte rendu désigné.');
+};
 function clientRecord(f){return clients.find(c=>c.id===f.clientId)||{name:'Client inconnu'};}
 function callFor(f){
  const saved=callStore.read(f.id);
@@ -73,7 +109,7 @@ window.confirmedScopingConflict=(entry,trainerId,ignoreCall)=>
  formations.some(f=>{
    if(f.id===ignoreCall)return false;
    const r=callStore.read(f.id);
-   return r?.status==='confirmed'&&(r.trainerId??formTrainer(f)?.id)===trainerId&&agendaEntriesOverlap(entry,r);
+   return r?.status==='confirmed'&&callParticipants(f,r).includes(trainerId)&&agendaEntriesOverlap(entry,r);
  });
 function trainerBusy(trainer,date,start,end,ignoreCall){
  return !trainer||Boolean(calendarConflict({date,start,end},trainer.id,{allowAvailable:true,ignoreCall}));
@@ -84,7 +120,7 @@ function calendarMode(trainer){
  return {kind:label==='Agenda connecté'?'verified':label==='Agenda simulé'?'simulation':'unknown',label};
 }
 function slotsFor(f,record,days=14){
- const trainer=formTrainer(f);
+ const trainer=trainerById(callParticipants(f,record)[0]);
  if(!trainer)return [];
  const today=localDate(),startDate=state.scopingStartDate&&state.scopingStartDate>today?state.scopingStartDate:today,out=[];
  const duration=Number(record.duration||30),trainerId=trainer.id;
@@ -109,7 +145,7 @@ function slotsFor(f,record,days=14){
    const minute=durationToMinutes(start),end=timeFromMinutes(minute+duration);
    if(minute<8*60||minute+duration>19*60)continue;
    if(date===today&&minute<=currentMinute)continue;
-   if(trainerBusy(trainer,date,start,end,f.id))continue;
+   if(!availableForCall(f,record,date,start,end))continue;
    const check=window.agendaV2Check?.({date,start,end},trainerId,{ignoreCall:f.id});
    // Do not suggest unknown, busy or demo-only availability as free.
    if(!check||!['verified','preference'].includes(check.state))continue;
@@ -162,7 +198,7 @@ function contactMarkup(f){
 function availabilityMarkup(f,r){
  const trainer=formTrainer(f),mode=calendarMode(trainer),list=slotsFor(f,r,14),from=state.scopingStartDate||localDate();
  const frozen=['confirmed','done','cancelled'].includes(r.status);
- return `<div class="scope-sectionhead"><h3>Disponibilités du formateur</h3><small>Sélectionnez les créneaux à proposer au client</small></div>
+ return `${participantControls(f,r)}<div class="scope-sectionhead"><h3>Disponibilités du formateur</h3><small>Sélectionnez les créneaux à proposer au client</small></div>
  <div class="scope-availabilitytop"><span class="scope-availability ${mode.kind}">${escapeText(mode.label)}</span>
  <label class="scope-inline">À partir du <input class="scope-date-picker" type="date" value="${escapeText(from)}" min="${localDate()}" onchange="scopingSetStartDate(this.value)" ${frozen?'disabled':''}></label>
  <label class="scope-inline">Durée <select id="scope-duration" onchange="scopingDuration(this.value)" ${frozen?'disabled':''}>${[15,30,45,60].map(n=>`<option ${r.duration===n?'selected':''} value="${n}">${n} min</option>`).join('')}</select></label></div>
@@ -210,8 +246,8 @@ function documentsMarkup(f){
 }
 
 function historyMarkup(r){return r.history.length?`<details class="scope-history"><summary>Historique des modifications (${r.history.length})</summary>${r.history.slice(-7).reverse().map(e=>`<div>${escapeText(e.at.slice(0,16).replace('T',' '))} · ${escapeText(e.text)}</div>`).join('')}</details>`:'';}
-function summaryMarkup(f,r){const trainer=formTrainer(f),client=clientRecord(f),dates=sessionsOf(f),date=callSessionDate(f),days=daysBefore(date);
- return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${callSession(f)?.people??'—'}</strong></div><div><span>Jalon J-14</span><strong>${days===null?'À préciser':days<=14&&r.status==='todo'?'À traiter':'Suivi actif'}</strong></div></div><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
+function summaryMarkup(f,r){const trainer=formTrainer(f),client=clientRecord(f),dates=sessionsOf(f),date=callSessionDate(f),timing=window.HubDomain.scopingTiming(dates[0],r,Date.now());
+ return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status==='done'&&r.noteStatus==='validated'?'closed':r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${callSession(f)?.people??'—'}</strong></div><div><span>Jalon J-14</span><strong>${fmt(timing.dueOn)} · ${escapeText(timing.timing)}</strong></div></div><p class="item-sub">Passation AE → AMO : ${r.handoffDate?fmt(r.handoffDate):'Non renseignée'} ${timing.lateOnboarding?'· Onboarding tardif':''}</p><label class="scope-field">Date de passation <input class="field" type="date" value="${escapeText(r.handoffDate||'')}" onchange="scopingSetHandoff(this.value)"></label><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
 }
 function scheduleMarkup(r){
  if(['confirmed','done'].includes(r.status)){
@@ -243,18 +279,23 @@ const scopingNoteKey=(formationId,trainerId)=>'scoping-note:'+formationId+':'+tr
 const scopingNoteLimit=10*1024*1024;
 const scopingNoteMin=100;
 const scopingNoteValid=(text,hasFile)=>text.length===0?hasFile:text.length>=scopingNoteMin&&text.length<=12000;
-const scopingNoteFields=form=>({text:String(form.querySelector('textarea[name="noteText"]')?.value||'').trim(),file:form.querySelector('input[type="file"][name="note"]')?.files?.[0]});
+const scopingNoteFields=form=>({depositNote:String(form.querySelector('textarea[name="depositNote"]')?.value||'').trim(),text:String(form.querySelector('textarea[name="noteText"]')?.value||'').trim(),file:form.querySelector('input[type="file"][name="note"]')?.files?.[0]});
 
 function scopingNotePanel(formationId,trainer=false){
  const f=formations.find(x=>x.id===formationId),record=f&&callFor(f);
- const trainerId=trainer?state.trainerId:(record?.trainerId??formTrainer(f)?.id);
+ const trainerId=record?.noteOwnerId??record?.trainerId??formTrainer(f)?.id;
  const trainerText=record?.trainerNoteText?.[trainerId]||'';
+ const noteStatus=({submitted:'À valider',correction:'Correction demandée',validated:'Validé'})[record?.noteStatus]||'À déposer';
  return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Compte rendu à déposer':'Compte rendu à transmettre dans HubSpot'}</small></div>
  ${!trainer&&trainerText?`<div class="scope-note-text-display"><div class="scope-note-text-title">${scopeIcon('docs',16)} Note rédigée par ${escapeText(trainerById(trainerId)?.name||'le formateur')}</div>
  <div class="scope-note-text-body">${escapeText(trainerText)}</div><button type="button" class="secondary tiny" onclick="scopingCopyTrainerText()">${scopeIcon('copy',15)} Copier la note du formateur</button></div>`:''}
+ <p class="item-sub">${noteStatus}${record?.date?' · attendu le '+fmt(record.date)+' (fin de journée, heure de Paris)':''}</p>
+ ${!trainer&&record?.noteStatus==='submitted'?`<label class="scope-field">Commentaire AMO<textarea class="field" id="scope-review-comment"></textarea></label><div class="scope-actionrow"><button class="primary tiny" onclick="scopingReviewNote('validated')">Valider le compte rendu</button><button class="secondary tiny" onclick="scopingReviewNote('correction')">Demander une correction</button></div>`:''}
+ ${record?.noteVersions?.length?`<details><summary>Versions du compte rendu (${record.noteVersions.length})</summary>${record.noteVersions.slice().reverse().map(v=>`<p class="item-sub">${fmt(v.at.slice(0,10))} · ${v.late?'En retard':'Déposé'} ${escapeText(v.filename||'')}</p>`).join('')}</details>`:''}
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
- ${trainer?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
+ ${trainer&&trainerId===state.trainerId&&record?.noteStatus!=='validated'?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
    <label class="scope-field scope-trainer-text-field"><span>Rédiger ma note de cadrage (facultatif)</span><textarea name="noteText" rows="7" maxlength="12000" aria-describedby="scope-note-count" oninput="scopingUpdateNoteValidation(this.form)" placeholder="Objectifs de la formation, attentes du client, points abordés, décisions, prochaines étapes…">${escapeText(trainerText)}</textarea><small id="scope-note-count" aria-live="polite" style="color:${trainerText.trim().length>=scopingNoteMin?'#9671DE':'inherit'}">${trainerText.trim().length} / ${scopingNoteMin} caractères minimum si renseignée</small></label>
+   <label class="scope-field">Note accompagnant le dépôt<textarea name="depositNote" maxlength="2000" required oninput="scopingUpdateNoteValidation(this.form)"></textarea></label>
    <div class="scope-note-upload-label">Ajouter un document <span>Facultatif · PDF ou Word (.docx), 10 Mo maximum</span></div>
    <label class="scope-note-upload-drop" for="scope-note-upload-input">
      <span class="scope-note-upload-icon">${scopeIcon('docs',22)}</span>
@@ -262,21 +303,21 @@ function scopingNotePanel(formationId,trainer=false){
      <small id="scope-note-upload-name">PDF ou Word · aucun fichier sélectionné</small>
    </label>
    <input id="scope-note-upload-input" class="scope-note-upload-input" name="note" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" oninput="scopingShowFileName(this)" onchange="scopingShowFileName(this)">
-   <button class="primary scope-note-save" type="submit" ${scopingNoteValid(trainerText.trim(),false)?'':'disabled'}>${scopeIcon('check',17)} Enregistrer mon compte rendu</button>
+   <button class="primary scope-note-save" type="submit" disabled>${scopeIcon('check',17)} Enregistrer mon compte rendu</button>
  </form><p class="scope-help">Renseignez une note écrite (100 caractères minimum si renseignée), ajoutez un fichier, ou les deux. Un nouvel enregistrement conserve le fichier précédent si vous n’en choisissez pas un autre. Les données restent dans ce navigateur de démonstration.</p>`:''}
  </section>`;
 }
 
 function canReadScopingNote(formationId,trainerId){
  return state.role==='amo' ? state.page===PAGE&&state.scopingSelected===formationId :
-   state.role==='formateur'&&state.page==='trainer-scoping'&&state.trainerId===trainerId&&getTrainerCall()?.f.id===formationId;
+   state.role==='formateur'&&state.page==='trainer-scoping'&&getTrainerCall()?.f.id===formationId&&(getTrainerCall().record.noteOwnerId??getTrainerCall().record.trainerId??getTrainerCall().trainer?.id)===trainerId;
 }
 
 async function loadScopingNotes(){
  const panel=document.getElementById('scope-note-files');
  if(!panel)return;
  const formationId=panel.dataset.formation;
- const trainerIds=state.role==='amo'?trainers.map(t=>t.id):[state.trainerId];
+ const trainerIds=state.role==='amo'?trainers.map(t=>t.id):[getTrainerCall()?.record.noteOwnerId??getTrainerCall()?.record.trainerId??state.trainerId];
  try{
    const notes=await Promise.all(trainerIds.map(async id=>({id,record:await documentStorage('readonly',
      files=>files.get(scopingNoteKey(formationId,id)))})));
@@ -291,10 +332,10 @@ async function loadScopingNotes(){
 }
 
 window.scopingUpdateNoteValidation=form=>{
- const {text,file}=scopingNoteFields(form);
+ const {text,file,depositNote}=scopingNoteFields(form);
  const count=form.querySelector('#scope-note-count');
  if(count){count.textContent=text.length+' / '+scopingNoteMin+' caractères minimum si renseignée';count.style.color=text.length>=scopingNoteMin?'#9671DE':'inherit';}
- form.querySelector('button[type="submit"]').disabled=!scopingNoteValid(text,Boolean(file));
+ form.querySelector('button[type="submit"]').disabled=!depositNote||!scopingNoteValid(text,Boolean(file));
 };
 window.scopingShowFileName=input=>{
  const label=document.getElementById('scope-note-upload-name');
@@ -303,8 +344,9 @@ window.scopingShowFileName=input=>{
 };
 window.submitScopingNote=async form=>{
  const call=getTrainerCall(),id=state.trainerId;
- if(!call||!canReadScopingNote(call.f.id,id))return;
- const {text,file}=scopingNoteFields(form);
+ if(!call||!canReadScopingNote(call.f.id,id)||call.record.noteStatus==='validated')return;
+ const {text,file,depositNote}=scopingNoteFields(form);
+ if(!depositNote||depositNote.length>2000)return notify('Ajoutez une note accompagnant le dépôt.');
  if(!text&&!file)return notify('Rédigez une note ou sélectionnez un document.');
  if(text&&text.length<scopingNoteMin)return notify('La note doit contenir au moins 100 caractères si elle est renseignée.');
  if(text.length>12000)return notify('La note doit contenir 12 000 caractères maximum.');
@@ -315,11 +357,21 @@ window.submitScopingNote=async form=>{
  try{
    let bytes=null;
    if(file)bytes=await file.arrayBuffer();
-   if(!form.isConnected||!canReadScopingNote(call.f.id,id))return;
-   if(file)await documentStorage('readwrite',files=>files.put({
-     name:file.name,type:file.type,bytes,at:new Date().toISOString()
-   },scopingNoteKey(call.f.id,id)));
+   if(!form.isConnected||!canReadScopingNote(call.f.id,id)||(callFor(call.f).noteOwnerId??callFor(call.f).trainerId)!==id)return;
+   const versionId=crypto.randomUUID();
+   const fileVersionKey=file?scopingNoteKey(call.f.id,id)+':'+versionId:null;
+   if(file){
+     const attachment={name:file.name,type:file.type,bytes,at:new Date().toISOString()};
+     await documentStorage('readwrite',files=>{
+       const request=files.put(attachment,fileVersionKey);
+       files.put(attachment,scopingNoteKey(call.f.id,id));
+       return request;
+     });
+   }
    const record=callFor(call.f);
+   const at=new Date().toISOString();
+   record.noteStatus='submitted';
+   (record.noteVersions??=[]).push({id:versionId,author:id,at,text,depositNote,fileKey:fileVersionKey,filename:file?.name??null,late:Boolean(record.date&&localDate()>record.date)});
    record.trainerNoteText ||= {};
    record.trainerNoteText[id]=text;
    record.trainerNoteUpdatedAt ||= {};
@@ -334,7 +386,7 @@ window.submitScopingNote=async form=>{
 };
 window.scopingCopyTrainerText=async ()=>{
  const d=getSelected();if(!d||state.role!=='amo')return;
- const id=d.r.trainerId??formTrainer(d.f)?.id;
+ const id=d.r.noteOwnerId??d.r.trainerId??formTrainer(d.f)?.id;
  const note=d.r.trainerNoteText?.[id]?.trim();
  if(!note)return notify('Aucune note écrite du formateur à copier.');
  try{
@@ -364,6 +416,7 @@ function detailMarkup(f,r){
  return `<section class="scope-detail card">
  <button type="button" class="scope-back-mobile" onclick="scopingBackToList()">${scopeIcon('chevron',16)} Tous les calls</button>
  ${summaryMarkup(f,r)}
+ ${active!=='plan'&&r.status==='confirmed'?participantControls(f,r):''}
  <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.status==='confirmed'?'Un seul créneau validé':r.proposals.length+' disponibilité(s) sélectionnée(s) · client à contacter'}</small></div>
  <div class="scope-v3-tabs" role="tablist" aria-label="Étapes du cadrage">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${active===key}" class="${active===key?'active':''}" onclick="scopingSetTab('${key}')">${label}</button>`).join('')}</div>
  <div class="scope-content scope-v3-content">
@@ -424,32 +477,49 @@ window.scopingConfirm=()=>{
  const index=Number(selected?.value),slot=selected&&d.r.proposals[index];
  if(!slot)return notify('Sélectionnez le créneau accepté par le client.');
  if(slot.date<localDate())return notify('Le créneau choisi est passé.');
- const trainer=formTrainer(d.f);
+ const trainer=trainerById(callParticipants(d.f,d.r)[0]);
  if(!trainer||trainer.id!==slot.trainerId)return notify('Le formateur affecté a changé : sélectionnez de nouvelles disponibilités.');
- if(trainerBusy(trainer,slot.date,slot.start,slot.end,d.f.id))return notify('Ce créneau vient d’être occupé. Choisissez-en un autre.');
+ if(!availableForCall(d.f,d.r,slot.date,slot.start,slot.end))return notify('Ce créneau vient d’être occupé. Choisissez-en un autre.');
  const check=window.agendaV2Check?.({date:slot.date,start:slot.start,end:slot.end},trainer.id,{ignoreCall:d.f.id});
  if(!check||!['verified','preference'].includes(check.state))return notify('La disponibilité du formateur n’est plus déclarée ou vérifiée.');
  if(!window.confirm('Valider définitivement ce créneau avec le client ? Le formateur recevra une notification interne dans cette démonstration locale.'))return;
  d.r.date=slot.date;d.r.start=slot.start;d.r.end=slot.end;d.r.confirmedProposalIndex=0;
  d.r.proposals=[{...slot,trainerAccepted:true,respondedBy:trainer.id}];
  d.r.status='confirmed';d.r.trainerId=trainer.id;d.r.clientResponse='accepted';
+ d.r.noteOwnerId??=callParticipants(d.f,d.r)[0];
  d.r.clientConfirmedAt=new Date().toISOString();
  const event=['scoping-confirmed',d.f.id,slot.date,slot.start].join(':');
  db.operationalNotices ||= {};
- const recipient='trainer-'+trainer.id;
+ for(const participant of callParticipants(d.f,d.r)){
+ const recipient='trainer-'+participant;
  const inbox=db.operationalNotices[recipient] ||= {};
  if(!inbox[event])inbox[event]={
    event,type:'action',title:'Call de cadrage confirmé',
    detail:clientRecord(d.f).name+' · '+fmt(slot.date)+' · '+slot.start+'–'+slot.end,
    target:['scoping',d.f.id],at:d.r.clientConfirmedAt,read:false
  };
+ }
  state.scopingDetailTab='prep';
  persist(d,'Accord du client confirmé : '+fmt(slot.date)+' · '+slot.start+'–'+slot.end+
    ' · notification interne créée pour le formateur (données locales, aucun push externe)');
  notify('Créneau confirmé · étape Préparer ouverte automatiquement');
 };
 
-window.scopingMarkDone=()=>{const d=getSelected();if(!d)return;if(d.r.status!=='confirmed')return notify('Confirmez d’abord la date du call.');d.r.status='done';persist(d,'Call marqué comme réalisé')};
+window.scopingSetHandoff=date=>{
+ const d=getSelected();if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>localDate())return notify('Indiquez une date de passation connue.');
+ d.r.handoffDate=date;
+ persist(d,'Date de passation AE → AMO renseignée');
+};
+window.scopingReviewNote=(status)=>{
+ const d=getSelected();if(!d||!['validated','correction'].includes(status)||d.r.noteStatus!=='submitted')return;
+ if(status==='validated'&&d.r.status!=='done')return notify('Marquez le call réalisé avant de valider le compte rendu.');
+ const comment=document.getElementById('scope-review-comment')?.value.trim().slice(0,2000)||'';
+ d.r.noteStatus=status;
+ const version=d.r.noteVersions?.at(-1);
+ if(version)(version.decisions??=[]).push({status,at:new Date().toISOString(),actor:'amo',comment});
+ persist(d,status==='validated'?'Compte rendu validé par l’AMO':'Correction demandée : '+(comment||'sans commentaire'));
+};
+window.scopingMarkDone=()=>{const d=getSelected();if(!d)return;if(d.r.status!=='confirmed')return notify('Confirmez d’abord la date du call.');if((window.HubDomain.parisInstant(d.r.date,d.r.end)??Infinity)>Date.now())return notify('Marquez le call réalisé après son horaire de fin.');d.r.status='done';d.r.completedOn=localDate();persist(d,'Call marqué comme réalisé')};
 window.scopingCancel=()=>{const d=getSelected();if(!d)return;if(!window.confirm('Annuler ce call dans la démo ?'))return;d.r.status='cancelled';persist(d,'Call annulé')};
 window.scopingSaveDocument=key=>{
  if(!['audit','cadrage'].includes(key))return;
@@ -513,7 +583,7 @@ window.scopingAddTrainerSuggestion=i=>{const d=getSelected();if(!d||!['todo','pe
 };
 
 function trainerCalls(id){
- return allCalls().filter(x=>(x.record.trainerId??x.trainer?.id)===id&&['confirmed','done'].includes(x.record.status));
+ return allCalls().filter(x=>callParticipants(x.f,x.record).includes(id)&&['confirmed','done'].includes(x.record.status));
 }
 function getTrainerCall(){
  if(state.role!=='formateur')return null;

@@ -20,7 +20,7 @@ const dialogLabels: Readonly<Record<string, string>> = {
   'trainer-notifications': 'Centre de notifications',
   'amo-notifications': 'Centre de notifications',
   'prepare-proposal': 'Préparer une proposition',
-  'whatsapp-draft': 'Brouillon WhatsApp',
+  'whatsapp-draft': 'Suggestion WhatsApp',
   'amo-milestones': 'Jalons AMO',
   'agenda-conflicts': 'Gestion des conflits',
   'agenda-formation': 'Formation',

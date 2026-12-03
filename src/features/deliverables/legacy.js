@@ -6,12 +6,12 @@ function syncDocumentDeadlines(session,force=false){
   if(!session)return;
   for(const d of db.deliverables.filter(d=>d.sessionId===session.id)){
     const due=documentDeadline(session,docCategory(d));
-    if(due&&(force||!d.dueDate))d.dueDate=due;
+    if(due&&(force||!d.dueDate)&&!['Validé','Non applicable'].includes(d.status))d.dueDate=due;
   }
 }
 function documentRequiredSlots(session,trainerId=null){
   if(!session||session.status==='Annulée')return [];
-  const docs=db.deliverables.filter(d=>d.sessionId===session.id&&(trainerId===null||d.owner==='interne'||d.trainerId===trainerId));
+  const docs=db.deliverables.filter(d=>(d.sessionId===session.id||(d.attachment?.kind==='formation'&&d.formationId===session.formationId))&&(trainerId===null||d.owner==='interne'||d.trainerId===trainerId));
   const assigned=[...new Set(db.assignments.filter(a=>a.sessionId===session.id&&['Confirmée','Réalisée','À revalider'].includes(a.status)).map(a=>a.trainerId))];
   const slot=(type,title,owner,tid)=>({title,type,formationId:session.formationId,sessionId:session.id,owner,trainerId:tid,versions:[],status:'À fournir',dueDate:documentDeadline(session,type)});
   return documentColumns.flatMap(([type,title])=>{
@@ -23,7 +23,8 @@ function documentRequiredSlots(session,trainerId=null){
   }).concat(docs.filter(d=>!documentColumns.some(([key])=>key===docCategory(d))));
 }
 function formationDocumentSlots(f,person=false){
-  return db.sessions.filter(s=>s.formationId===f.id&&s.status!=='Annulée'&&(!person||trainerSessionAccess(s.id))).flatMap(s=>documentRequiredSlots(s,person?state.trainerId:null));
+  const slots=db.sessions.filter(s=>s.formationId===f.id&&s.status!=='Annulée'&&(!person||trainerSessionAccess(s.id))).flatMap(s=>documentRequiredSlots(s,person?state.trainerId:null));
+  return [...new Map(slots.map(d=>[d.id||[d.sessionId,d.type,d.trainerId,d.owner].join(':'),d])).values()];
 }
 function docCategory(d){return window.HubDomain.docCategory(d);}
 function docConformity(d){if(d?.status==='Non applicable')return 'na';if(['Refusé','Correction demandée'].includes(d?.status))return 'refused';if(!d||!d.versions?.length||d.status==='À fournir')return 'miss';const file=d.versions.at(-1).filename||'';if(docCategory(d)==='PROGRAMME'&&!/\.pdf$/i.test(file))return 'part';return 'ok';}
@@ -122,24 +123,73 @@ function prepareMissingDoc(id,key,sessionId,trainerId=null){
 }
 
 async function simulateUpload(id,internal=false){
-  const file=state.uploadFile||$('upload-file')?.files?.[0];
-  if(!file)return flash('Sélectionnez un fichier.');
   const d=db.deliverables.find(x=>x.id===id);
-  if(!d||(internal?state.role!=='amo':d.owner!=='formateur'||d.trainerId!==state.trainerId||!trainerCanReadDocument(d)))return flash('Action non autorisée.');
-  const button=document.querySelector('.modal-actions .primary');
+  if(!d||d.status==='Validé'||(internal?state.role!=='amo':state.role!=='formateur'||d.owner!=='formateur'||d.trainerId!==state.trainerId||!trainerCanReadDocument(d)))return flash('Action non autorisée.');
+  const workflow=window.HubDomain;
+  if(docCategory(d)==='PROGRAMME'&&state.role==='amo'&&db.scoping?.calls?.['F'+d.formationId]?.noteStatus!=='validated'&&!d.programException){
+    const reason=$('program-exception')?.value.trim();
+    if(!reason)return flash('Justifiez la dérogation programme avant le dépôt.');
+    d.programException={id:crypto.randomUUID(),actor:'amo',at:new Date().toISOString(),reason:reason.slice(0,2000)};
+    log('Dérogation programme consignée',id);
+  }
+  const format=$('upload-format')?.value||'file';
+  const formats=d.allowedFormats??workflow.depositFormats(docCategory(d));
+  const note=$('upload-note')?.value.trim();
+  if(!note||note.length>2000)return flash('Ajoutez une note de dépôt (2 000 caractères maximum).');
+  if(!formats.includes(format))return flash('Ce mode de dépôt n’est pas autorisé.');
+  const file=state.uploadFile||$('upload-file')?.files?.[0];
+  const text=$('upload-content')?.value.trim()||'';
+  const link=format==='link'?workflow.safeDepositLink(text):null;
+  if(format==='link'&&!link)return flash('Indiquez une URL HTTPS valide.');
+  if(format==='text'&&(!text||text.length>12000))return flash('Saisissez un texte de 12 000 caractères maximum.');
+  const binary=['file','audio'].includes(format);
+  if(binary&&!validDepositFile(file,format))return flash('Choisissez un fichier autorisé de 12 Mo maximum.');
+  const button=$('upload-submit');
   if(button?.disabled)return;
   if(button)button.disabled=true;
-  const fileKey=crypto.randomUUID();
-  try{await documentStorage('readwrite',files=>files.put(file,fileKey))}
-  catch(e){if(button)button.disabled=false;return flash('Le navigateur n’a pas pu enregistrer le fichier.')}
-  d.versions.push({number:d.versions.length+1,filename:file.name,fileKey,uploader:internal?'amo':'formateur',status:'Déposé',at:new Date().toISOString()});
-  d.status='Déposé';
+  const fileKey=binary?crypto.randomUUID():undefined;
+  const role=state.role,trainerId=state.trainerId;
+  try{
+    if(binary)await documentStorage('readwrite',files=>files.put(file,fileKey));
+  }catch{
+    if(button)button.disabled=false;
+    return flash('Le navigateur n’a pas pu enregistrer le fichier.');
+  }
+  if(state.role!==role||state.trainerId!==trainerId||d.status==='Validé'||!db.deliverables.includes(d)){
+    if(fileKey)await documentStorage('readwrite',files=>files.delete(fileKey)).catch(()=>{});
+    return;
+  }
+  const status=workflow.depositStatus(docCategory(d),d.requiresReview);
+  d.versions.push({id:crypto.randomUUID(),number:d.versions.length+1,filename:binary?file.name:format==='link'?'Lien externe':'Dépôt texte',fileKey,format,note,link,text:format==='text'?text:undefined,uploader:internal?'amo':'formateur',author:internal?'amo':trainerId,status,at:new Date().toISOString()});
+  d.status=status;
   recordReminderResolution();
   log('Livrable déposé',id);
   state.uploadFile=null;openModal('document-preview',id);
   flash('Nouvelle version enregistrée.');
 }
-function reviewDoc(id,status){let d=db.deliverables.find(x=>x.id===id);if(state.role!=='amo'||!d||!d.versions.length)return flash('Aucune version à vérifier');let comment=$('review-comment')?.value.trim()||'';d.status=status;d.versions.at(-1).status=status;d.versions.at(-1).comment=status==='Refusé'?comment:'';recordReminderResolution();log('Vérification documentaire simulée',`${id} : ${status}`);closeModal();flash('Décision documentaire enregistrée (simulation)')}
+function reviewDoc(id,status){
+  const d=db.deliverables.find(x=>x.id===id),version=d?.versions.at(-1);
+  if(state.role!=='amo'||!version||d.status==='Validé'||!['Validé','Refusé'].includes(status))return flash('Aucune version à vérifier');
+  const comment=$('review-comment')?.value.trim().slice(0,2000)||'';
+  d.status=status;
+  version.status=status;
+  version.comment=comment;
+  (version.decisions??=[]).push({status,comment,actor:'amo',at:new Date().toISOString()});
+  recordReminderResolution();
+  log('Vérification documentaire simulée',`${id} : ${status}`);
+  closeModal();
+  flash('Décision documentaire enregistrée.');
+}
+
+function reopenDeliverable(id){
+  const d=db.deliverables.find(x=>x.id===id);
+  if(state.role!=='amo'||d?.status!=='Validé'||!confirm('Autoriser une nouvelle version de ce livrable ?'))return;
+  d.status='Refusé';
+  const version=d.versions.at(-1);
+  if(version)(version.decisions??=[]).push({status:'Réouvert',actor:'amo',at:new Date().toISOString()});
+  log('Nouvelle modification autorisée',id);
+  render();
+}
 
 function openDocumentCell(formationId,category){
  if(state.role!=='amo')return;
@@ -163,13 +213,15 @@ function documentPreview(id){
   const latest=versions[0];
   return modalBox(esc(d.title),formateur?fmtDate(sessionById(d.sessionId)?.date):formationDates(d.formationId),`
     <div>${badge(d.status)}</div>
+    ${d.description?`<p>${esc(d.description)}</p>`:''}
     ${d.status==='Refusé'&&latest?.comment?`<div class="info"><small>Motif du refus</small><strong>${esc(latest.comment)}</strong></div>`:''}
-    ${versions.map(v=>`<div class="line-item"><div class="grow"><strong>${esc(v.filename)}</strong><div class="item-sub">Version ${v.number} · ${esc(v.status)}</div></div>${v.fileKey?`<div class="action-wrap">
+    ${versions.map(v=>`<div class="line-item"><div class="grow"><strong>${esc(v.filename)}</strong><div class="item-sub">Version ${v.number} · ${esc(v.status)}</div>${v.note?`<p>${esc(v.note)}</p>`: ''}${v.text?`<p>${esc(v.text)}</p>`: ''}</div>${v.fileKey?`<div class="action-wrap">
       <button class="ghost tiny" onclick="downloadDocumentVersion('${d.id}',${v.number},true)">Ouvrir le fichier</button>
       <button class="secondary tiny" onclick="downloadDocumentVersion('${d.id}',${v.number})">${mobileIcon('download',16)} Télécharger</button>
-    </div>`:'<span class="item-sub">Fichier de démonstration · téléchargement indisponible</span>'}</div>`).join('')||'<p class="empty">Aucune version déposée.</p>'}
-    <div class="modal-actions">${!formateur&&latest?`<button class="secondary" onclick="openModal('review','${d.id}')">Vérifier</button>`:''}
-    ${!formateur||(owner&&d.status!=='Validé')?`<button class="primary" onclick="openModal('${formateur?'upload':'upload-internal'}','${d.id}')">${d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un fichier'}</button>`:''}</div>`);
+    </div>`:v.link?`<a class="text-link" href="${esc(window.HubDomain.safeDepositLink(v.link)||'#')}" target="_blank" rel="noopener noreferrer">Ouvrir le lien · droits à vérifier</a>`:v.text?'':'<span class="item-sub">Fichier de démonstration · téléchargement indisponible</span>'}</div>`).join('')||'<p class="empty">Aucune version déposée.</p>'}
+    <div class="modal-actions">${!formateur&&latest&&d.status!=='Validé'?`<button class="secondary" onclick="openModal('review','${d.id}')">Vérifier</button>`:''}
+    ${!formateur&&d.status==='Validé'?`<button class="secondary" onclick="reopenDeliverable('${d.id}')">Autoriser une nouvelle version</button>`:''}
+    ${d.status!=='Validé'&&(!formateur||owner)?`<button class="primary" onclick="openModal('${formateur?'upload':'upload-internal'}','${d.id}')">${d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un fichier'}</button>`:''}</div>`);
 }
 
 function documentStorage(mode,action){
@@ -223,18 +275,37 @@ function downloadBlob(blob,name){
 
 function uploadPanel(id,internal){
   const d=db.deliverables.find(x=>x.id===id);
-  if(!d||(!internal&&(state.role!=='formateur'||d.trainerId!==state.trainerId||d.owner!=='formateur'||!trainerCanReadDocument(d)))||(internal&&state.role!=='amo'))return '';
+  if(!d||d.status==='Validé'||(!internal&&(state.role!=='formateur'||d.trainerId!==state.trainerId||d.owner!=='formateur'||!trainerCanReadDocument(d)))||(internal&&state.role!=='amo'))return '';
   return modalBox(d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un livrable',esc(d.title),`
-    <div class="upload-drop" ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
+    ${internal&&docCategory(d)==='PROGRAMME'&&db.scoping?.calls?.['F'+d.formationId]?.noteStatus!=='validated'?`<p class="notice">Le compte rendu du cadrage reste à valider.</p>${d.programException?`<p>Dérogation : ${esc(d.programException.reason)}</p>`:`<label class="form-label">Justification de la dérogation<textarea class="field" id="program-exception" maxlength="2000"></textarea></label>`}`:''}
+    <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${(d.allowedFormats??window.HubDomain.depositFormats(docCategory(d))).map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale'})[format]}</option>`).join('')}</select></label>
+    <label class="form-label" id="upload-content-field" hidden>Lien HTTPS ou texte<textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
+    <label class="form-label">Note accompagnant le dépôt<textarea class="field" id="upload-note" maxlength="2000" required></textarea></label>
+    <div class="upload-drop" id="upload-drop" ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
       ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span>PDF, Word, PowerPoint, Excel, PNG ou JPEG</span>
       <label for="upload-file" class="secondary tiny">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xlsx,.png,.jpg,.jpeg" onchange="selectUploadFile(this.files[0])">
     </div><div id="upload-selection" class="upload-selection" role="status">Aucun fichier sélectionné</div>
     <div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button id="upload-submit" class="primary" disabled onclick="simulateUpload('${d.id}',${internal})">Déposer le fichier</button></div>`);
 }
 
+function validDepositFile(file,format){
+  return Boolean(file&&file.size>0&&file.size<=window.HubDomain.depositLimit&&(format==='audio'
+    ? /^audio\//.test(file.type)
+    : /\.(pdf|docx?|pptx?|xlsx|png|jpe?g)$/i.test(file.name)));
+}
+
+function setDepositFormat(format){
+  const binary=format==='file'||format==='audio';
+  $('upload-drop').hidden=!binary;
+  $('upload-content-field').hidden=binary;
+  $('upload-file').accept=format==='audio'?'audio/*':'.pdf,.doc,.docx,.ppt,.pptx,.xlsx,.png,.jpg,.jpeg';
+  selectUploadFile(null);
+  $('upload-submit').disabled=binary;
+}
+
 function selectUploadFile(file){
   const selection=$('upload-selection');
-  const valid=!!file&&/\.(pdf|docx?|pptx?|xlsx|png|jpe?g)$/i.test(file.name);
+  const valid=validDepositFile(file,$('upload-format')?.value||'file');
   state.uploadFile=valid?file:null;
   $('upload-submit').disabled=!valid;
   selection.textContent=valid?`${file.name} · ${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(Math.max(1,file.size/1024))} Ko`:file?'Ce format de fichier est indisponible.':'Aucun fichier sélectionné';
@@ -252,7 +323,9 @@ function trainerSessionAccess(sessionId){
 }
 
 function trainerCanReadDocument(doc){
-  return !!doc&&trainerSessionAccess(doc.sessionId)&&(doc.owner==='interne'||doc.trainerId===state.trainerId);
+  return !!doc&&(doc.attachment?.kind==='formation'
+    ?db.sessions.some(session=>session.formationId===doc.formationId&&trainerSessionAccess(session.id))
+    :trainerSessionAccess(doc.sessionId))&&(doc.owner==='interne'||doc.trainerId===state.trainerId);
 }
 
 function trainerMissionDocuments(session){
@@ -327,5 +400,40 @@ function sessionFeedbackDeliverables(session){
  }).join('')).join('');
 }
 
+
+function extraDeliverablePanel(sessionId){
+  const session=sessionById(sessionId);
+  if(state.role!=='amo'||!session||session.status==='Annulée')return '';
+  const assignments=db.assignments.filter(a=>a.sessionId===session.id&&['Confirmée','Réalisée','À revalider'].includes(a.status));
+  return modalBox('Ajouter un livrable complémentaire',esc(formOf(session).title),`
+  <form class="stack" onsubmit="event.preventDefault();saveExtraDeliverable(${session.id},this)">
+    <label>Nom <input class="field" name="title" maxlength="120" required></label>
+    <label>Description <textarea class="field" name="description" maxlength="2000"></textarea></label>
+    <label>Échéance <input class="field" name="dueDate" type="date" required></label>
+    <label>Rattachement <select class="field" name="attachment"><option value="formation">Formation</option><option value="session">Session</option><option value="assignment">Affectation</option></select></label>
+    <label>Responsable <select class="field" name="responsible"><option value="amo">AMO</option>${assignments.map(a=>`<option value="${esc(a.id)}">${esc(trainerById(a.trainerId)?.name)}</option>`).join('')}</select></label>
+    <fieldset><legend>Formats acceptés</legend>${[['file','Fichier'],['link','Lien'],['text','Texte'],['audio','Note vocale']].map(([value,label])=>`<label class="item-sub"><input type="checkbox" name="format" value="${value}" ${value==='file'?'checked':''}> ${label}</label>`).join('')}</fieldset>
+    <label><input type="checkbox" name="requiresReview" checked> Validation AMO obligatoire</label>
+    <div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">Annuler</button><button class="primary">Créer le livrable</button></div>
+  </form>`);
+}
+function saveExtraDeliverable(sessionId,form){
+  const session=sessionById(sessionId);
+  if(state.role!=='amo'||!session||session.status==='Annulée')return;
+  const values=new FormData(form);
+  const title=String(values.get('title')||'').trim().slice(0,120),dueDate=String(values.get('dueDate')||'');
+  const attachment=String(values.get('attachment')||''),responsible=String(values.get('responsible')||'');
+  const allowedFormats=[...new Set(values.getAll('format').filter(value=>['file','link','text','audio'].includes(String(value))))];
+  const assignment=db.assignments.find(a=>a.id===responsible&&a.sessionId===sessionId&&['Confirmée','Réalisée','À revalider'].includes(a.status));
+  if(!title||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!allowedFormats.length||!['formation','session','assignment'].includes(attachment))return flash('Renseignez le nom, l’échéance et les formats.');
+  if((responsible!=='amo'||attachment==='assignment')&&!assignment)return flash('Choisissez le formateur affecté.');
+  const attachmentId=attachment==='formation'?session.formationId:attachment==='session'?sessionId:assignment.id;
+  const duplicate=db.deliverables.some(d=>d.title.toLowerCase()===title.toLowerCase()&&d.attachment?.kind===attachment&&d.attachment.id===attachmentId);
+  if(duplicate)return flash('Ce livrable existe déjà sur ce rattachement.');
+  const id='D'+crypto.randomUUID();
+  db.deliverables.push({id,title,description:String(values.get('description')||'').trim().slice(0,2000),type:'COMPLEMENT',formationId:session.formationId,sessionId,dueDate,owner:assignment?'formateur':'interne',trainerId:assignment?.trainerId,attachment:{kind:attachment,id:attachmentId},allowedFormats,requiresReview:values.has('requiresReview'),status:'À fournir',versions:[]});
+  log('Livrable complémentaire créé',id);
+  openModal('document-preview',id);
+}
 
 function reviewDocumentDialog(m){let d=db.deliverables.find(x=>x.id===m.id);return modalBox('Vérifier un livrable','Choisissez une décision pour la version déposée.',`<div class="info"><small>Livrable</small><strong>${esc(d.title)}</strong></div><label class="form-label" for="review-comment">Motif du refus (facultatif)</label><textarea class="field" id="review-comment" placeholder="Ajouter un motif…"></textarea><div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button class="secondary" onclick="reviewDoc('${d.id}','Refusé')">Refuser</button><button class="primary" onclick="reviewDoc('${d.id}','Validé')">Valider (démo)</button></div>`)}

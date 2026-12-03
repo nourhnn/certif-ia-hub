@@ -2,16 +2,46 @@
 // Transitional classic script; declarations shared until ES module migration.
 function criteria(t,s){let exact=t.skills.some(k=>k.toLowerCase()===s.topic.toLowerCase()),related=t.skills.some(k=>k.toLowerCase().includes(s.topic.toLowerCase())||s.topic.toLowerCase().includes(k.toLowerCase()));return [exact?'Expertise exacte':related?'Expertise proche':'Expertise à vérifier',t.city===s.city?'Même ville':'Déplacement à confirmer',t.available==='yes'?'Disponibilité déclarée':t.available==='no'?'Occupé déclaré':'Disponibilité inconnue']}
 function staffingPage(){return operationsStaffingPage()}
-function createProposal(){if(state.role!=='amo')return;let s=sessionById(state.selectedSession),t=trainerById(state.candidate);const block=staffingBlock(s,t);if(block)return flash(block);let existing=db.proposals.find(p=>p.sessionId===s.id&&p.trainerId===t.id&&!['Refusée','Expirée','Retirée'].includes(p.status));if(existing)return flash('Une proposition active existe déjà pour ce formateur');const amount=$('proposal-amount')?.valueAsNumber;const modes=[...document.querySelectorAll('input[name=proposal-mode]:checked')].map(el=>el.value);if(!Number.isFinite(amount)||amount<=0||!modes.length)return flash('Indiquez un montant et au moins une modalité.');let id='P'+(Math.max(1,...db.proposals.map(p=>Number(p.id.slice(1))))+1);db.proposals.push({id,sessionId:s.id,trainerId:t.id,status:'Brouillon',approved:false,sent:false,amount,modes,conditions:`${amount} € / jour · ${modes.join(' ou ')}`,created:parisToday(),expires:null});log('Proposition préparée',`${id} · session ${s.id}`);state.staffTab='proposals';openModal('whatsapp-draft',id)}
+function createProposal(){
+  if(state.role!=='amo')return;
+  const session=sessionById(state.selectedSession);
+  const trainerIds=[state.candidate,...[...document.querySelectorAll('input[name=proposal-trainer]:checked')].map(el=>Number(el.value))];
+  const amount=$('proposal-amount')?.valueAsNumber;
+  const modes=[...document.querySelectorAll('input[name=proposal-mode]:checked')].map(el=>el.value);
+  if(!Number.isFinite(amount)||amount<=0||!modes.length)return flash('Indiquez un montant et au moins une modalité.');
+  for(const trainerId of trainerIds){
+    const block=staffingBlock(session,trainerById(trainerId));
+    if(block)return flash(block);
+    if(activeProposal(session.id,trainerId))return flash('Une proposition active existe déjà pour ce formateur.');
+  }
+  let sequence=Math.max(1,...db.proposals.map(p=>Number(p.id.slice(1))).filter(Number.isFinite));
+  const batchId=trainerIds.length>1?'batch-'+(sequence+1):null;
+  const backupAllowed=Boolean($('proposal-backup')?.checked);
+  for(const trainerId of trainerIds){
+    const id='P'+(++sequence);
+    db.proposals.push({id,sessionId:session.id,trainerId,status:'Brouillon',approved:false,sent:false,amount,modes,batchId,backupAllowed,conditions:`${amount} € / jour · ${modes.join(' ou ')}`,created:parisToday(),expires:null});
+    log('Proposition préparée',id+' · session '+session.id);
+  }
+  state.staffTab='proposals';
+  closeModal();
+  flash('Brouillon enregistré. Autorisez puis simulez l’envoi depuis les propositions.');
+}
 function approveProposal(id){
   if(state.role!=='amo')return;
   const proposal=findStaffProposal(id,'Brouillon');
   if(!proposal)return;
   const block=staffingBlock(sessionById(proposal.sessionId),trainerById(proposal.trainerId));
   if(block)return flash(block);
-  proposal.approved=true;
-  proposal.status='Autorisée à l’envoi';
-  log('Autorisation humaine simulée',id);
+  const group=proposal.batchId?db.proposals.filter(p=>p.batchId===proposal.batchId&&p.status==='Brouillon'):[proposal];
+  for(const entry of group){
+    const blocked=staffingBlock(sessionById(entry.sessionId),trainerById(entry.trainerId));
+    if(blocked)return flash(blocked);
+  }
+  for(const entry of group){
+    entry.approved=true;
+    entry.status='Autorisée à l’envoi';
+    log('Autorisation humaine simulée',entry.id);
+  }
   closeModal();
   flash('Envoi autorisé (simulation)');
 }
@@ -22,49 +52,91 @@ function sendProposal(id){
   const session=sessionById(proposal.sessionId);
   const block=staffingBlock(session,trainerById(proposal.trainerId));
   if(block)return flash(block);
-  const deadline=shiftDate(parisToday(),2);
-  proposal.expires=session.date>=parisToday()&&session.date<deadline?session.date:deadline;
-  proposal.status='Envoyée';
-  proposal.sent=true;
-  log('Envoi simulé — aucun message réel',id);
+  const now=Date.now();
+  const field=$('proposal-deadline-'+id);
+  if(field?.validity.badInput)return flash('Saisissez un délai valide.');
+  const deadline=window.HubDomain.proposalDeadline(session,now,field?.value?field.valueAsNumber:undefined);
+  if(deadline.error)return flash(deadline.error);
+  const group=proposal.batchId?db.proposals.filter(p=>p.batchId===proposal.batchId&&p.status==='Autorisée à l’envoi'):[proposal];
+  for(const entry of group){
+    const blocked=staffingBlock(session,trainerById(entry.trainerId));
+    if(!entry.approved||blocked)return flash(blocked||'Autorisation requise.');
+  }
+  for(const entry of group){
+    entry.sentAt=new Date(now).toISOString();
+    entry.expiresAt=deadline.expiresAt;
+    entry.expires=parisToday(new Date(deadline.expiresAt));
+    entry.status='Envoyée';
+    entry.sent=true;
+    log('Envoi simulé — aucun message réel',entry.id);
+  }
   render();
   flash('Envoi simulé enregistré.');
 }
 function respondProposal(id,status){
   if(state.role!=='formateur'||!['Acceptée','Refusée'].includes(status))return;
-  const proposal=db.proposals.find(p=>p.id===id&&p.trainerId===state.trainerId&&p.status==='Envoyée');
+  const proposal=db.proposals.find(p=>p.id===id&&p.trainerId===state.trainerId&&p.status==='Envoyée'&&window.HubDomain.wasProposalSent(p));
   if(!proposal||proposalPastDue(proposal))return flash('Cette proposition ne peut plus recevoir de réponse.');
-  if(status==='Acceptée'){
-    const block=staffingBlock(sessionById(proposal.sessionId),trainerById(proposal.trainerId));
-    if(block)return flash(block);
-  }
+  const session=sessionById(proposal.sessionId);
+  const block=status==='Acceptée'?staffingBlock(session,trainerById(proposal.trainerId)):'';
+  if(block)return flash(block);
+  const now=new Date().toISOString();
   proposal.status=status;
-  log('Réponse formateur : '+status,id);
+  proposal.responseAt=now;
+  if(status==='Refusée'){
+    const category=$('refusal-category-'+id)?.value;
+    const comment=$('refusal-comment-'+id)?.value.trim().slice(0,1000);
+    if(category||comment)proposal.refusal={category,comment};
+    log('Réponse formateur : Refusée',id);
+    render();
+    return flash('Refus enregistré.');
+  }
+  const assignment=assignAcceptedProposal(proposal,session,now);
+  log('Réponse formateur : Acceptée',id);
+  log('Affectation confirmée (démo)',assignment.id+' · session '+session.id);
+  state.missionTab='upcoming';
   render();
-  flash(status==='Acceptée'?'Réponse enregistrée · confirmation AMO attendue.':'Refus enregistré.');
+  flash('Acceptation enregistrée. Votre mission est confirmée.');
 }
+
+function assignAcceptedProposal(proposal,session,now){
+  const next='A'+(Math.max(0,...db.assignments.map(a=>Number(a.id.slice(1))).filter(Number.isFinite))+1);
+  const assignment={id:next,sessionId:session.id,trainerId:proposal.trainerId,status:'Confirmée',proposalId:proposal.id,confirmedAt:now};
+  db.assignments.push(assignment);
+  if(!openCount(session)){
+    for(const other of db.proposals){
+      if(other!==proposal&&other.sessionId===session.id&&pendingProposalStates.includes(other.status)&&!db.assignments.some(a=>a.proposalId===other.id))other.status=other.backupAllowed&&other.status==='Envoyée'&&!proposalPastDue(other)?'Liste de remplacement':'Retirée';
+    }
+  }
+  return assignment;
+}
+
+// Explicit resolution for acceptances stored before Sprint 3.
 function confirmAssignment(id){
   if(state.role!=='amo')return;
   const proposal=findStaffProposal(id,'Acceptée');
-  if(!proposal)return;
+  if(!proposal||db.assignments.some(a=>a.proposalId===id))return;
   const session=sessionById(proposal.sessionId);
   const block=staffingBlock(session,trainerById(proposal.trainerId));
   if(block)return flash(block);
-  const next='A'+(Math.max(0,...db.assignments.map(a=>Number(a.id.slice(1))).filter(Number.isFinite))+1);
-  db.assignments.push({id:next,sessionId:session.id,trainerId:proposal.trainerId,status:'Confirmée',proposalId:id});
-  // Close competing proposals when the last position is filled.
-  if(!openCount(session)){
-    for(const other of db.proposals){
-      if(other!==proposal&&other.sessionId===session.id&&pendingProposalStates.includes(other.status)&&!db.assignments.some(a=>a.proposalId===other.id))other.status='Retirée';
-    }
-  }
-  log('Affectation confirmée (démo)',next+' · session '+session.id);
+  const assignment=assignAcceptedProposal(proposal,session,new Date().toISOString());
+  log('Affectation confirmée (démo)',assignment.id+' · session '+session.id);
   closeModal();
   flash('Affectation confirmée en démonstration.');
 }
 
+function joinStaffBackup(id){
+  if(state.role!=='formateur')return;
+  const proposal=db.proposals.find(p=>p.id===id&&p.trainerId===state.trainerId&&p.status==='Liste de remplacement');
+  if(!proposal||proposal.backupJoinedAt||proposalPastDue(proposal))return flash('Cette candidature n’est plus disponible.');
+  proposal.backupJoinedAt=new Date().toISOString();
+  log('Candidature au remplacement',id);
+  render();
+  flash('Candidature enregistrée. Votre agenda reste libre.');
+}
+
 function activeProposal(sessionId,trainerId){
-  return db.proposals.some(p=>p.sessionId===sessionId&&p.trainerId===trainerId&&!['Refusée','Expirée','Retirée'].includes(p.status));
+  return db.proposals.some(p=>p.sessionId===sessionId&&p.trainerId===trainerId&&!['Refusée','Expirée','Retirée','Liste de remplacement'].includes(p.status));
 }
 
 function staffingAvailable(t,s){return window.HubExtensions.staffingAvailable.run(staffingAvailableBase,t,s);}
@@ -78,6 +150,17 @@ function staffingAvailableBase(t,s){
     if((slot.end||'24:00')>covered)covered=slot.end||'24:00';
   }
   return covered>=s.end&&!calendarConflict(s,t.id,{sessionId:s.id,allowAvailable:true});
+}
+
+function replacementRecommendation(session){
+  const backups=new Set(db.proposals.filter(p=>p.sessionId===session.id&&p.status==='Liste de remplacement'&&p.backupJoinedAt).map(p=>p.trainerId));
+  return trainers.filter(trainer=>!staffingBlock(session,trainer)&&!activeProposal(session.id,trainer.id))
+    .sort((left,right)=>Number(backups.has(right.id))-Number(backups.has(left.id))||compatDetails(right,session).total-compatDetails(left,session).total)[0];
+}
+function prepareReplacement(trainerId,sessionId){
+  if(state.role!=='amo')return;
+  state.selectedSession=sessionId;
+  prepareProposal(trainerId);
 }
 
 function prepareProposal(id){
@@ -97,6 +180,8 @@ function proposalModal(){
     <div class="info"><small>Formateur disponible</small><strong>${trainerName(t)}</strong></div>
     <div class="proposal-fields"><label for="proposal-amount">Montant journalier (€)<input class="field" type="number" id="proposal-amount" min="0.01" step="0.01" inputmode="decimal" value="${t.rate}"></label>
     <fieldset><legend>Modalités possibles</legend><div class="choice-pills">${['Présentiel','Visio'].map((mode,i)=>`<div class="proposal-choice"><input id="proposal-mode-${i}" type="checkbox" name="proposal-mode" value="${mode}" ${s.modality==='Hybride'||(s.modality==='Distanciel'?'Visio':'Présentiel')===mode?'checked':''}><label for="proposal-mode-${i}">${mode}</label></div>`).join('')}</div></fieldset></div>
+    <label class="item-sub"><input type="checkbox" id="proposal-backup"> Activer la liste de remplacement</label>
+    <details><summary>Ajouter d’autres formateurs</summary>${trainers.filter(candidate=>candidate.id!==t.id&&!staffingBlock(s,candidate)&&!activeProposal(s.id,candidate.id)).map(candidate=>`<label class="item-sub"><input type="checkbox" name="proposal-trainer" value="${candidate.id}"> ${esc(candidate.name)} </label>`).join('')||'<p class="item-sub">Aucun autre formateur disponible.</p>'}</details>
     <div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button class="primary" onclick="createProposal()">Créer le brouillon</button></div>`);
 }
 
@@ -108,7 +193,8 @@ function openTrainerPlanning(id){
 
 function whatsAppPanel(id){
   const p=db.proposals.find(x=>x.id===id);
-  const s=sessionById(p?.sessionId);
+  if(state.role!=='amo'||!p||!window.HubDomain.wasProposalSent(p))return '';
+  const s=sessionById(p.sessionId);
   const t=trainerById(p?.trainerId);
   if(!s||!t)return '';
   const f=formOf(s);
@@ -134,17 +220,35 @@ Peux-tu nous confirmer ta disponibilité pour ce créneau ?
 
 Merci,
 L’équipe Certif-IA`;
-  return modalBox('Brouillon WhatsApp','Brouillon fictif à relire et à copier. Aucun envoi depuis le Hub.',`
+  return modalBox('Suggestion WhatsApp','Message proposé après l’envoi simulé. Le Hub ne transmet aucun message.',`
     <label for="whatsapp-text" class="form-label">Message à copier</label><textarea class="field whatsapp-text" id="whatsapp-text" rows="9">${esc(text)}</textarea>
-    <div class="modal-actions"><button class="secondary" onclick="closeModal()">Fermer</button><button class="primary" onclick="copyWhatsApp()">Copier le message</button></div>`);
+    <div class="modal-actions"><button class="secondary" onclick="closeModal()">Fermer</button><button class="primary" onclick="copyWhatsApp()">Copier le message</button><button class="secondary" onclick="declareWhatsAppSent()">Déclarer un envoi manuel</button></div>`);
 }
 
 async function copyWhatsApp(){
-  const field=$('whatsapp-text');
-  try{await navigator.clipboard.writeText(field.value);flash('Message copié.')}
+  const field=$('whatsapp-text'),proposal=currentWhatsAppProposal();
+  if(!proposal||!field)return;
+  try{await navigator.clipboard.writeText(field.value);recordWhatsApp(proposal,'copied');flash('Message copié.')}
   catch(e){field.focus();field.select();flash('Message sélectionné. Copiez-le avec le raccourci de votre appareil.')}
 }
 
+
+function currentWhatsAppProposal(){
+  if(state.role!=='amo'||state.modal?.kind!=='whatsapp-draft')return;
+  return db.proposals.find(p=>p.id===state.modal.id&&window.HubDomain.wasProposalSent(p));
+}
+
+function recordWhatsApp(proposal,action){
+  (proposal.whatsAppHistory??=[]).push({action,at:new Date().toISOString(),actor:'amo'});
+  log(action==='copied'?'Suggestion WhatsApp copiée':'Envoi WhatsApp déclaré manuellement',proposal.id);
+}
+
+function declareWhatsAppSent(){
+  const proposal=currentWhatsAppProposal();
+  if(!proposal||!confirm('Confirmer que vous avez envoyé le message manuellement dans WhatsApp ?'))return;
+  recordWhatsApp(proposal,'declared');
+  flash('Déclaration enregistrée.');
+}
 
 function staffingCandidateCard(t,s,score=compatDetails(t,s),experience=candidateExperience(t,s),nps=trainerNpsValue(t.id)){
  const preferences=window.trainerAvailabilityPreferences?.(t.id);

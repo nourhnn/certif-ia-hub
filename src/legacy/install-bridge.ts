@@ -1,3 +1,7 @@
+import * as deadlines from '../domain/deadlines';
+import * as deliverableWorkflow from '../domain/deliverable-workflow';
+import { scopingNoteReminders, scopingTiming } from '../domain/scoping';
+import * as proposals from '../domain/proposals';
 import { routeDialog, staffDecisionKinds } from '../app/dialog-routing';
 import * as internalReviews from '../domain/internal-reviews';
 import { createThemeSettings } from '../features/settings/theme';
@@ -68,7 +72,12 @@ export function installClassicBridge(target: Window): void {
       ...ratings,
       ...sessions,
       ...documents,
+      ...deadlines,
+      ...deliverableWorkflow,
       ...staffing,
+      ...proposals,
+      scopingTiming,
+      scopingNoteReminders,
       ...kpi,
       ...trainerMetrics,
       ...internalReviews,
