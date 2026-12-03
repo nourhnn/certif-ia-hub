@@ -6,42 +6,21 @@ function initV17(){window.HubMigrations.initializeDemo({db,historyScenarios,seed
 function clientById(id){return window.HubQueries.byId(clients,id)}
 function assignedTrainersOfClient(id){return window.HubQueries.trainerIdsForClient(db.sessions,formations,db.assignments,id).map(trainerById).filter(Boolean)}
 function trainerProfileField(id){return trainerDetails[id]||{domain:'Non renseigné',experience:[],knowledge:[],strengths:[],improvements:[],llm:[],activity:'Inconnu',nps:null}}
-function pctFor(list,mode='submitted'){return list.length?Math.round(100*list.filter(d=>mode==='validated'?d.status==='Validé':d.versions?.length>0&&d.status!=='Refusé').length/list.length):0}
+function pctFor(list,mode='submitted'){return window.HubDomain.documentProgress(list,mode);}
 function progress(...args){return window.HubComponents.progress(...args)}
 function mapsUrl(...args){return window.HubComponents.mapsUrl(...args)}
 function linkSafe(...args){return window.HubComponents.linkSafe(...args)}
 function compatDetails(t,s){
- const skills=[...(t.skills||[]),...(t.verified||[]),...trainerProfileField(t.id).llm].filter(Boolean);
- const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
- const topic=normalize(s.topic), expertise=skills.map(normalize).filter(Boolean);
- const matches=!topic||!expertise.length?null:expertise.includes(topic)?40:
-   expertise.some(skill=>skill.includes(topic)||topic.includes(skill))?30:10;
+ const skills=[...(t.skills||[]),...(t.verified||[]),...trainerProfileField(t.id).llm];
  const check=window.agendaV2Check?.(s,t.id,{sessionId:s.id});
- const eligible=staffingAvailable(t,s);
- const availability=check?.state==='busy'?0:check?.state==='verified'||check?.dated?30:null;
- const location=t.city&&s.city?(t.city===s.city?20:8):null;
- const missionCount=completedTrainerMissionCount(t.id);
- const experience=missionCount>=10?10:missionCount>=5?7:4;
- const parts=[['Expertise et formation',matches,40],['Disponibilité connue',availability,30],['Zone géographique',location,20],['Expérience',experience,10]];
- const total=parts.every(([,value])=>value!==null)?parts.reduce((sum,[,value])=>sum+value,0):null;
- return {total,eligible,parts,check,reasons:[matches===40?'Compétence adaptée au sujet':matches===30?'Compétence apparentée':'Expertise à vérifier']};
+ return window.HubDomain.compatibility({skills,topic:s.topic,trainerCity:t.city,sessionCity:s.city,missionCount:completedTrainerMissionCount(t.id),check,eligible:staffingAvailable(t,s)});
 }
 const trainerBonusValue=window.HubDomain.trainerBonusValue;
 function reliabilityScore(t){
  const delivered=db.deliverables.filter(d=>d.trainerId===t.id);
- const punctuality=window.HubDomain.anyDepositPunctuality(delivered);
- const nps=trainerNpsValue(t.id);
- const satisfaction=nps==null?null:Math.min(100,Math.round(nps*10));
- const returns=db.feedback.filter(f=>f.trainerId===t.id && f.public === true && Number.isFinite(f.score));
- const feedback=returns.length?Math.round(returns.reduce((n,f)=>n+f.score,0)/returns.length*10):null;
- const incidents=db.internalReviews.filter(r=>r.trainerId===t.id&&isActiveCarton(r)&&r.verified===true);
- const incidentQuality=incidents.length?Math.max(0,100-incidents.reduce((v,r)=>v+(r.level==='rouge'?45:15),0)):null;
- const parts=[['Ponctualité documentaire',punctuality,30],['Satisfaction contextualisée',satisfaction,40],['Retours des missions',feedback,10],['Incidents vérifiés',incidentQuality,20]];
- const complete=parts.every(x=>x[1]!==null);
- const base=complete?Math.round(parts.reduce((n,x)=>n+x[1]*x[2],0)/100):null;
- const bonuses=db.internalReviews.filter(r=>r.trainerId===t.id&&r.kind==='bonus').length;
- const {total,bonusPoints}=window.HubDomain.applyBonus(base,bonuses);
- return {total,parts,complete,base,bonuses,bonusPoints};
+ const feedbackScores=db.feedback.filter(f=>f.trainerId===t.id&&f.public===true&&Number.isFinite(f.score)).map(f=>f.score);
+ const incidentLevels=db.internalReviews.filter(r=>r.trainerId===t.id&&isActiveCarton(r)&&r.verified===true).map(r=>r.level);
+ return window.HubDomain.reliability({punctuality:window.HubDomain.anyDepositPunctuality(delivered),nps:trainerNpsValue(t.id),feedbackScores,incidentLevels,bonuses:db.internalReviews.filter(r=>r.trainerId===t.id&&r.kind==='bonus').length});
 }
 
 function reliabilityBadge(t){const {total:score}=reliabilityScore(t);if(score===null)return '<span class="badge">Fiabilité · non évaluée</span>';let color=score>=85?'green':score>=60?'amber':'red';return `<span class="badge ${color}" title="Score fictif illustratif — calcul métier non validé">Fiabilité ${score}% · démo</span>`;}
@@ -58,7 +37,7 @@ function completedTrainerMissionCount(id){return completedTrainerAssignments(id)
 function gainsEstimate(t){return window.HubDomain.estimatedGains(completedTrainerAssignments(t.id).map(a=>({rate:a.dailyRate??t.rate,days:sessionDayCount(sessionById(a.sessionId))})));}
 function money(...args){return window.HubComponents.money(...args)}
 function safeContact(value,type){if(!value)return '<span class="item-sub">Non renseigné</span>';let href=type==='phone'?'tel:'+String(value).replace(/[^+0-9]/g,''):'mailto:'+value;return `<a class="text-link" href="${esc(href)}">${esc(value)}</a>`;}
-function responseRate(t){let p=db.proposals.filter(x=>x.trainerId===t.id&&(x.sent||['Envoyée','Acceptée','Refusée','Expirée'].includes(x.status)));let a=p.filter(x=>['Acceptée','Refusée'].includes(x.status));return p.length?`${Math.round(100*a.length/p.length)} % (${a.length}/${p.length} propositions démo)`:'Aucune sollicitation mesurable';}
+function responseRate(t){const r=window.HubDomain.responseMetrics(db.proposals.filter(x=>x.trainerId===t.id));return r.percent===null?'Aucune sollicitation mesurable':`${r.percent} % (${r.answered}/${r.sent} propositions démo)`;}
 function isActiveCarton(record){
  return record.kind==='carton'&&!record.withdrawal&&!record.mergedInto;
 }

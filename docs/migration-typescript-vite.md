@@ -125,3 +125,7 @@ Les fiches formateur, espace personnel, reporting mensuel et agrégats clients a
 Extraction dans domain/kpi.ts des gains estimés, points de bonus et plafond individuel, ponctualité premier/dernier/tout dépôt et préparation par catégorie. Les divergences historiques de dénominateur et date UTC/Paris sont maintenues explicitement en attendant décision métier. Cinq nouveaux tests (72 attendus). CI requise ; production inchangée.
 
 Validation des cinq mappers normalisés : projection explicite, dates strictes, types et énumérations. Six tests supplémentaires (78 attendus). Aucun connecteur réel activé. CI requise.
+
+## Extraction des métriques formateur
+
+CI 47001858942 (b2b0f1b) : 5 jobs réussis. Extraction dans domain/trainer-metrics.ts de la compatibilité, fiabilité illustrative, progression documentaire et taux de réponse ; mêmes poids, arrondis, filtres et valeurs inconnues, accès aux données et rendu toujours dans le pont historique. Cinq nouveaux tests (83 attendus). Le score de fiabilité reste illustratif et non validé métier. Aucun changement de production.

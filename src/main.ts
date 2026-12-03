@@ -15,12 +15,13 @@ import * as storage from './data/storage/local';
 import * as dates from './domain/dates';
 import * as ratings from './domain/ratings';
 import * as kpi from './domain/kpi';
+import * as trainerMetrics from './domain/trainer-metrics';
 import * as sessions from './domain/sessions';
 import * as staffing from './domain/staffing';
 import * as documents from './domain/documents';
 
 // Temporary compatibility boundary: the legacy scripts call the same typed rules.
-const domain = Object.freeze({...dates,...ratings,...sessions,...documents,...staffing,...kpi});
+const domain = Object.freeze({...dates,...ratings,...sessions,...documents,...staffing,...kpi,...trainerMetrics});
 Object.defineProperty(window,'HubDomain',{value:domain,configurable:false,writable:false});
 
 Object.defineProperty(window,'HubDemoData',{value:demo,configurable:false,writable:false});
