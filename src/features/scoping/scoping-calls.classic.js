@@ -165,7 +165,7 @@ function slotsFor(f,record,days=14){
  return spread;
 }
 
-function markupPill(status){let text=LABELS[status]||status;return `<span class="scope-pill scope-${escapeText(status)}">${escapeText(text)}</span>`;}
+function markupPill(status){return window.HubComponents.badge(LABELS[status]||status);}
 function progress(record){const checks=PREP.filter(([k])=>record.checklist[k]).length;return {checks,total:PREP.length};}
 function input(label,id,value,type='text',placeholder=''){return `<label class="scope-field"><span>${escapeText(label)}</span><input id="${id}" type="${type}" value="${escapeText(value||'')}" placeholder="${escapeText(placeholder)}"></label>`;}
 function statsMarkup(rows){const counts={todo:0,pending:0,confirmed:0,done:0,due:0};rows.forEach(({record,f})=>{counts[record.status]??=0;counts[record.status]++;if(statusOf(f,record)==='due')counts.due++});return `<div class="scope-statgrid">${[['À planifier',counts.todo,'calendar-clock'],['Accord client',counts.pending,'send'],['Confirmés',counts.confirmed,'check-circle'],['À traiter · J-14',counts.due,'alert-circle']].map(([label,num,ico])=>`<div class="scope-stat"><span>${escapeText(label)}</span><strong>${num}</strong><small>Calls de cadrage</small></div>`).join('')}</div>`;}
@@ -654,31 +654,16 @@ window.scopingTrainerSuggest=()=>{const current=getTrainerCall();if(!current||![
  callStore.write(current.record);render();notify('Créneau alternatif proposé à l’AMO dans la démonstration');
 };
 
-function sidebarLink(){
- const nav=document.querySelector('#sidebar .nav');if(nav&&!nav.querySelector('[data-scoping-nav]')){
-  const button=document.createElement('button');button.setAttribute('data-scoping-nav','');
-  const trainer=state.role==='formateur';const page=trainer?'trainer-scoping':PAGE;
-  button.className=state.page===page?'active':'';
-  button.setAttribute('onclick',"go('"+page+"')");button.innerHTML='<span class="ic" aria-hidden="true">'+scopeIcon('phone',18)+'</span>'+(trainer?'Call de cadrage':'Calls de cadrage');
-  const after=trainer?nav.querySelector('button[onclick="go(\'trainer-calendar\')"]'):nav.querySelector('button[onclick="go(\'staffing\')"]');
-  if(after)after.after(button);else nav.append(button);
- }
+window.HubRender.pagePipeline.register('scoping',function(next){
+ if(state.role==='amo'&&state.page===PAGE)return scopingPage();
+ if(state.role==='formateur'&&state.page==='trainer-scoping')return trainerCallPage();
+ return next();
+});
+window.HubRender.renderPipeline.register('scoping',function(next){
+ const result=next();
+ if(state.page===PAGE||state.page==='trainer-scoping')loadScopingNotes();
+ return result;
+});
 
-}
-
-
-window.HubRender.renderPipeline.register('scoping',function(next){const amo=state.role==='amo'&&state.page===PAGE,trainer=state.role==='formateur'&&state.page==='trainer-scoping';
- if(amo||trainer){state.page=trainer?'trainer-home':'home';next();state.page=trainer?'trainer-scoping':PAGE;
-  const main=document.getElementById('main-content');if(main){main.innerHTML=trainer?trainerCallPage():scopingPage();loadScopingNotes();}
-  // Le rendu de base utilise temporairement l'accueil : réactualiser l'onglet actif sur la route Cadrage.
-  const dock=document.querySelector('.mobile-dock');if(dock)dock.outerHTML=mobileDock(trainer);
-  const mobileTitle=document.querySelector('.mobile-head-center strong');if(mobileTitle)mobileTitle.textContent=trainer?'Call de cadrage':'Calls de cadrage';
-  document.title='Certif-IA Hub — '+(trainer?'Call de cadrage':'Calls de cadrage');
-  const breadcrumb=document.querySelector('.bread');if(breadcrumb)breadcrumb.textContent='Certif-IA / '+(trainer?'Formateur':'AMO')+' / '+(trainer?'Call de cadrage':'Calls de cadrage');
- }else next();sidebarLink();});
-if(typeof location!=='undefined'){
- if(location.hash==='#/interne/scoping-calls'){state.role='amo';state.page=PAGE;}
- if(location.hash==='#/formateur/trainer-scoping'){state.role='formateur';state.page='trainer-scoping';}
-}
 render();
 })();

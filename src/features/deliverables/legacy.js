@@ -66,7 +66,11 @@ function docMobileCard(f,work){let st=docStatsFor(f),name=clientOf(f).name;retur
 function docDate(f){let dates=db.sessions.filter(s=>s.formationId===f.id).map(s=>s.date).sort();let later=dates.filter(d=>d>=parisToday());return later[0]||dates.at(-1)||'';}
 function setDocSort(value){state.docSort=value;render();}
 
-function docLine(d,person=false){let latest=d.versions.at(-1),canUpload=person&&d.owner==='formateur'&&d.trainerId===state.trainerId&&!['Validé','Annulé'].includes(d.status);return `<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="openModal('document-preview','${d.id}')">${esc(d.title)}</button><div class="item-sub">${person?(d.owner==='interne'?'AMO':latest?.uploader==='amo'?'Déposé par l’AMO':'Formateur'):esc(d.type)} · ${latest?'Version '+latest.number+' · '+esc(latest.filename):'Aucune version déposée'}</div></div>${badge(d.status)}${canUpload?`<button class="ghost" onclick="openModal('upload','${d.id}')">${latest?'Nouvelle version':'Déposer'} ↗</button>`:!person&&['Déposé','En vérification','Refusé'].includes(d.status)?`<button class="ghost" onclick="openModal('review','${d.id}')">Vérifier ↗</button>`:''}</div>`}
+function documentStatusBadges(doc){
+ const late=doc.dueDate&&doc.dueDate<parisToday()&&!['Validé','Non applicable','Annulé'].includes(doc.status);
+ return `<span class="action-wrap">${badge(doc.status)}${late?badge('En retard'):''}</span>`;
+}
+function docLine(d,person=false){let latest=d.versions.at(-1),canUpload=person&&d.owner==='formateur'&&d.trainerId===state.trainerId&&!['Validé','Annulé'].includes(d.status);return `<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow"><button class="document-title" onclick="openModal('document-preview','${d.id}')">${esc(d.title)}</button><div class="item-sub">${person?(d.owner==='interne'?'AMO':latest?.uploader==='amo'?'Déposé par l’AMO':'Formateur'):esc(d.type)} · ${latest?'Version '+latest.number+' · '+esc(latest.filename):'Aucune version déposée'}</div></div>${documentStatusBadges(d)}${canUpload?`<button class="ghost" onclick="openModal('upload','${d.id}')">${latest?'Nouvelle version':'Déposer'} ↗</button>`:!person&&['Déposé','En vérification','Refusé'].includes(d.status)?`<button class="ghost" onclick="openModal('review','${d.id}')">Vérifier ↗</button>`:''}</div>`}
 function documentsPage(){
  const opts=[['open','À traiter'],['pending','En attente'],['completed','Terminées'],['all','Toutes']];
  const filter=opts.some(([key])=>key===state.filter)?state.filter:'open';
@@ -245,7 +249,7 @@ function documentPreview(id){
   const versions=[...d.versions].reverse();
   const latest=versions[0];
   return modalBox(esc(d.title),formateur?fmtDate(sessionById(d.sessionId)?.date):formationDates(d.formationId),`
-    <div>${badge(d.status)}</div>
+    <div>${documentStatusBadges(d)}</div>
     ${!formateur&&docCategory(d)==='SUPPORT'&&d.trainerId&&!['Annulé'].includes(d.status)?d.attachment?.kind==='formation'?'<p class="item-sub">Support commun à la formation</p>':`<button class="secondary tiny" onclick="shareFormationSupport('${d.id}')">Utiliser comme support commun</button>`:''}
     ${d.description?`<p>${esc(d.description)}</p>`:''}
     ${d.status==='Refusé'&&latest?.comment?`<div class="info"><small>Motif du refus</small><strong>${esc(latest.comment)}</strong></div>`:''}
@@ -402,7 +406,7 @@ function trainerSessionDocumentRow(doc){
   const title=deliverableTitle(doc);
   const upload=doc.owner==='formateur'&&trainerDocPending(doc)
     ?`<button class="secondary tiny" onclick="${doc.id?`openModal('upload','${doc.id}')`:`createTrainerDocument(${doc.sessionId},'${doc.type}')`}">${version?'Redéposer':'Déposer'}</button>`:'';
-  return `<div class="doc-row mission-document-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow">${title}<div class="item-sub">${side} · ${version?esc(version.filename):'Aucun fichier déposé'}</div></div>${badge(stateLabel)}${upload}</div>`;
+  return `<div class="doc-row mission-document-row"><span class="doc-icon">${mobileIcon('docs',16)}</span><div class="grow">${title}<div class="item-sub">${side} · ${version?esc(version.filename):'Aucun fichier déposé'}</div></div>${doc.id?documentStatusBadges(doc):badge(stateLabel)}${upload}</div>`;
 }
 
 function createTrainerDocument(sessionId,type){

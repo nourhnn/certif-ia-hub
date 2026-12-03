@@ -12,8 +12,9 @@ const browser = await chromium.launch();
 const measurements = [];
 try {
   for (const width of [320, 375, 390, 768, 1024, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 } });
     for (const tone of ['light', 'dark']) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      await page.addInitScript(preference => localStorage.setItem('certifia-hub-theme', preference), tone);
       await page.emulateMedia({ colorScheme: tone, reducedMotion: 'reduce' });
       for (const [role, modules] of Object.entries(routes)) {
         const path = resolve(output, role, tone, String(width));
@@ -33,8 +34,8 @@ try {
           await page.screenshot({ path: resolve(path, `${route}.png`), animations: 'disabled' });
         }
       }
+      await page.close();
     }
-    await page.close();
   }
   await writeFile(resolve(output, 'measurements.json'), JSON.stringify(measurements, null, 2));
 } finally {

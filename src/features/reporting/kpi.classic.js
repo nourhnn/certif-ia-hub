@@ -1,7 +1,7 @@
 (function kpiV2Addon(){
   'use strict';
 
-  const text5=v=>v===null?'Non renseigné':reportNumber(v)+' /5';
+  const text5=v=>window.HubComponents.formatKpi(v,5);
   const sourceRating=id=>ratingForAssignment(db.assignments.find(a=>a.id===id));
   const metrics=(assignments,publicOnly=false)=>window.HubDomain.missionRatingMetrics(assignments.map(a=>sourceRating(a.id)),publicOnly);
   function trainerFormationMetric(id){

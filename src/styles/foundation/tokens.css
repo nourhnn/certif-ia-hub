@@ -1,1 +1,20 @@
 :root{--purple:#7134f5;--purple2:#8a5afd;--ink:#202026;--muted:#85828d;--border:#e9e6ee;--bg:#f8f7fa;--nav:#171719;--green:#119b72;--orange:#d18b22;--red:#d54c62;--shadow:0 8px 40px rgba(32,24,54,.045)}
+/* Shared dimensions and motion for Atelier. */
+:root {
+  --ds-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-space-12: 48px;
+  --ds-radius-control: 12px;
+  --ds-radius-card: 20px;
+  --ds-radius-overlay: 28px;
+  --ds-radius-pill: 999px;
+  --ds-target: 44px;
+  --ds-motion: 210ms;
+  --ds-viewport-ease: cubic-bezier(.2, .75, .25, 1);
+  --ds-overlay-shadow: 0 16px 48px rgb(22 16 48 / 22%);
+}

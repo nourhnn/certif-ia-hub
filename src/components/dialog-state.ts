@@ -31,6 +31,6 @@ const dialogLabels: Readonly<Record<string, string>> = {
 };
 
 export function renderDialog(kind: string, content: string, operational: boolean): string {
-  const label = Object.hasOwn(dialogLabels, kind) ? dialogLabels[kind] : kind;
+  const label = Object.hasOwn(dialogLabels, kind) ? dialogLabels[kind] : 'Détail';
   return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${operational ? 'ops-modal' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}"><button class="modal-close" aria-label="Fermer" onclick="closeModal()">×</button>${content}</div></div>`;
 }

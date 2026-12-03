@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/test';
+
+test('route, details, browser history and refresh keep a single current item', async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name.includes('mobile');
+  const menu = page.locator(mobile ? '.mobile-dock' : '.sidebar .nav');
+  const current = menu.locator('[aria-current=page]');
+  await page.goto('/#/interne/home');
+  await expect(current).toHaveCount(1);
+  await page.goto('/#/interne/scoping-calls');
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveText(/cadrage/i);
+  await page.goto('/#/interne/trainer-detail/1');
+  await expect(current).toHaveText(mobile ? /Plus/ : /Formateurs/);
+  await page.goBack();
+  await expect(current).toHaveText(/cadrage/i);
+  await page.reload();
+  await expect(current).toHaveCount(1);
+  await page.goto('/#/formateur/trainer-home');
+  await expect(current).toHaveCount(1);
+  if (mobile) {
+    await menu.getByRole('button', { name: 'Plus' }).click();
+    await expect(current).toHaveCount(1);
+    await expect(current).toHaveText(/Plus/);
+    await expect(page.getByRole('dialog')).toBeVisible();
+  }
+});
+
+test('keyboard focus stays in the settings dialog and returns to the opener', async ({ page }) => {
+  await page.goto('/');
+  const settings = page.getByRole('button', { name: 'Réglages' }).filter({ visible: true }).first();
+  await settings.focus();
+  await expect(settings).toBeFocused();
+  expect(await settings.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
+  await settings.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Réglages' });
+  await expect(dialog.getByRole('heading', { name: 'Réglages' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(settings).toBeFocused();
+});
+
+test('Atelier uses motion preferences and standard typography in both schemes', async ({ page }) => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.goto('/#/interne/home');
+    await page.evaluate(tone => localStorage.setItem('certifia-hub-theme', tone), colorScheme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-hub-tone', colorScheme);
+    expect(await page.locator('body').evaluate(node => getComputedStyle(node).fontFamily)).toContain('system-ui');
+    await page.getByRole('button', { name: 'Réglages' }).filter({ visible: true }).first().click();
+    const modal = page.getByRole('dialog', { name: 'Réglages' });
+    expect(await modal.evaluate(node => getComputedStyle(node).animationName)).toBe('none');
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('semantic badge palettes meet normal-text contrast in both themes', async ({ page }) => {
+  await page.goto('/#/interne/home');
+  for (const tone of ['light', 'dark']) {
+    await page.evaluate(tone => localStorage.setItem('certifia-hub-theme', tone), tone);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-hub-tone', tone);
+    const ratios = await page.evaluate(() => {
+      const styles = getComputedStyle(document.documentElement);
+      const luminance = (hex: string) => {
+        const channels = (hex.trim().slice(1).match(/.{2}/g) ?? []).map(channel => {
+          const value = Number.parseInt(channel, 16) / 255;
+          return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+        });
+        return .2126 * channels[0] + .7152 * channels[1] + .0722 * channels[2];
+      };
+      return ['info', 'wait', 'action', 'success', 'danger', 'neutral'].map(family => {
+        const text = luminance(styles.getPropertyValue(`--ds-badge-${family}`));
+        const surface = luminance(styles.getPropertyValue(`--ds-badge-${family}-bg`));
+        return (Math.max(text, surface) + .05) / (Math.min(text, surface) + .05);
+      });
+    });
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+  }
+});

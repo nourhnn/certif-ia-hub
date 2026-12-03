@@ -1,3 +1,4 @@
+import { afterDialogRender, beforeDialogRender } from '../components/dialog-focus';
 import * as deadlines from '../domain/deadlines';
 import * as deliverableWorkflow from '../domain/deliverable-workflow';
 import { scopingNoteReminders, scopingTiming } from '../domain/scoping';
@@ -61,6 +62,8 @@ export function installClassicBridge(target: Window): void {
       ...shell,
       escapeHtml,
       renderDialog,
+      beforeDialogRender,
+      afterDialogRender,
       setDialog,
       renderFilterControls,
     }),
