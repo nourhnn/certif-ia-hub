@@ -129,6 +129,7 @@ test('keyboard activates the selected segment and lateness coexists with review 
   });
   await page.goto('/#/formateur/trainer-docs');
   await page.reload();
+  await page.getByText('Autres vues et bilans', { exact: true }).click();
   const views = page.getByRole('group', { name: 'Présentation des livrables' });
   await expect(views.getByRole('button', { name: 'Par mission' })).toHaveAttribute('aria-pressed', 'true');
   const list = views.getByRole('button', { name: 'Liste globale' });

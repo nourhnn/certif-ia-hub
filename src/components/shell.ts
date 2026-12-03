@@ -23,7 +23,7 @@ export function decoratePageHeading(root: HTMLElement, page: string, trainer: bo
  const items = desktopNav(trainer);
  const key = activeNavigationPage(items, page);
  const icon = items.find(([route]) => route === key)?.[1];
- if (!heading || !icon || heading.closest('.claude-home') || heading.querySelector('.ds-page-icon')) return;
+ if (!heading || !icon || heading.closest('.claude-home,.claude-docs') || heading.querySelector('.ds-page-icon')) return;
  heading.insertAdjacentHTML('afterbegin', `<span class="ds-page-icon" aria-hidden="true">${mobileIcon(icon, 19)}</span>`);
 }
 
@@ -44,7 +44,7 @@ export interface ShellInput {trainer:boolean;trainerId:number;fromStaff?:boolean
 /** HTML fragments are produced by trusted internal renderers; keep legacy evaluation order for content and overlays. */
 export function renderAppShell(input:ShellInput):string{
  const {trainer,trainers}=input;
- const referenceShell=['home','trainer-home','trainer-calendar'].includes(input.page);
+ const referenceShell=['home','trainer-home','trainer-calendar','documents','trainer-docs'].includes(input.page);
  const logo=referenceShell
   ?'<img src="assets/agenda-logo-light.png" class="agenda-shell-logo agenda-shell-logo-light" alt="Certif-IA"><img src="assets/agenda-logo-dark.png" class="agenda-shell-logo agenda-shell-logo-dark" alt="Certif-IA">'
   :'<img src="assets/certifia-logo.png" class="brand-logo" alt="Certif-IA">';

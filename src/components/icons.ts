@@ -5,6 +5,7 @@ const symbols:Readonly<Record<string,string>>=Object.freeze({
   "moon": "<path d=\"M20.9 14.3A9 9 0 0 1 9.7 3.1 9 9 0 1 0 20.9 14.3Z\"/>",
   "display": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 21h8m-4-4v4\"/>",
   "plus": '<path d="M12 5v14M5 12h14"/>',
+  "eye": '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
   "link": '<path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/>',
   "trash": '<path d="M4 6h16M9 6V3h6v3m3 0-1 14H7L6 6m4 4v6m4-6v6"/>',
   "download": "<path d=\"M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4\"/>",
