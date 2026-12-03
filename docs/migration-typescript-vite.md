@@ -133,3 +133,7 @@ CI 47001858942 (b2b0f1b) : 5 jobs réussis. Extraction dans domain/trainer-metri
 ## Composants de navigation
 
 Extraction des 28 glyphes SVG effectifs dans components/icons.ts (le dernier glyphe close historique est conservé), des règles de retour et des onglets de base dans components/navigation.ts. Les extensions mobile V3 restent actives ; rendu et handlers classiques restent en place. Cinq nouveaux tests (88 attendus), CI requise. Protection ajoutée contre les clés héritées et dimensions SVG invalides.
+
+## Extraction du rendu de navigation
+
+Module components/shell.ts : dock mobile, header mobile, navigation desktop, titres de page et rendu du fil d'Ariane. Classes CSS, actions historiques et ordre des extensions conservés ; rendu de contenu, modales et menu Plus restent classiques. Quatre nouveaux tests (92 attendus). Échappement des libellés ; les routes/actions proviennent toujours des constantes internes, pas de données externes. CI requise.
