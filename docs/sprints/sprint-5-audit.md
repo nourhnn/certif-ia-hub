@@ -38,3 +38,7 @@ Les rôles du Hub sont simulés. Les tests navigateur couvrent Chromium laptop e
 L’AMO peut rendre la note facultative lors de la création d’un livrable complémentaire. La note reste obligatoire par défaut, y compris pour les livrables existants. La configuration des formats et la validation AMO continuent de s’appliquer. La recette vérifie la persistance de cette exception et le dépôt d’un lien sans note sur les deux navigateurs. 131 tests Vitest, 55 scénarios Playwright et les trois suites métier passent localement.
 
 Les règles standard par type restent à confirmer. La reprise couvre aussi les pièces jointes et mentions du composeur, le barème de staffing, la comparaison finale à la maquette et l’iPhone physique.
+
+## Cinquième livraison
+
+Le composeur AMO accepte une pièce jointe par observation, avec les formats bureautiques et image du Hub et une limite de 12 Mo. Le fichier est conservé dans le navigateur et téléchargeable depuis l’historique de la fiche. Le téléchargement est contrôlé à l’ouverture et après la lecture du fichier. La recette vérifie le téléchargement après rechargement et l’absence de la pièce jointe côté Formateur sur les deux navigateurs. 131 tests Vitest, 55 scénarios Playwright et trois suites métier passent localement.

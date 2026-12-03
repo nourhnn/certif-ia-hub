@@ -196,6 +196,11 @@ test('AMO observations persist with a private follow-up', async ({ page }) => {
   await page.getByRole('button', { name: 'Nouvelle observation' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nouvelle observation' });
   await dialog.getByLabel('Observation', { exact: true }).fill('Observation AMO de recette locale.');
+  await dialog.getByLabel('Pièce jointe facultative').setInputFiles({
+    name: 'observation-recette.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 recette'),
+  });
   await dialog.getByLabel('Action de suivi').fill('Revoir la préparation');
   await dialog.getByLabel('Échéance du suivi').fill('2099-12-03');
   await dialog.getByRole('button', { name: 'Enregistrer l’observation' }).click();
@@ -203,9 +208,13 @@ test('AMO observations persist with a private follow-up', async ({ page }) => {
   await page.reload();
   await page.getByRole('button', { name: 'Gestion interne' }).click();
   await expect(page.getByText('Observation AMO de recette locale.')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Télécharger · observation-recette.pdf' }).click();
+  expect((await download).suggestedFilename()).toBe('observation-recette.pdf');
   await page.getByRole('button', { name: 'Terminer le suivi' }).click();
   await expect(page.getByText('Suivi terminé', { exact: true })).toBeVisible();
   await page.goto('/#/formateur/trainer-profile');
   await expect(page.getByText('Observation AMO de recette locale.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Nouvelle observation' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /observation-recette/ })).toHaveCount(0);
 });

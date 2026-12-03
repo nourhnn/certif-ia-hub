@@ -15,6 +15,10 @@ function trainerObservationPanel(id){
      ${related.length?`<label>Formation associée<select class="field" name="formation">
        <option value="">Aucune formation</option>${related.map(f=>`<option value="${esc(f.id)}">${esc(clientOf(f).name+' · '+f.title)}</option>`).join('')}
      </select></label>`:''}
+     <label>Pièce jointe facultative
+       <input class="field" name="attachment" type="file" accept="${depositFileAccept('file')}" aria-describedby="observation-attachment-hint">
+       <small id="observation-attachment-hint">PDF, Word, PowerPoint, Excel, PNG ou JPEG · 12 Mo maximum</small>
+     </label>
      <fieldset><legend>Suivi interne facultatif</legend>
        <label>Action de suivi<input class="field" name="followUp" maxlength="160"></label>
        <label>Échéance du suivi<input class="field" name="dueDate" type="date" min="${parisToday()}"></label>
@@ -25,11 +29,15 @@ function trainerObservationPanel(id){
    </form>`);
 }
 
-function submitInternalReview(id,form){
+async function submitInternalReview(id,form){
  if(state.role!=='amo'||!trainers.some(t=>t.id===id))return flash('Action interne uniquement');
  const observation=Boolean(form);
  if(observation&&(state.modal?.kind!=='trainer-observation'||state.modal.id!==id))return;
+ const submit=form?.querySelector('button[type="submit"]');
+ if(submit?.disabled)return;
  const values=observation?new FormData(form):null;
+ const file=values?.get('attachment');
+ if(file?.name&&!validDepositFile(file,'file'))return flash('Choisissez un fichier autorisé de 12 Mo maximum.');
  const kind=observation?'observation':$('review-kind')?.value;
  const level=observation?null:$('review-level')?.value;
  const memo=observation?String(values.get('observation')||'').trim():$('review-reason')?.value.trim();
@@ -44,9 +52,30 @@ function submitInternalReview(id,form){
    {id:'IR'+crypto.randomUUID(),createdAt:new Date().toISOString()});
  if(result.error)return flash(result.error);
  const {record,previousYellow}=result;
+ let attachment;
+ if(file?.name){
+   const modal=state.modal;
+   const reviews=db.internalReviews;
+   const key='observation:'+record.id;
+   submit.disabled=true;
+   try{
+     const bytes=await file.arrayBuffer();
+     await documentStorage('readwrite',files=>files.add({bytes,type:file.type},key));
+   }catch{
+     submit.disabled=false;
+     if(state.modal===modal)flash('Le navigateur n’a pas pu enregistrer la pièce jointe.');
+     return;
+   }
+   if(state.role!=='amo'||state.modal!==modal||db.internalReviews!==reviews||!form.isConnected){
+     await documentStorage('readwrite',files=>files.delete(key)).catch(()=>{});
+     return;
+   }
+   attachment={key,name:file.name};
+ }
  if(previousYellow)previousYellow.mergedInto=record.id;
  db.internalReviews.push({...record,
    ...(formationId?{formationId}:{}),
+   ...(attachment?{attachment}:{}),
    ...(followUp?{observationFollowUp:{title:followUp,dueDate}}:{})
  });
  if(kind==='carton')state.freshCard=id;
@@ -106,6 +135,23 @@ function internalReviewsCard(t){
  </div>`;
 }
 
+async function downloadObservationAttachment(id){
+ if(state.role!=='amo'||state.page!=='trainer-detail')return;
+ const trainerId=state.selectedTrainer;
+ const record=db.internalReviews.find(item=>item.id===id&&item.kind==='observation'&&item.trainerId===trainerId);
+ const attachment=record?.attachment;
+ if(!attachment||attachment.key!=='observation:'+record.id)return;
+ const canDownload=()=>state.role==='amo'&&state.page==='trainer-detail'&&state.selectedTrainer===trainerId&&db.internalReviews.includes(record);
+ try{
+   const stored=await documentStorage('readonly',files=>files.get(attachment.key));
+   if(!canDownload())return;
+   if(!stored?.bytes)return flash('Pièce jointe indisponible dans ce navigateur.');
+   downloadBlob(new Blob([stored.bytes],{type:stored.type}),attachment.name);
+ }catch{
+   if(canDownload())flash('Impossible de lire la pièce jointe.');
+ }
+}
+
 function completeObservationFollowUp(id){
  if(state.role!=='amo'||state.page!=='trainer-detail')return;
  const record=db.internalReviews.find(item=>item.id===id&&item.kind==='observation'&&item.trainerId===state.selectedTrainer);
@@ -120,6 +166,7 @@ function completeObservationFollowUp(id){
 function internalReviewEntry(record){
  const formation=record.kind==='observation'&&formations.find(item=>item.id===record.formationId);
  const followUp=record.kind==='observation'&&record.observationFollowUp;
+ const attachment=record.kind==='observation'&&record.attachment;
  const bonus=record.kind==='bonus';
  const carton=record.kind==='carton';
  const level=carton&&['jaune','rouge'].includes(record.level)?record.level:'';
@@ -134,6 +181,7 @@ function internalReviewEntry(record){
    <p class="review-reason" id="review-reason-${esc(record.id)}" tabindex="-1">${esc(record.reason)}</p>
    <small>${esc(record.author)} · ${status}</small>
    ${previous?`<details class="ops-incident"><summary>Conversion de deux cartons jaunes</summary><p>Justificatif du premier carton jaune</p><p class="review-reason">${esc(previous.reason)}</p></details>`:''}
+   ${attachment?`<button class="secondary tiny" data-observation-id="${esc(record.id)}" onclick="downloadObservationAttachment(this.dataset.observationId)">Télécharger · ${esc(attachment.name)}</button>`:''}
    ${formation?`<p class="item-sub">Formation · ${esc(formation.title)}</p>`:''}
    ${followUp?`<p class="review-reason">Suivi · ${esc(followUp.title)} · ${fmtDate(followUp.dueDate)}</p>
      ${followUp.completedAt?'<small>Suivi terminé</small>':`<button class="secondary tiny" data-observation-id="${esc(record.id)}" onclick="completeObservationFollowUp(this.dataset.observationId)">Terminer le suivi</button>`}`:''}
