@@ -296,3 +296,25 @@ test('the common photo deliverable appears in the global list and validates afte
   await expect(dialog.getByText('Validé', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Déposer un fichier' })).toHaveCount(0);
 });
+
+test('AMO can explicitly make a complementary deposit note optional', async ({ page }) => {
+  await page.goto('/#/interne/session-detail/102');
+  await page.getByRole('button', { name: 'Ajouter un livrable' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nom', { exact: true }).fill('Lien sans note de recette');
+  await dialog.getByLabel('Échéance').fill('2099-12-03');
+  await dialog.getByLabel('Fichier', { exact: true }).uncheck();
+  await dialog.getByLabel('Lien', { exact: true }).check();
+  const noteRequired = dialog.getByLabel('Note de dépôt obligatoire');
+  await expect(noteRequired).toBeChecked();
+  await noteRequired.uncheck();
+  await dialog.getByRole('button', { name: 'Créer le livrable' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Lien sans note de recette' }).click();
+  await dialog.getByRole('button', { name: 'Déposer un fichier' }).click();
+  await expect(dialog.getByLabel('Note accompagnant le dépôt (facultative)')).toBeVisible();
+  await dialog.getByLabel('Lien HTTPS').fill('https://example.test/recette');
+  await dialog.getByRole('button', { name: 'Déposer', exact: true }).click();
+  await expect(dialog.getByRole('link', { name: /Ouvrir le lien/ })).toHaveAttribute('href', 'https://example.test/recette');
+  await expect(dialog.getByText('Déposé', { exact: true }).first()).toBeVisible();
+});

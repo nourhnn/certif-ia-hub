@@ -32,3 +32,9 @@ Les rôles du Hub sont simulés. Les tests navigateur couvrent Chromium laptop e
 - Les fiches Formateur et Client donnent accès aux coordonnées et liens renseignés. Les actions affichent des cibles circulaires sur mobile.
 - L’AMO dispose d’un composeur dédié aux observations, en dialogue sur laptop et plein écran sur mobile. Une observation peut être liée à une formation du formateur et porter un suivi interne avec échéance, qui se termine depuis l’historique de la fiche. Les cartons et bonus conservent leur parcours. Les mentions, pièces jointes et intégrations à un gestionnaire de tâches restent à traiter.
 - Recette locale réussie. 131 tests Vitest, 53 scénarios Playwright et les suites Operations, AMO et Staffing passent. Le nouveau scénario contrôle la persistance, la clôture du suivi et l’absence de l’observation sur le portail Formateur. Le contrôle se fait sur des rôles simulés.
+
+## Quatrième livraison
+
+L’AMO peut rendre la note facultative lors de la création d’un livrable complémentaire. La note reste obligatoire par défaut, y compris pour les livrables existants. La configuration des formats et la validation AMO continuent de s’appliquer. La recette vérifie la persistance de cette exception et le dépôt d’un lien sans note sur les deux navigateurs. 131 tests Vitest, 55 scénarios Playwright et les trois suites métier passent localement.
+
+Les règles standard par type restent à confirmer. La reprise couvre aussi les pièces jointes et mentions du composeur, le barème de staffing, la comparaison finale à la maquette et l’iPhone physique.

@@ -142,6 +142,10 @@ function prepareMissingDoc(id,key,sessionId,trainerId=null){
  log('Livrable manquant créé en démo',did+' · '+key);openModal('upload-internal',did);
 }
 
+function requiresDepositNote(deliverable){
+  return deliverable.type!=='COMPLEMENT'||deliverable.noteOptional!==true;
+}
+
 async function simulateUpload(id,internal=false){
   const d=db.deliverables.find(x=>x.id===id);
   if(!d||['Validé','Annulé'].includes(d.status)||(internal?state.role!=='amo':state.role!=='formateur'||d.owner!=='formateur'||d.trainerId!==state.trainerId||!trainerCanReadDocument(d)))return flash('Action non autorisée.');
@@ -154,8 +158,8 @@ async function simulateUpload(id,internal=false){
   }
   const format=$('upload-format')?.value||'file';
   const formats=d.allowedFormats??workflow.depositFormats(docCategory(d));
-  const note=$('upload-note')?.value.trim();
-  if(!note||note.length>2000)return flash('Ajoutez une note de dépôt (2 000 caractères maximum).');
+  const note=$('upload-note')?.value.trim()||'';
+  if((requiresDepositNote(d)&&!note)||note.length>2000)return flash('Ajoutez une note de dépôt (2 000 caractères maximum).');
   if(!formats.includes(format))return flash('Ce mode de dépôt n’est pas autorisé.');
   const file=state.uploadFile||$('upload-file')?.files?.[0];
   const text=$('upload-content')?.value.trim()||'';
@@ -337,7 +341,7 @@ function uploadPanel(id,internal){
     ${internal&&docCategory(d)==='PROGRAMME'&&db.scoping?.calls?.['F'+d.formationId]?.noteStatus!=='validated'?`<p class="notice">Le compte rendu du cadrage reste à valider.</p>${d.programException?`<p>Dérogation : ${esc(d.programException.reason)}</p>`:`<label class="form-label">Justification de la dérogation<textarea class="field" id="program-exception" maxlength="2000"></textarea></label>`}`:''}
     <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${formats.map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale'})[format]}</option>`).join('')}</select></label>
     <label class="form-label" id="upload-content-field" ${initialBinary?'hidden':''}><span id="upload-content-label">${initialFormat==='link'?'Lien HTTPS':'Texte à déposer'}</span><textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
-    <label class="form-label">Note accompagnant le dépôt<textarea class="field" id="upload-note" maxlength="2000" required></textarea></label>
+    <label class="form-label">Note accompagnant le dépôt${requiresDepositNote(d)?'':' (facultative)'}<textarea class="field" id="upload-note" maxlength="2000" ${requiresDepositNote(d)?'required':''}></textarea></label>
     <div class="upload-drop" id="upload-drop" ${initialBinary?'':'hidden'} ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
       ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span id="upload-file-formats">${initialFormat==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG'}</span>
       <label for="upload-file" class="secondary tiny">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept="${depositFileAccept(initialFormat)}" onchange="selectUploadFile(this.files[0])">
@@ -506,6 +510,7 @@ function extraDeliverablePanel(sessionId){
     <label>Rattachement <select class="field" name="attachment"><option value="formation">Formation</option><option value="session">Session</option><option value="assignment">Affectation</option></select></label>
     <label>Responsable <select class="field" name="responsible"><option value="amo">AMO</option>${assignments.map(a=>`<option value="${esc(a.id)}">${esc(trainerById(a.trainerId)?.name)}</option>`).join('')}</select></label>
     <fieldset><legend>Formats acceptés</legend>${[['file','Fichier'],['link','Lien'],['text','Texte'],['audio','Note vocale']].map(([value,label])=>`<label class="item-sub"><input type="checkbox" name="format" value="${value}" ${value==='file'?'checked':''}> ${label}</label>`).join('')}</fieldset>
+    <label><input type="checkbox" name="requiresNote" checked> Note de dépôt obligatoire</label>
     <label><input type="checkbox" name="requiresReview" checked> Validation AMO obligatoire</label>
     <div class="modal-actions"><button type="button" class="secondary" onclick="closeModal()">Annuler</button><button class="primary">Créer le livrable</button></div>
   </form>`);
@@ -524,7 +529,7 @@ function saveExtraDeliverable(sessionId,form){
   const duplicate=db.deliverables.some(d=>d.title.toLowerCase()===title.toLowerCase()&&d.attachment?.kind===attachment&&d.attachment.id===attachmentId);
   if(duplicate)return flash('Ce livrable existe déjà sur ce rattachement.');
   const id='D'+crypto.randomUUID();
-  db.deliverables.push({id,title,description:String(values.get('description')||'').trim().slice(0,2000),type:'COMPLEMENT',formationId:session.formationId,sessionId,dueDate,owner:assignment?'formateur':'interne',trainerId:assignment?.trainerId,attachment:{kind:attachment,id:attachmentId},allowedFormats,requiresReview:values.has('requiresReview'),status:'À fournir',versions:[]});
+  db.deliverables.push({id,title,description:String(values.get('description')||'').trim().slice(0,2000),type:'COMPLEMENT',formationId:session.formationId,sessionId,dueDate,owner:assignment?'formateur':'interne',trainerId:assignment?.trainerId,attachment:{kind:attachment,id:attachmentId},allowedFormats,noteOptional:!values.has('requiresNote'),requiresReview:values.has('requiresReview'),status:'À fournir',versions:[]});
   log('Livrable complémentaire créé',id);
   openModal('document-preview',id);
 }
