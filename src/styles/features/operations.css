@@ -612,3 +612,24 @@
 .trainer-profile-layout .fiche-sheet-identity h2 { margin: 0 0 3px; font-size: 24px; }
 .trainer-profile-layout .fiche-sheet-body .section-title { margin-top: 16px; }
 .trainer-profile-layout .fiche-sheet-body > .card-head + .fiche-facts { margin-top: 6px; }
+
+.ops-staffing .ops-session-heading, .ops-staffing .ops-suggested-heading {
+  margin: 0;
+  color: var(--pd-muted);
+  font: 600 13px var(--ds-font);
+}
+.ops-staffing .ops-suggested-heading { margin-top: 16px; }
+.ops-staffing .ops-job {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  background: var(--pd-panel);
+  border-color: var(--pd-line);
+}
+.ops-staffing .ops-job-selected { background: var(--pd-accent-soft); border-color: var(--pd-accent); }
+.ops-job-copy { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.ops-job-copy .ops-job-title { font: 650 14px var(--ds-font); }
+.ops-job-copy .badge { max-width: 100%; }
+.ops-staff-session-header { padding-bottom: 12px; border-bottom: 1px solid var(--pd-line); }
+.ops-staff-session-header h2 { margin: 0; font: 650 19px var(--ds-font); }
+.ops-staff-session-header p { color: var(--pd-muted); }

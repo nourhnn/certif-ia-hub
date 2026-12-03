@@ -81,3 +81,7 @@ Les deux fiches ont été comparées à la maquette à 390 et 1440 px, en clair 
 ## Monthly AMO
 
 Le Monthly reprend les quatre indicateurs du prototype et les barres hebdomadaires. Les valeurs sont calculées sur la période choisie, à partir des sessions réalisées, des évaluations et des dépôts datés. Une période sans session affiche un état vide. Les exports et tableaux métier restent disponibles. La recette vérifie une période avec et sans sessions. 133 tests unitaires, 64 scénarios Playwright et trois suites métier passent localement.
+
+## Staffing assisté
+
+Les sessions à staffer apparaissent en lignes datées. La session sélectionnée présente le titre, le client, le jour, les horaires et le lieu en tête du panneau de comparaison. Le lien vers la session est visible au même niveau. Les candidats et les filtres apparaissent en dessous. Les tests de navigation, de préparation des propositions, de remplacement et de confidentialité passent avec la nouvelle composition. 133 tests unitaires, 66 scénarios Playwright et les trois suites métier passent localement.

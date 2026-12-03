@@ -694,12 +694,12 @@ function staffJobCard(session, selected) {
   const overdue = waiting.some(p => p.status === 'Envoyée' && proposalPastDue(p));
   return `<button type="button" id="ops-session-${session.id}" class="ops-job ${selected?'ops-job-selected':''}"
     aria-pressed="${selected}" onclick="selectStaffSession(${session.id})">
-    <span class="ops-job-top">${badge(openCount(session)+(openCount(session)===1?' poste à pourvoir':' postes à pourvoir'))}
-    ${mobileIcon(selected?'check':'chevron',16)}</span>
-    <strong class="ops-job-title">${esc(clientOf(formOf(session)).name)}</strong>
-    <span>${esc(formOf(session).title)}</span>${staffSessionMeta(session)}
-    <span class="item-sub">Expertise recherchée · ${esc(session.topic || 'À préciser')}</span>
-    ${next?`<span class="ops-next-step">${next}${overdue?' · Délai dépassé':''}</span>`:''}
+    <span class="datebox"><strong>${fmtDate(session.date,{day:'numeric'})}</strong><small>${fmtDate(session.date,{month:'short'})}</small></span>
+    <span class="ops-job-copy"><strong class="ops-job-title">${esc(clientOf(formOf(session)).name)}</strong>
+      <span class="item-sub">${esc(formOf(session).title)}</span>
+      ${badge(openCount(session)+(openCount(session)===1?' poste à pourvoir':' postes à pourvoir'))}
+      ${next?`<span class="item-sub ops-next-step">${next}${overdue?' · Délai dépassé':''}</span>`:''}
+    </span>${mobileIcon(selected?'check':'chevron',16)}
   </button>`;
 }
 
@@ -800,13 +800,16 @@ function operationsStaffingPage() {
     const rating = ratings.includes(state.staffRating)?state.staffRating:'';
     const shown = candidates.filter(({t})=>(!state.staffLocal||t.city===selected.city)&&(!rating||t.rating===rating));
     content = `<div class="ops-staff-grid"><section class="ops-stack ops-session-list" aria-label="Sessions à staffer">
+      <h2 class="ops-session-heading">Sessions à staffer · ${open.length}</h2>
       <label class="ops-session-switch" for="ops-session-switch">Session à examiner</label>
       <select class="field ops-session-switch" id="ops-session-switch" onchange="selectStaffSession(Number(this.value),this.id)">
         ${open.map(s=>`<option value="${s.id}" ${s===selected?'selected':''}>${esc(clientOf(formOf(s)).name+' · '+fmtDate(s.date))}</option>`).join('')}
       </select>
       ${open.map(s=>staffJobCard(s,s===selected)).join('')}</section>
-      <section class="card ops-candidates" id="ops-candidates" tabindex="-1"><header class="ops-card-heading"><div><h2>Formateurs suggérés</h2><p>${esc(formOf(selected).title)}</p></div>
-      </header>
+      <section class="card ops-candidates" id="ops-candidates" tabindex="-1"><header class="ops-card-heading ops-staff-session-header"><div>
+        <h2>${esc(formOf(selected).title)}</h2><p>${esc([clientOf(formOf(selected)).name,fmtDate(selected.date,{weekday:'long',day:'numeric',month:'long'}),selected.start+'–'+selected.end,selected.city].filter(Boolean).join(' · '))}</p>
+      </div><button class="secondary tiny" onclick="openSession(${selected.id})">Voir la fiche session</button></header>
+        <h3 class="ops-suggested-heading">Formateurs suggérés</h3>
         <div class="ops-compare">
           <label for="ops-candidate-filter">Trier par</label>
           <select class="field" id="ops-candidate-filter" onchange="changeStaffComparison('staffCandidates',this.value,this.id)">
@@ -824,7 +827,6 @@ function operationsStaffingPage() {
           </details>
         </div>
         <div data-ops-results>${shown.map(({t,score,experience,nps})=>staffingCandidateCard(t,selected,score,experience,nps)).join('')||`<p class="empty">${candidates.length?'Aucun profil ne correspond aux filtres sélectionnés.':'Aucun candidat disponible pour ce créneau.'}</p>`}</div>
-        <div class="ops-actions"><button class="secondary tiny" onclick="openSession(${selected.id})">Voir la fiche session</button></div>
       </section></div>`;
   }
   return `<section class="ops-staffing">${intro('Staffing <em>assisté.</em>','Sélection des candidats, propositions et affectations de démonstration.')}

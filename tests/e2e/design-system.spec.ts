@@ -310,3 +310,12 @@ test('Monthly draws weekly bars only for recorded completed sessions', async ({ 
   await expect(chart).toHaveCount(0);
   await expect(page.getByText('Aucune session réalisée sur cette période.')).toBeVisible();
 });
+
+test('staffing shows the selected session before its suggested trainers', async ({ page }) => {
+  await page.goto('/#/interne/staffing');
+  const panel = page.locator('#ops-candidates');
+  await expect(panel.locator('.ops-staff-session-header h2')).toBeVisible();
+  await expect(panel.getByRole('heading', { name: 'Formateurs suggérés' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Voir la fiche session' }).click();
+  await expect(page).toHaveURL(/session-detail/);
+});
