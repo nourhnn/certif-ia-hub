@@ -111,3 +111,7 @@ Run 46998764432 : 59 tests unitaires avec Vitest 5.1.2, audit npm zéro vulnéra
 ## Validation dépôt cadrage
 
 Run 46999223210 : Quality, audit, Operations et AMO réussis. Staffing atteint le dépôt mais bouton désactivé. Lecture explicite des deux champs du formulaire, validation déclenchée sur input et change, contrôle QA de la présence du fichier et de l'état du bouton. Le scénario attend désormais le fichier réellement enregistré (.scope-note-file) au lieu du simple nom affiché au choix du fichier. Hypothèse de correctif à confirmer, aucune modification des règles note facultative (100 caractères si renseignée), PDF/DOCX et 10 Mo.
+
+## Parité fournisseurs
+
+Extension des tests de parité aux huit repositories peuplés : snapshots, listes, identifiants présents/absents, lecture fraîche et isolation des mutations. Le fournisseur API clone désormais le snapshot reçu comme le fournisseur démo. Quatre nouveaux tests, total attendu 63. Contrat de lecture uniquement ; aucun backend réel connecté. CI requise.
