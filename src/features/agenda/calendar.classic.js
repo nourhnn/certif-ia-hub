@@ -12,9 +12,10 @@ function calendarConflict(entry,trainerId,options={}){return window.HubExtension
 function calendarConflictBase(entry,trainerId,options={}){
   const entries=(db.calendarEvents||[]).filter(e=>e.trainerId===trainerId&&e.id!==entry.id)
     .map(e=>options.maskPrivate&&trainerId!==null?{...e,title:'Créneau indisponible'}:e);
-  if(trainerId===null)entries.push(...db.sessions.filter(s=>s.status!=='Annulée'&&s.id!==options.sessionId).map(s=>({...s,title:clientOf(formOf(s)).name})));
+  const excluded=id=>id===options.sessionId||options.excludedSessionIds?.has(id);
+  if(trainerId===null)entries.push(...db.sessions.filter(s=>s.status!=='Annulée'&&!excluded(s.id)).map(s=>({...s,title:clientOf(formOf(s)).name})));
   if(trainerId!==null){
-    entries.push(...trainerMissionsInCalendar(trainerId).filter(e=>e.id!==options.sessionId));
+    entries.push(...trainerMissionsInCalendar(trainerId).filter(e=>!excluded(e.id)));
     entries.push(...db.availability.filter(a=>a.trainerId===trainerId&&a.id!==entry.id&&(!options.allowAvailable||a.status!=='Disponible')));
   }
   const conflict=entries.find(e=>agendaEntriesOverlap(entry,e));

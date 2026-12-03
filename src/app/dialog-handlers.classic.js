@@ -6,6 +6,7 @@ function modalView(){
  const upload=m=>uploadPanel(m.id,m.kind==='upload-internal');
  const handlers={
    reschedule:sessionEditDialog,
+   'reschedule-formation':m=>formationRescheduleDialog(m.id),
    'edit-session':sessionEditDialog,
    'prepare-proposal':()=>proposalModal(),
    'whatsapp-draft':m=>whatsAppPanel(m.id),

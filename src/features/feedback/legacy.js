@@ -6,7 +6,7 @@ function trainerFeedbackRows(session){
     const feedback=feedbackRecord(session.id,day,state.trainerId);
     return `<div class="doc-row"><span class="doc-icon">${mobileIcon('docs',16)}</span>
       <div class="grow"><strong>Retour formateur J${day}</strong>
-      <div class="item-sub">${fmtDate(shiftDate(session.date,day-1))} · ${feedback?.sentAt?'Envoyé à l’AMO':feedback?'Brouillon':'À compléter'}</div></div>
+      <div class="item-sub">${fmtDate(shiftDate(session.date,day))} · ${feedback?.sentAt?feedbackReviewLabel(feedback):feedback?'Brouillon':'À compléter'}</div></div>
       <button class="secondary tiny" onclick="openModal('trainer-feedback','${session.id}:${day}:${state.trainerId}')">${feedback?.sentAt?'Consulter':feedback?'Reprendre':'Rédiger'}</button>
     </div>`;
   }).join('');
@@ -16,14 +16,39 @@ function amoTrainerFeedback(formationId){
   if(state.role!=='amo')return '';
   const entries=(db.trainerFeedback||[]).filter(item=>item.sentAt&&(!formationId||sessionById(item.sessionId)?.formationId===formationId))
     .sort((a,b)=>b.sentAt.localeCompare(a.sentAt));
+  const sessions=db.sessions.filter(session=>!formationId||session.formationId===formationId);
   return `<section class="card trainer-feedback-list">${cardTitle('Retours formateurs','Débriefs J1 et J2 transmis par les formateurs')}
+    <details><summary>Validation des prochains retours</summary>${sessions.filter(session=>session.status!=='Annulée').map(session=>`<label class="line-item"><input type="checkbox" ${session.feedbackReviewRequired?'checked':''} onchange="configureFeedbackReview(${session.id},this.checked)"> Exiger une validation · ${fmtDate(session.date)} · ${esc(formOf(session)?.title)}</label>`).join('')}</details>
     ${entries.map(item=>{
       const session=sessionById(item.sessionId);
       const formation=session&&formOf(session);
       return `<div class="doc-row"><div class="grow"><strong>Retour formateur J${item.day}</strong>
         <div class="item-sub">${formation?esc(clientOf(formation).name)+' · ':''}${esc(trainerById(item.trainerId)?.name||'Formateur')} · ${session?fmtDate(shiftDate(session.date,item.day-1)):''}</div></div>
-        ${badge('Reçu')}<button class="secondary tiny" onclick="openModal('trainer-feedback','${item.sessionId}:${item.day}:${item.trainerId}')">Lire</button></div>`;
+        ${badge(feedbackReviewLabel(item))}<button class="secondary tiny" onclick="openModal('trainer-feedback','${item.sessionId}:${item.day}:${item.trainerId}')">Lire</button></div>`;
     }).join('')||'<p class="empty">Aucun retour transmis.</p>'}</section>`;
+}
+
+function configureFeedbackReview(sessionId,required){
+  const session=sessionById(sessionId);
+  if(state.role!=='amo'||!session||session.status==='Annulée')return;
+  session.feedbackReviewRequired=Boolean(required);
+  log('Validation des prochains retours configurée',String(sessionId));
+  render();
+}
+function feedbackReviewLabel(feedback){
+  return ({submitted:'À valider',validated:'Validé',correction:'À corriger'})[feedback.reviewStatus]||'Reçu';
+}
+function reviewTrainerFeedback(action){
+  if(state.role!=='amo'||state.modal?.kind!=='trainer-feedback'||!['validated','correction'].includes(action))return;
+  const feedback=trainerFeedbackContext(state.modal.id)?.feedback;
+  if(!feedback)return;
+  if(action==='correction'&&feedback.reviewStatus==='validated'&&!confirm('Autoriser une nouvelle version de ce retour ?'))return;
+  if(action==='validated'&&feedback.reviewStatus!=='submitted')return;
+  const comment=$('feedback-review-comment')?.value.trim().slice(0,2000)||'';
+  feedback.reviewStatus=action;
+  (feedback.reviewHistory??=[]).push({action,comment,actor:'amo',at:new Date().toISOString()});
+  log('Décision sur le retour formateur',String(feedback.sessionId));
+  render();
 }
 
 function trainerFeedbackContext(id){
@@ -95,7 +120,7 @@ function updateFeedbackCount(form){
   if(generate)generate.disabled=!enough||form.dataset.generating==='true'||form.dataset.editing==='true';
   const edit=form.querySelector('[data-feedback-edit]');
   if(edit)edit.disabled=form.dataset.generating==='true';
-  form.querySelector('[value="send"]').disabled=!enough;
+  form.querySelector('[value="send"]').disabled=form.dataset.saving==='true'||!(enough||form.elements.attachment?.files?.length||form.elements.externalLink?.value.trim());
 }
 
 function updateFeedbackPreview(field){
@@ -194,8 +219,8 @@ function trainerFeedbackModal(id){
   if(!context)return modalBox('Retour formateur','Retour inaccessible.', '');
   const {day,feedback}=context;
   const title='Retour formateur J'+day;
-  if(feedback?.sentAt){
-    const canEdit=state.role==='formateur'&&!!feedback.summary;
+  if(feedback?.sentAt&&(feedback.reviewStatus!=='correction'||state.role==='amo')){
+    const canEdit=state.role==='formateur'&&!feedback.reviewStatus&&!!feedback.summary;
     const copy=`<button type="button" class="ghost tiny trainer-feedback-edit" aria-label="Copier le texte" title="Copier le texte" onclick="copyTrainerFeedback()">
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
@@ -205,7 +230,9 @@ function trainerFeedbackModal(id){
       ${feedbackEditor(feedback.summary)}
       <div class="modal-actions">${copy}<button type="submit" class="primary" name="action" value="update">Enregistrer les modifications</button></div>
     </form>`:`<div class="trainer-feedback-text">${feedback.summary?renderFeedbackSummary(feedback.summary):esc(feedback.source)}</div>${actions}`;
-    return modalBox(title,'Retour transmis à l’AMO',content);
+    const review=state.role==='amo'&&['submitted','validated'].includes(feedback.reviewStatus)?`<label class="form-label">Commentaire AMO<textarea class="field" id="feedback-review-comment" maxlength="2000"></textarea></label><div class="modal-actions">${feedback.reviewStatus==='submitted'?`<button class="primary" onclick="reviewTrainerFeedback('validated')">Valider le retour</button>`:''}<button class="secondary" onclick="reviewTrainerFeedback('correction')">${feedback.reviewStatus==='validated'?'Autoriser une nouvelle version':'Demander une correction'}</button></div>`:'';
+    const versions=feedback.versions?.length?`<details><summary>Versions du retour (${feedback.versions.length})</summary>${feedback.versions.slice().reverse().map(v=>`<p>${esc(v.note)}</p><p>${esc(v.summary||v.source)}</p>${v.link?`<a class="text-link" href="${esc(window.HubDomain.safeDepositLink(v.link)||'#')}" target="_blank" rel="noopener noreferrer">Ouvrir le lien · droits à vérifier</a>`:''}${v.fileKey?`<button class="secondary tiny" onclick="openFeedbackAttachment('${esc(v.id)}')">Ouvrir ${esc(v.filename)}</button>`:''}`).join('')}</details>`:'';
+    return modalBox(title,feedbackReviewLabel(feedback),content+review+versions);
   }
   const summary=feedback?.summary||'';
   const length=feedback?.source?.trim().length||0;
@@ -217,7 +244,7 @@ function trainerFeedbackModal(id){
     </div>
     <form class="trainer-feedback-form" data-summary-source="${esc(summary?feedback?.source||'':'')}" onsubmit="submitTrainerFeedback(event)">
       <label class="form-label" for="feedback-source">Votre retour</label>
-      <textarea class="field" id="feedback-source" name="source" rows="6" maxlength="12000" required
+      <textarea class="field" id="feedback-source" name="source" rows="6" maxlength="12000"
         aria-describedby="feedback-help feedback-count" oninput="updateFeedbackCount(this.form)">${esc(feedback?.source||'')}</textarea>
       <p class="item-sub" id="feedback-help">Écrivez, collez ou dictez votre retour avec le micro du clavier.</p>
       <button type="button" class="ghost tiny" onclick="fillFeedbackDemo()">Utiliser un exemple fictif J${day}</button>
@@ -226,13 +253,17 @@ function trainerFeedbackModal(id){
       <span class="trainer-feedback-progress" data-feedback-progress role="progressbar" aria-label="Avancement estimé de la synthèse" aria-valuemin="0" aria-valuemax="100" hidden></span>
       <p class="item-sub" data-feedback-status role="status"></p>
       ${feedbackEditor(summary)}
+      <label class="form-label">Lien HTTPS facultatif<input class="field" name="externalLink" type="url" maxlength="2000" oninput="updateFeedbackCount(this.form)"></label>
+      <label class="form-label">Fichier ou note vocale<input class="field" name="attachment" type="file" accept=".pdf,.docx,audio/*" onchange="updateFeedbackCount(this.form)"></label>
+      <label class="form-label">Note accompagnant le dépôt<textarea class="field" name="depositNote" maxlength="2000">${esc(feedback?.depositNote||'')}</textarea></label>
+      ${feedback?.reviewStatus==='correction'&&feedback.reviewHistory?.at(-1)?.comment?`<p class="item-sub">${esc(feedback.reviewHistory.at(-1).comment)}</p>`:''}
       <p class="item-sub">Relisez la synthèse avant l’envoi. Si elle est vide, le texte saisi sera transmis.</p>
       <div class="modal-actions"><button type="submit" name="action" value="draft" class="secondary">Enregistrer le brouillon</button>
         <button type="submit" name="action" value="send" class="primary" ${enough?'':'disabled'}>Envoyer à l’AMO</button></div>
     </form>`);
 }
 
-function submitTrainerFeedback(event){
+async function submitTrainerFeedback(event){
   event.preventDefault();
   if(state.role!=='formateur'||state.modal?.kind!=='trainer-feedback')return;
   const context=trainerFeedbackContext(state.modal.id);
@@ -240,8 +271,8 @@ function submitTrainerFeedback(event){
   const form=event.currentTarget;
   if(form.dataset.editing==='true')syncFeedbackSummary(form.querySelector('[data-feedback-preview]'));
   const summary=form.elements.summary.value.trim();
-  if(context.feedback?.sentAt){
-    if(event.submitter?.value!=='update'||!context.feedback.summary)return;
+  if(context.feedback?.sentAt&&context.feedback.reviewStatus!=='correction'){
+    if(context.feedback.reviewStatus||event.submitter?.value!=='update'||!context.feedback.summary)return;
     if(!summary||!feedbackSummaryLines(summary).some(line=>line.text&&!line.heading))return flash('Saisissez le contenu de la synthèse.');
     context.feedback.summary=summary;
     save();
@@ -249,12 +280,43 @@ function submitTrainerFeedback(event){
     return flash('Synthèse mise à jour pour l’AMO.');
   }
   const source=form.elements.source.value.trim();
-  if(!source)return flash('Saisissez votre retour.');
   const sending=event.submitter?.value==='send';
-  if(sending&&source.length<feedbackMinLength)return flash('Le retour doit contenir au moins '+feedbackMinLength+' caractères.');
+  const file=form.elements.attachment?.files?.[0];
+  const enteredLink=form.elements.externalLink?.value.trim();
+  const link=enteredLink?window.HubDomain.safeDepositLink(enteredLink):null;
+  if(enteredLink&&(!link||enteredLink.length>2000))return flash('Indiquez un lien HTTPS valide.');
+  if(!source&&(!sending||(!file&&!link)))return flash('Saisissez votre retour ou ajoutez un fichier ou un lien.');
+  if(sending&&!file&&!link&&source.length<feedbackMinLength)return flash('Le retour doit contenir au moins '+feedbackMinLength+' caractères.');
+  if(file&&!validDepositFile(file,/^audio\//.test(file.type)?'audio':'file'))return flash('Choisissez un fichier ou un audio autorisé, de 12 Mo maximum.');
+  const depositNote=form.elements.depositNote?.value.trim().slice(0,2000)||'';
+  if(sending&&!depositNote)return flash('Ajoutez une note accompagnant le dépôt.');
+  if(form.dataset.saving==='true')return;
+  const modal=state.modal;
+  const fileKey=sending&&file?crypto.randomUUID():null;
+  if(fileKey){
+    form.dataset.saving='true';
+    updateFeedbackCount(form);
+    try{
+      const bytes=await file.arrayBuffer();
+      await documentStorage('readwrite',files=>files.put({bytes,type:file.type},fileKey));
+    }catch{
+      form.dataset.saving='false';
+      updateFeedbackCount(form);
+      return flash('Le navigateur n’a pas pu enregistrer le fichier.');
+    }
+    if(!form.isConnected||state.modal!==modal||state.role!=='formateur'||state.trainerId!==context.trainerId){
+      await documentStorage('readwrite',files=>files.delete(fileKey)).catch(()=>{});
+      return;
+    }
+  }
   const {sessionId,day,trainerId,feedback}=context;
   const entries=db.trainerFeedback??=[];
-  const record={sessionId,day,trainerId,source,summary,sentAt:sending?new Date().toISOString():null};
+  const sentAt=sending?new Date().toISOString():null;
+  const record={sessionId,day,trainerId,source,summary,depositNote,sentAt};
+  if(sending){
+    record.reviewStatus=sessionById(sessionId)?.feedbackReviewRequired?'submitted':'validated';
+    record.versions=[...(feedback?.versions||[]),{id:crypto.randomUUID(),source,summary,note:depositNote,link,fileKey,filename:file?.name,at:sentAt,author:trainerId}];
+  }
   if(feedback)Object.assign(feedback,record);
   else entries.push(record);
   save();
@@ -262,6 +324,20 @@ function submitTrainerFeedback(event){
   flash(sending?'Retour envoyé à l’AMO dans cette démo.':'Brouillon enregistré.');
 }
 
+async function openFeedbackAttachment(versionId){
+  const modal=state.modal;
+  if(modal?.kind!=='trainer-feedback')return;
+  const version=trainerFeedbackContext(modal.id)?.feedback?.versions?.find(item=>item.id===versionId);
+  if(!version?.fileKey)return;
+  try{
+    const file=await documentStorage('readonly',files=>files.get(version.fileKey));
+    if(!file||state.modal!==modal||!trainerFeedbackContext(modal.id))return;
+    const blob=new Blob([file.bytes],{type:file.type});
+    const container=document.querySelector('.modal');
+    if(container&&/^audio\//.test(file.type))mountAudioPreview(blob,container);
+    else downloadBlob(blob,version.filename);
+  }catch{flash('Impossible de relire ce fichier.');}
+}
 async function generateTrainerFeedback(button){
   const form=button.form;
   const context=state.role==='formateur'&&trainerFeedbackContext(state.modal?.id);

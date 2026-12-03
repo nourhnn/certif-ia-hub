@@ -37,17 +37,17 @@ Relancer la comparaison avec `BASELINE_URL=http://127.0.0.1:4173/ BASELINE_LABEL
 | 25 | Destinataire des délais | Livrable formateur | Comparer deux profils | Le profil responsable a une alerte, le second profil en a zéro | OK | E2E alerte |
 | 26 | Escalade AMO | Livrable formateur critique | Comparer AMO et Formateur | Une alerte de supervision AMO est créée | OK | E2E alerte |
 | 27 | Résolution des alertes | Document clôturé | Recalculer notifications | Les alertes se résolvent après validation | OK | E2E alerte |
-| 28 | Report intelligent | Session avec livrables et affectation | Reporter la date | Le report de session conserve l’ancienne date et les anciennes échéances | OK | E2E report |
-| 29 | Checklist d’annulation | Session future | Annuler et cocher une action puis actualiser | Checklist persistée, propositions clôturées | OK | E2E annulation et clôture partielle de formation |
+| 28 | Report intelligent | Session avec livrables et affectation | Reporter la date | Report groupé des sessions restantes, intervalles, audit validé et sessions réalisées conservés | OK | E2E report de formation en Chromium et WebKit |
+| 29 | Checklist d’annulation | Session future | Annuler et cocher une action puis actualiser | Checklists de session, d’annulation partielle et de clôture complète persistées | OK | E2E annulations Chromium et WebKit |
 | 30 | Historique d’échéances | Session reportée | Consulter le journal | Historique des échéances accessible dans le stockage après rechargement | OK | E2E report |
-| 31 | Socle commun | Formation et affectations | Créer tous les livrables attendus | Socle exhaustif et règles validées | Partiel | Types historiques conservés, harmonisation complète à finir |
+| 31 | Socle commun | Formation et affectations | Créer tous les livrables attendus | Socle du dossier avec photos à valider automatiquement, support, audit et retour existants | OK | E2E socle, support partagé, retour et QA Staffing |
 | 32 | Livrable personnalisé | Session active AMO | Créer le complément | Complément avec texte et lien, validation automatique et persistence | OK | E2E livrable complémentaire |
-| 33 | Rattachement | Échantillons formation, session et affectation | Créer un document par périmètre | Rattachement formation vérifié. Les périmètres session et affectation restent à éprouver | Partiel | E2E livrable complémentaire |
-| 34 | Absence de doublons | Complément déjà créé | Relancer la création | Refus sans nouveau document | Non exécuté | Contrôle en place, scénario navigateur à faire |
+| 33 | Rattachement | Échantillons formation, session et affectation | Créer un document par périmètre | Rattachements formation, session et affectation enregistrés aux bonnes entités | OK | E2E demandes complémentaires |
+| 34 | Absence de doublons | Complément déjà créé | Relancer la création | La même demande est rejetée dans le même périmètre, un support partagé conserve un seul document | OK | E2E doublon et support partagé |
 | 35 | Droits documentaires | Fichier de cadrage et profils différents | Accéder avec le bon profil puis un autre | Accès limité au périmètre simulé | OK | QA Staffing |
-| 36 | Dépôt multimodal | Document avec note | Déposer un fichier, un lien, du texte et du vocal | Fichiers, liens et texte vérifiés. Dépôt audio et lecture restent à recetter | Partiel | E2E et QA |
+| 36 | Dépôt multimodal | Document avec note | Déposer un fichier, un lien, du texte et du vocal | Fichiers, liens et texte validés. Une note vocale WAV est déposée et relue dans les deux moteurs | OK | E2E multimodal et QA Staffing |
 | 37 | Note obligatoire | Dépôt fictif | Tenter sans note puis renseigner | Le dépôt sans note est refusé. Le dépôt avec note réussit | OK | E2E livrable complémentaire |
-| 38 | Validation automatique et obligatoire | Types Support et Photos | Calculer le statut initial | Support à valider, Photos valide automatiquement | OK | Vitest, contrôle de règle |
+| 38 | Validation automatique et obligatoire | Types Support et Photos | Calculer le statut initial | Photo validée automatiquement et retour configuré soumis à validation AMO | OK | Vitest et E2E photos/retour |
 | 39 | Historique des versions | Deux fichiers de cadrage | Déposer puis relire | Les deux fichiers du cadrage sont téléchargeables après recharge. L’ancienne version texte est conservée | OK | QA Staffing et E2E |
 | 40 | Verrouillage et réouverture | Version validée | Tenter de modifier puis rouvrir en AMO | Dépôt verrouillé après validation, réouverture puis nouvelle version | OK | E2E livrable complémentaire |
 | 41 | Navigation AMO desktop | Chromium | Parcourir les routes | Pages accessibles | OK | Playwright et comparaison |
@@ -61,4 +61,4 @@ Relancer la comparaison avec `BASELINE_URL=http://127.0.0.1:4173/ BASELINE_LABEL
 | 49 | Tests et CI | Commit du Sprint 3 | Exécuter le workflow qualité | Résultats liés sur la PR | Voir CI | PR #22 |
 | 50 | Preview | Build distant du Sprint 3 | Vérifier navigateur et hors ligne | Vérification rattachée à la PR | Voir Preview | PR #22 |
 
-Les contrôles indiqués comme partiels ou non exécutés restent ouverts. La [PR 22](https://github.com/nourhnn/certif-ia-hub/pull/22) contient les liens CI et Preview du commit publié.
+Les 48 contrôles locaux sont exécutés. Les deux contrôles distants sont consignés sur la [PR 22](https://github.com/nourhnn/certif-ia-hub/pull/22) contient les liens CI et Preview du commit publié.

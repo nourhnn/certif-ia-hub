@@ -166,7 +166,10 @@ async function simulateUpload(id,internal=false){
   const fileKey=binary?crypto.randomUUID():undefined;
   const role=state.role,trainerId=state.trainerId;
   try{
-    if(binary)await documentStorage('readwrite',files=>files.put(file,fileKey));
+    if(binary){
+      const bytes=await file.arrayBuffer();
+      await documentStorage('readwrite',files=>files.put({bytes,type:file.type},fileKey));
+    }
   }catch{
     if(button)button.disabled=false;
     return flash('Le navigateur n’a pas pu enregistrer le fichier.');
@@ -214,6 +217,20 @@ function openDocumentCell(formationId,category){
  if(docs.length!==1||docs[0].trainerId)return openFolder(formationId);
  const d=docs[0];openModal('document-preview',d.id||formationId+':'+category+':'+d.sessionId);
 }
+function shareFormationSupport(id){
+  const doc=db.deliverables.find(item=>item.id===id);
+  if(state.role!=='amo'||!doc||docCategory(doc)!=='SUPPORT'||!doc.trainerId||doc.status==='Annulé')return;
+  const sessions=new Set(db.sessions.filter(session=>session.formationId===doc.formationId&&session.status!=='Annulée').map(session=>session.id));
+  const assignments=db.assignments.filter(assignment=>sessions.has(assignment.sessionId)&&assignment.trainerId===doc.trainerId&&['Confirmée','Réalisée','À revalider'].includes(assignment.status));
+  if(new Set(assignments.map(assignment=>assignment.sessionId)).size<2)return flash('Le partage requiert plusieurs sessions pour le même formateur.');
+  const current=db.deliverables.find(item=>item.id!==id&&docCategory(item)==='SUPPORT'&&item.trainerId===doc.trainerId&&item.formationId===doc.formationId&&item.attachment?.kind==='formation');
+  if(current)return flash('Un support commun existe déjà pour ce formateur.');
+  if(!confirm('Utiliser cette pièce comme support commun aux sessions de ce formateur ?'))return;
+  doc.attachment={kind:'formation',id:doc.formationId};
+  log('Support partagé sur la formation',doc.id);
+  render();
+}
+
 function documentPreview(id){
   const d=db.deliverables.find(x=>x.id===id);
   if(!d){
@@ -229,6 +246,7 @@ function documentPreview(id){
   const latest=versions[0];
   return modalBox(esc(d.title),formateur?fmtDate(sessionById(d.sessionId)?.date):formationDates(d.formationId),`
     <div>${badge(d.status)}</div>
+    ${!formateur&&docCategory(d)==='SUPPORT'&&d.trainerId&&!['Annulé'].includes(d.status)?d.attachment?.kind==='formation'?'<p class="item-sub">Support commun à la formation</p>':`<button class="secondary tiny" onclick="shareFormationSupport('${d.id}')">Utiliser comme support commun</button>`:''}
     ${d.description?`<p>${esc(d.description)}</p>`:''}
     ${d.status==='Refusé'&&latest?.comment?`<div class="info"><small>Motif du refus</small><strong>${esc(latest.comment)}</strong></div>`:''}
     ${versions.map(v=>`<div class="line-item"><div class="grow"><strong>${esc(v.filename)}</strong><div class="item-sub">Version ${v.number} · ${esc(v.status)}</div>${v.note?`<p>${esc(v.note)}</p>`: ''}${v.text?`<p>${esc(v.text)}</p>`: ''}</div>${v.fileKey?`<div class="action-wrap">
@@ -248,11 +266,24 @@ function documentStorage(mode,action){
     request.onsuccess=()=>{
       const connection=request.result;
       const tx=connection.transaction('files',mode);
-      const operation=action(tx.objectStore('files'));
+      let operation;
+      try{operation=action(tx.objectStore('files'))}
+      catch(error){connection.close();reject(error);return}
       tx.oncomplete=()=>{connection.close();resolve(operation.result)};
       tx.onabort=()=>{connection.close();reject(tx.error)};
     };
   });
+}
+
+function mountAudioPreview(file,parent){
+  const previous=$('document-file-frame');
+  if(previous){URL.revokeObjectURL(previous.src);previous.remove();}
+  const audio=document.createElement('audio');
+  audio.id='document-file-frame';
+  audio.setAttribute('aria-label','Relecture de la note vocale');
+  audio.controls=true;
+  audio.src=URL.createObjectURL(file);
+  parent.append(audio);
 }
 
 async function downloadDocumentVersion(id,number,preview=false){
@@ -262,20 +293,23 @@ async function downloadDocumentVersion(id,number,preview=false){
   if(!v?.fileKey||!canRead())return;
   const currentModal=state.modal;
   try{
-    const file=await documentStorage('readonly',files=>files.get(v.fileKey));
+    const stored=await documentStorage('readonly',files=>files.get(v.fileKey));
+    const file=stored instanceof Blob?stored:stored?.bytes?new Blob([stored.bytes],{type:stored.type}):null;
     if(!canRead()||state.modal!==currentModal)return;
     if(!file)return flash('Fichier indisponible dans ce navigateur.');
+    const container=document.querySelector('.modal');
+    if(preview&&container&&/^audio\//.test(file.type))return mountAudioPreview(file,container);
     const display=preview&&/^(application\/pdf|image\/(png|jpeg))$/.test(file.type);
     if(display){
       const url=URL.createObjectURL(file);
       const modal=$('document-file-frame');
-      if(modal)URL.revokeObjectURL(modal.src);
-      const frame=modal||document.createElement('iframe');
+      if(modal){URL.revokeObjectURL(modal.src);modal.remove();}
+      const frame=document.createElement('iframe');
       frame.id='document-file-frame';
       frame.title='Aperçu du document';
       frame.sandbox='';
       frame.src=url;
-      if(!modal)document.querySelector('.modal .modal-actions')?.before(frame);
+      document.querySelector('.modal .modal-actions')?.before(frame);
     }else downloadBlob(file,v.filename);
   }catch(e){flash('Impossible de lire le fichier.')}
 }
@@ -335,7 +369,7 @@ function sessionDocuments(session,docs){
 function trainerSessionAccess(sessionId){
   sessionId=Number(sessionId);
   return db.assignments.some(a=>a.sessionId===sessionId&&a.trainerId===state.trainerId&&['Confirmée','Réalisée','À revalider'].includes(a.status))
-    ||db.proposals.some(p=>p.sessionId===sessionId&&p.trainerId===state.trainerId&&p.status==='Acceptée');
+    ||db.proposals.some(p=>p.sessionId===sessionId&&p.trainerId===state.trainerId&&p.status==='Acceptée'&&window.HubDomain.wasProposalSent(p));
 }
 
 function trainerCanReadDocument(doc){
@@ -383,19 +417,30 @@ function createTrainerDocument(sessionId,type){
 }
 
 function trainerDocs(){
-  const open=state.trainerDocsFilter==='open';
+  const filter=state.trainerDocsFilter,listed=state.trainerDocsView==='list';
   const sessions=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée').sort((a,b)=>b.date.localeCompare(a.date));
-  return `<h1 class="headline">Mes livrables</h1>
-    <div class="tabs">${[['all','Tous les dossiers'],['open','À compléter']].map(([key,label])=>`<button class="${state.trainerDocsFilter===key?'selected':''}" onclick="changeTab('trainerDocsFilter','${key}')">${label}</button>`).join('')}</div>
-    <div class="folder-grid">${sessions.filter(s=>!open||trainerMissionDocuments(s).some(d=>d.owner==='formateur'&&trainerDocPending(d))||trainerFeedbackDays(s).some(day=>!feedbackRecord(s.id,day,state.trainerId)?.sentAt)).map(s=>{
-      const f=formOf(s),items=trainerMissionDocuments(s);
+  const select=doc=>filter==='open'?trainerDocPending(doc):filter==='review'?['Déposé','En vérification'].includes(doc.status):
+    filter==='approved'?doc.status==='Validé':true;
+  const tabs=(items,key,active)=>`<div class="tabs">${items.map(([value,label])=>`<button aria-pressed="${active===value}" class="${active===value?'selected':''}" onclick="changeTab('${key}','${value}')">${label}</button>`).join('')}</div>`;
+  const filters=tabs([['all','Tous les dossiers'],['open','À compléter'],['review','À valider'],['approved','Validés']],'trainerDocsFilter',filter);
+  const views=tabs([['folders','Par mission'],['list','Liste globale']],'trainerDocsView',listed?'list':'folders');
+  const unique=[...new Map(sessions.flatMap(trainerMissionDocuments).map(doc=>[doc.id||[doc.attachment?.id??doc.sessionId,doc.type,doc.trainerId].join(':'),doc])).values()];
+  const content=listed?`<section class="card" aria-label="Liste globale des livrables">${unique.filter(select).map(doc=>{
+    const formation=formations.find(item=>item.id===doc.formationId);
+    return `<section class="mission-documents"><p class="item-sub">${esc(formation?.title)} · échéance ${fmtDate(doc.dueDate)}${doc.dueDate&&doc.dueDate<parisToday()&&!['Validé','Non applicable','Annulé'].includes(doc.status)?' · En retard':''}</p>${trainerSessionDocumentRow(doc)}</section>`;
+  }).join('')||'<p class="empty">Aucun livrable dans cette vue.</p>'}</section>`:
+    `<div class="folder-grid">${sessions.map(s=>{
+      const f=formOf(s),items=trainerMissionDocuments(s).filter(select);
+      const feedbackVisible=filter==='all'||(filter==='open'&&trainerFeedbackDays(s).some(day=>!feedbackRecord(s.id,day,state.trainerId)?.sentAt));
+      if(!items.length&&!feedbackVisible)return '';
       return `<section class="card folder-card">${cardTitle(esc(clientOf(f).name),esc(f.title))}<p class="item-sub">${fmtDate(s.date)}</p>
-        ${missionDocumentSummary(s)}
-        <ul class="doc-preview">${items.map(d=>`<li><span>${deliverableTitle(d)} <small class="item-sub">· ${d.owner==='interne'||d.versions.at(-1)?.uploader==='amo'?'AMO':'Formateur'}</small></span><span class="action-wrap">${badge(!d.versions.length&&d.status!=='Non applicable'?'Non déposé':d.status)}</span></li>`).join('')}</ul>
-        ${trainerFeedbackRows(s)}
-        <button class="primary tiny" onclick="openTrainerFolder(${s.id})">Ouvrir le dossier</button>
-      </section>`;
+      ${missionDocumentSummary(s)}
+      <ul class="doc-preview">${items.map(d=>`<li><span>${deliverableTitle(d)} <small class="item-sub">· ${d.owner==='interne'||d.versions.at(-1)?.uploader==='amo'?'AMO':'Formateur'}</small></span><span class="action-wrap">${badge(!d.versions.length&&d.status!=='Non applicable'?'Non déposé':d.status)}</span></li>`).join('')}</ul>
+      ${feedbackVisible?trainerFeedbackRows(s):''}
+      <button class="primary tiny" onclick="openTrainerFolder(${s.id})">Ouvrir le dossier</button>
+    </section>`;
     }).join('')||'<p class="empty">Aucun dossier dans cette vue.</p>'}</div>`;
+  return `<h1 class="headline">Mes livrables</h1>${views}${filters}${content}`;
 }
 
 function trainerFolder(){

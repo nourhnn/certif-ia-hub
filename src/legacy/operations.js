@@ -159,6 +159,27 @@ function syncOperationalNotices() {
         'Correction demandée', detail, target, 'refusal:' + document.id + ':' + revision);
     }
   }
+  const currentTasks=new Set();
+  for(const assignment of db.assignments){
+    const session=sessions.get(assignment.sessionId);
+    if(!session||session.status==='Annulée'||!['Confirmée','Réalisée','À revalider'].includes(assignment.status))continue;
+    const recipient='trainer-'+assignment.trainerId;
+    for(const doc of documentRequiredSlots(session,assignment.trainerId)){
+      if(doc.id||doc.owner!=='formateur'||doc.trainerId!==assignment.trainerId||!doc.dueDate)continue;
+      const key='expected:'+assignment.id+':'+doc.type;
+      currentTasks.add(recipient+':'+key);
+      currentTasks.add('amo:'+key);
+      const urgency=window.HubDomain.deadlineUrgency(doc.dueDate,Date.now());
+      const detail=doc.title+' · '+sessionNoticeText(session);
+      progressAlert(recipient,key,urgency,'Livrable attendu',detail,['mission',session.id]);
+      progressAlert('amo',key,urgency==='critical'?urgency:'normal','Supervision · livrable attendu',detail,['session',session.id]);
+    }
+  }
+  for(const id of Object.keys(db.deadlineStates||{})){
+    const index=id.indexOf(':expected:');
+    if(index<0||currentTasks.has(id))continue;
+    progressAlert(id.slice(0,index),id.slice(index+1),'normal','','',['session',null]);
+  }
   const currentMilestones=new Set();
   for(const step of amoMilestones()){
     if(!['goAhead','finalChecks','questionnaire','debrief'].includes(step.phase))continue;

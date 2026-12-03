@@ -278,8 +278,8 @@ function notesMarkup(f,r){
 const scopingNoteKey=(formationId,trainerId)=>'scoping-note:'+formationId+':'+trainerId;
 const scopingNoteLimit=10*1024*1024;
 const scopingNoteMin=100;
-const scopingNoteValid=(text,hasFile)=>text.length===0?hasFile:text.length>=scopingNoteMin&&text.length<=12000;
-const scopingNoteFields=form=>({depositNote:String(form.querySelector('textarea[name="depositNote"]')?.value||'').trim(),text:String(form.querySelector('textarea[name="noteText"]')?.value||'').trim(),file:form.querySelector('input[type="file"][name="note"]')?.files?.[0]});
+const scopingNoteValid=(text,hasFile,hasLink)=>text.length===0?hasFile||hasLink:text.length>=scopingNoteMin&&text.length<=12000;
+const scopingNoteFields=form=>({link:String(form.querySelector('input[name="noteLink"]')?.value||'').trim(),depositNote:String(form.querySelector('textarea[name="depositNote"]')?.value||'').trim(),text:String(form.querySelector('textarea[name="noteText"]')?.value||'').trim(),file:form.querySelector('input[type="file"][name="note"]')?.files?.[0]});
 
 function scopingNotePanel(formationId,trainer=false){
  const f=formations.find(x=>x.id===formationId),record=f&&callFor(f);
@@ -292,18 +292,19 @@ function scopingNotePanel(formationId,trainer=false){
  ${!trainer&&record?.status==='confirmed'?`<button class="secondary tiny" onclick="scopingMarkDone()">Marquer le call réalisé</button>`:''}
  <p class="item-sub">${noteStatus}${record?.date?' · attendu le '+fmt(record.date)+' (fin de journée, heure de Paris)':''}</p>
  ${!trainer&&record?.noteStatus==='submitted'?`<label class="scope-field">Commentaire AMO<textarea class="field" id="scope-review-comment"></textarea></label><div class="scope-actionrow"><button class="primary tiny" onclick="scopingReviewNote('validated')">Valider le compte rendu</button><button class="secondary tiny" onclick="scopingReviewNote('correction')">Demander une correction</button></div>`:''}
- ${record?.noteVersions?.length?`<details><summary>Versions du compte rendu (${record.noteVersions.length})</summary>${record.noteVersions.slice().reverse().map(v=>`<p class="item-sub">${fmt(v.at.slice(0,10))} · ${v.late?'En retard':'Déposé'} ${escapeText(v.filename||'')} ${v.fileKey&&canReadScopingNote(formationId,v.author)?`<button class="secondary tiny" onclick="downloadScopingVersion('${escapeText(formationId)}','${escapeText(v.id)}')">Télécharger cette version</button>`:''}</p>`).join('')}</details>`:''}
+ ${record?.noteVersions?.length?`<details><summary>Versions du compte rendu (${record.noteVersions.length})</summary>${record.noteVersions.slice().reverse().map(v=>`<p class="item-sub">${fmt(v.at.slice(0,10))} · ${v.late?'En retard':'Déposé'} ${escapeText(v.filename||'')} ${v.link?`<a class="text-link" href="${escapeText(window.HubDomain.safeDepositLink(v.link)||'#')}" target="_blank" rel="noopener noreferrer">Ouvrir le lien · droits à vérifier</a>`: ''} ${v.fileKey&&canReadScopingNote(formationId,v.author)?`<button class="secondary tiny" onclick="downloadScopingVersion('${escapeText(formationId)}','${escapeText(v.id)}')">Télécharger cette version</button>`:''}</p>`).join('')}</details>`:''}
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
  ${trainer&&trainerId===state.trainerId&&record?.noteStatus!=='validated'?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
    <label class="scope-field scope-trainer-text-field"><span>Rédiger ma note de cadrage (facultatif)</span><textarea name="noteText" rows="7" maxlength="12000" aria-describedby="scope-note-count" oninput="scopingUpdateNoteValidation(this.form)" placeholder="Objectifs de la formation, attentes du client, points abordés, décisions, prochaines étapes…">${escapeText(trainerText)}</textarea><small id="scope-note-count" aria-live="polite" style="color:${trainerText.trim().length>=scopingNoteMin?'#9671DE':'inherit'}">${trainerText.trim().length} / ${scopingNoteMin} caractères minimum si renseignée</small></label>
    <label class="scope-field">Note accompagnant le dépôt<textarea name="depositNote" maxlength="2000" required oninput="scopingUpdateNoteValidation(this.form)"></textarea></label>
-   <div class="scope-note-upload-label">Ajouter un document <span>Facultatif · PDF ou Word (.docx), 10 Mo maximum</span></div>
+   <label class="scope-field">Lien HTTPS facultatif <input type="url" name="noteLink" maxlength="2000" oninput="scopingUpdateNoteValidation(this.form)"></label>
+   <div class="scope-note-upload-label">Ajouter un document <span>PDF, Word (.docx) ou note vocale, 10 Mo maximum</span></div>
    <label class="scope-note-upload-drop" for="scope-note-upload-input">
      <span class="scope-note-upload-icon">${scopeIcon('docs',22)}</span>
      <strong>Choisir un fichier</strong>
-     <small id="scope-note-upload-name">PDF ou Word · aucun fichier sélectionné</small>
+     <small id="scope-note-upload-name">PDF, Word ou audio · aucun fichier sélectionné</small>
    </label>
-   <input id="scope-note-upload-input" class="scope-note-upload-input" name="note" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" oninput="scopingShowFileName(this)" onchange="scopingShowFileName(this)">
+   <input id="scope-note-upload-input" class="scope-note-upload-input" name="note" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,audio/*" oninput="scopingShowFileName(this)" onchange="scopingShowFileName(this)">
    <button class="primary scope-note-save" type="submit" disabled>${scopeIcon('check',17)} Enregistrer mon compte rendu</button>
  </form><p class="scope-help">Renseignez une note écrite (100 caractères minimum si renseignée), ajoutez un fichier, ou les deux. Un nouvel enregistrement conserve le fichier précédent si vous n’en choisissez pas un autre. Les données restent dans ce navigateur de démonstration.</p>`:''}
  </section>`;
@@ -325,7 +326,7 @@ async function loadScopingNotes(){
    if(!panel.isConnected)return;
    panel.innerHTML=notes.filter(({id,record})=>record&&canReadScopingNote(formationId,id)).map(({id,record})=>
      `<div class="scope-note-file"><div><strong>${escapeText(record.name)}</strong><small>${state.role==='amo'?escapeText(trainerById(id)?.name)+' · ':''}Déposée le ${DATE_FORMAT.format(new Date(record.at))}</small></div>
-     <button class="secondary tiny" onclick="downloadScopingNote('${escapeText(formationId)}',${id})">${mobileIcon('download',16)} Télécharger la note</button></div>`
+     <button class="secondary tiny" onclick="downloadScopingNote('${escapeText(formationId)}',${id})">${mobileIcon('download',16)} Télécharger la note</button>${/^audio\//.test(record.type)?`<button class="secondary tiny" onclick="playScopingNote('${escapeText(formationId)}',${id})">Écouter la note vocale</button>`: ''}</div>`
    ).join('')||'<p class="scope-empty">Aucun fichier joint pour le moment.</p>';
  }catch{
    if(panel.isConnected)panel.textContent='Impossible de consulter les dépôts dans ce navigateur.';
@@ -333,26 +334,28 @@ async function loadScopingNotes(){
 }
 
 window.scopingUpdateNoteValidation=form=>{
- const {text,file,depositNote}=scopingNoteFields(form);
+ const {text,file,depositNote,link}=scopingNoteFields(form);
  const count=form.querySelector('#scope-note-count');
  if(count){count.textContent=text.length+' / '+scopingNoteMin+' caractères minimum si renseignée';count.style.color=text.length>=scopingNoteMin?'#9671DE':'inherit';}
- form.querySelector('button[type="submit"]').disabled=!depositNote||!scopingNoteValid(text,Boolean(file));
+ form.querySelector('button[type="submit"]').disabled=!depositNote||!scopingNoteValid(text,Boolean(file),Boolean(link));
 };
 window.scopingShowFileName=input=>{
  const label=document.getElementById('scope-note-upload-name');
- if(label)label.textContent=input.files?.[0]?.name||'PDF ou Word · aucun fichier sélectionné';
+ if(label)label.textContent=input.files?.[0]?.name||'PDF, Word ou audio · aucun fichier sélectionné';
  if(input.form)scopingUpdateNoteValidation(input.form);
 };
 window.submitScopingNote=async form=>{
  const call=getTrainerCall(),id=state.trainerId;
  if(!call||!canReadScopingNote(call.f.id,id)||call.record.noteStatus==='validated')return;
- const {text,file,depositNote}=scopingNoteFields(form);
+ const {text,file,depositNote,link}=scopingNoteFields(form);
  if(!depositNote||depositNote.length>2000)return notify('Ajoutez une note accompagnant le dépôt.');
- if(!text&&!file)return notify('Rédigez une note ou sélectionnez un document.');
+ const safeLink=link?window.HubDomain.safeDepositLink(link):null;
+ if(link&&(!safeLink||link.length>2000))return notify('Saisissez un lien HTTPS valide.');
+ if(!text&&!file&&!safeLink)return notify('Rédigez une note ou ajoutez un document ou un lien.');
  if(text&&text.length<scopingNoteMin)return notify('La note doit contenir au moins 100 caractères si elle est renseignée.');
  if(text.length>12000)return notify('La note doit contenir 12 000 caractères maximum.');
- if(file&&(!/\.(pdf|docx)$/i.test(file.name)||file.size===0||file.size>scopingNoteLimit))
-   return notify('Choisissez un PDF ou un Word (.docx) de 10 Mo maximum.');
+ if(file&&(!(/\.(pdf|docx)$/i.test(file.name)||/^audio\//.test(file.type))||file.size===0||file.size>scopingNoteLimit))
+   return notify('Choisissez un PDF, un Word (.docx) ou un fichier audio de 10 Mo maximum.');
  const button=form.querySelector('button[type="submit"]');
  if(button.disabled)return;button.disabled=true;
  try{
@@ -372,7 +375,7 @@ window.submitScopingNote=async form=>{
    const record=callFor(call.f);
    const at=new Date().toISOString();
    record.noteStatus='submitted';
-   (record.noteVersions??=[]).push({id:versionId,author:id,at,text,depositNote,fileKey:fileVersionKey,filename:file?.name??null,late:Boolean(record.date&&localDate()>record.date)});
+   (record.noteVersions??=[]).push({id:versionId,author:id,at,text,depositNote,link:safeLink,fileKey:fileVersionKey,filename:file?.name??null,late:Boolean(record.date&&localDate()>record.date)});
    record.trainerNoteText ||= {};
    record.trainerNoteText[id]=text;
    record.trainerNoteUpdatedAt ||= {};
@@ -400,6 +403,16 @@ window.scopingCopyTrainerText=async ()=>{
  }catch{notify('Impossible de copier la note dans ce navigateur.');}
 };
 
+window.playScopingNote=async (formationId,trainerId)=>{
+ if(!canReadScopingNote(formationId,trainerId))return;
+ const panel=document.getElementById('scope-note-files');
+ try{
+   const file=await documentStorage('readonly',files=>files.get(scopingNoteKey(formationId,trainerId)));
+   if(panel?.isConnected&&file&&/^audio\//.test(file.type)&&canReadScopingNote(formationId,trainerId)){
+     mountAudioPreview(new Blob([file.bytes],{type:file.type}),panel);
+   }
+ }catch{notify('Impossible de relire la note vocale.');}
+};
 window.downloadScopingVersion=async (formationId,versionId)=>{
  const version=callStore.read(formationId)?.noteVersions?.find(item=>item.id===versionId);
  if(!version?.fileKey||!canReadScopingNote(formationId,version.author))return;

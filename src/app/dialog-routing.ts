@@ -13,6 +13,7 @@ export const staffDecisionKinds = Object.freeze([
 const internalKinds = [
   ...staffDecisionKinds,
   'reschedule',
+  'reschedule-formation',
   'edit-session',
   'prepare-proposal',
   'whatsapp-draft',
