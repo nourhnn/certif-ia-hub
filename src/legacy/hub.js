@@ -109,7 +109,10 @@ function mobileDock(trainer){
  return window.HubComponents.renderMobileDock(items,active);
 }
 
-function mobileHead(trainer,title){const back=mobileIsDetail(state.page);return window.HubComponents.renderMobileHead({trainer,title,back,target:back?mobileBackTarget(state.page):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer?`<button class="avatar profile-trigger" aria-label="Profil et options" aria-haspopup="dialog" onclick="openMobileMore()">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
+function mobileHead(trainer,title){
+ const scoping=state.page==='scoping-calls'&&state.scopingMobileDetail&&formations.find(f=>f.id===state.scopingSelected);
+ const back=Boolean(scoping)||mobileIsDetail(state.page);
+ if(scoping)title='Cadrage · '+clientOf(scoping).name;return window.HubComponents.renderMobileHead({trainer,title,back,scopingBack:Boolean(scoping),target:back?mobileBackTarget(state.page):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer?`<button class="avatar profile-trigger" aria-label="Profil et options" aria-haspopup="dialog" onclick="openMobileMore()">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
 function openMobileMore(){state.mobileMore=true;render()}
 function closeMobileMore(){state.mobileMore=false;render()}
 function mobileMoreSheet(){return window.HubExtensions.mobileMoreSheet.run(mobileMoreSheetBase);}

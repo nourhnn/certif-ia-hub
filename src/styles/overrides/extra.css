@@ -857,3 +857,77 @@ html[data-hub-appearance] :is(.primary,.mobile-dock-item.is-active .mobile-dock-
   }
   .modal:has(.trainer-observation)::before { display: none; }
 }
+
+.planning-filters summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+}
+.planning-filters summary::-webkit-details-marker { display: none; }
+.planning-filters summary > span { margin: 0; }
+.planning-filters summary .planning-filter-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--pd-accent-soft);
+  color: var(--pd-accent);
+}
+.planning-filter-label { flex: 1; min-width: 0; }
+.planning-filter-label strong { display: block; color: var(--pd-ink); }
+.planning-filter-label small { display: block; font-size: 11px; }
+.planning-filters summary > svg { rotate: 90deg; }
+.planning-filters[open] summary > svg { rotate: -90deg; }
+.planning-filters[open] summary { margin-bottom: 12px; }
+
+.scope-handoff { margin-top: 16px; min-width: 0; }
+.scope-handoff summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
+.scope-handoff :is(input[type="date"], select, fieldset) { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.scope-handoff input[type="date"] { width: 100%; }
+.scope-participants { display: grid; gap: 12px; }
+.scope-participants fieldset { display: grid; gap: 8px; border: 1px solid var(--border); }
+.scope-participants fieldset button { justify-self: start; }
+
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .main .planning-filters { padding: 8px 12px; margin-bottom: 12px; }
+  :root[data-proposal][data-hub-tone] .main .planning-calendar { padding: 0; border: 0; background: transparent; }
+  .planning-pager {
+    display: inline-flex;
+    margin-bottom: 12px;
+    background: var(--pd-subtle);
+    border-radius: 10px;
+  }
+  :root[data-proposal][data-hub-tone] .planning-pager .secondary {
+    min-height: 44px;
+    min-width: 44px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .planning-period { margin: 0 0 12px; font-size: 16px; }
+  .planning-calendar .agenda-mobile-views { display: inline-flex; width: auto; margin-bottom: 14px; padding: 3px; }
+  :root[data-proposal][data-hub-tone] .planning-calendar .agenda-mobile-views button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: none;
+    padding-inline: 14px;
+  }
+  :root[data-proposal][data-hub-tone] .planning-calendar .agenda-mobile-views button[aria-pressed="true"] {
+    background: var(--pd-panel);
+    color: var(--pd-ink);
+  }
+  :root[data-proposal][data-hub-tone] .planning-calendar .agenda-mobile-views button[aria-pressed="false"] { background: transparent; color: var(--pd-muted); }
+  .planning-calendar .agenda-day-summary {
+    background: var(--pd-panel);
+    border: 1px solid var(--pd-line);
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .planning-calendar .agenda-day-summary .empty { margin: 4px 0; padding: 6px 0; }
+  :root[data-proposal] .scope-detail > .scope-actionrow { padding-inline: 14px; }
+}

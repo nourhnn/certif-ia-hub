@@ -8,7 +8,7 @@ function planningPage(){
   const limit=window.HubCore.MAX_PLANNING_TRAINERS;
   const count=state.selectedAgendaIds.length;
   const filters=`<details class="card planning-filters" ${state.planningFiltersOpen?'open':''} ontoggle="state.planningFiltersOpen=this.open">
-    <summary>Agendas affichés <span>${count}/${limit} formateurs</span></summary>
+    <summary aria-label="Agendas affichés"><span class="planning-filter-icon">${mobileIcon('trainers',18)}</span><span class="planning-filter-label"><strong>${count===0?'Vue d’équipe':count+' formateur'+(count===1?'':'s')}</strong><small>Agendas affichés · ${limit} maximum</small></span>${mobileIcon('chevron',16)}</summary>
     <label class="agenda-option contact-option"><input type="checkbox" ${state.contactAgenda?'checked':''} onchange="updatePlanningFilters(this,'contactAgenda',this.checked)"><span><strong>contact@certif-ia.fr</strong><small>Toutes les formations</small></span></label>
     <div class="agenda-pickers">${trainers.map(t=>{
       const selected=state.selectedAgendaIds.includes(t.id);
@@ -17,7 +17,7 @@ function planningPage(){
     <div class="toolbar"><label><input type="checkbox" ${state.agendaShow!=='missions'?'checked':''} onchange="updatePlanningFilters(this,'agendaShow',this.checked?'both':'missions')"> Afficher les disponibilités et indisponibilités</label></div>
     <p class="item-sub">Seuls les créneaux partagés sont visibles. Un créneau sans information reste à vérifier.</p>
   </details>`;
-  return `${intro('Planning <em>global.</em>','Consultez les sessions et comparez les disponibilités des formateurs.')}${filters}${agendaConflictCell()}${calendarUI(false)}<div class="card" style="margin-top:18px">${cardTitle('Sessions et modifications','Date, horaires, lieu, modalité et formateur')} ${db.sessions.filter(s=>s.status!=='Réalisée').sort((a,b)=>a.date.localeCompare(b.date)).map(s=>`<div class="line-item"><div class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></div><div class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><div class="item-sub">${s.start}–${s.end} · ${esc(s.city)} · ${activeAssignments(s.id).map(a=>trainerName(trainerById(a.trainerId))).join(', ')||'À staffer'}</div></div><button class="secondary tiny" onclick="openModal('edit-session',${s.id})">Modifier</button></div>`).join('')}</div>`}
+  return `${intro('Planning <em>global.</em>','Sessions, calls de cadrage et disponibilités des formateurs. Seuls les créneaux partagés sont visibles.')}${filters}${calendarUI(false)}${agendaConflictCell()}<div class="card" style="margin-top:18px">${cardTitle('Sessions et modifications','Date, horaires, lieu, modalité et formateur')} ${db.sessions.filter(s=>s.status!=='Réalisée').sort((a,b)=>a.date.localeCompare(b.date)).map(s=>`<div class="line-item"><div class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></div><div class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><div class="item-sub">${s.start}–${s.end} · ${esc(s.city)} · ${activeAssignments(s.id).map(a=>trainerName(trainerById(a.trainerId))).join(', ')||'À staffer'}</div></div><button class="secondary tiny" onclick="openModal('edit-session',${s.id})">Modifier</button></div>`).join('')}</div>`}
 
 function updatePlanningFilters(input,key,value){
   const index=[...document.querySelectorAll('.planning-filters input')].indexOf(input);
@@ -77,8 +77,9 @@ function calendarUI(person){
   };
   const addButton=(day,compact=false)=>`<button class="${compact?'secondary':'primary'} tiny" aria-label="Ajouter un événement le ${fullDay(day)}" onclick="openCalendarEvent('${day}')">${compact?'+':'+ Ajouter'}</button>`;
   const mobileDay=day=>`<section class="agenda-day-summary ${day===date?'selected':''}">
-    <div class="agenda-mobile-heading"><strong>${fullDay(day)}</strong>${addButton(day,view==='week')}</div>
-    <div class="agenda-timeline">${dayEvents(day).map(e=>eventMarkup(e,true)).join('')||'<p class="empty">Aucun événement prévu.</p>'}</div></section>`;
+    <div class="agenda-mobile-heading">${person?`<strong>${fullDay(day)}</strong>`:`<span>${fmtDate(day,{weekday:'long'})}</span><button class="planning-date-link" type="button" onclick="pickAgendaDay('${day}');setCalendar('day',false)">${shortDay(day)}</button>`}
+      ${person||view!=='week'?addButton(day,view==='week'):''}</div>
+    <div class="agenda-timeline">${dayEvents(day).map(e=>eventMarkup(e,true)).join('')||(person?'<p class="empty">Aucun événement prévu.</p>':'<p class="planning-day-empty" aria-label="Aucun événement">—</p>')}</div></section>`;
   const timedGrid=()=>{
     const {columns,firstHour,hourCount}=window.HubCore.buildPlanningTimeline(days.map(dayEvents));
     const minWidth=60+columns.reduce((width,column)=>width+column.laneCount*96,0);
@@ -94,20 +95,23 @@ function calendarUI(person){
       </div></td>`).join('')}</tr></tbody></table></div>`;
   };
   const weeklyDays=weekDays.filter(day=>day===date||hasEvents(day));
-  return `<div class="agenda-shell card">
+  return `<div class="agenda-shell card ${person?'':'planning-calendar'}">
     <div class="agenda-toolbar"><div class="group agenda-desktop">${pager(-1,'Période précédente')}<strong>${displayDate}</strong>${pager(1,'Période suivante')}</div>
       ${viewPicker('agenda-desktop group')}
       <button class="secondary tiny agenda-desktop" onclick="pickAgendaDay(parisToday())">Aujourd’hui</button><button class="primary tiny agenda-desktop" onclick="openCalendarEvent('${date}')">+ Ajouter</button></div>
     ${!person&&view!=='month'?timedGrid():`<div class="agenda-desktop agenda-grid agenda-${view}">${view==='month'?'<span class="agenda-pad"></span>'.repeat(monthOffset):''}${days.map(day=>`<div class="agenda-cell ${day===date?'selected':''}">${dayButton(day)}${dayEvents(day).map(e=>eventMarkup(e)).join('')}</div>`).join('')}</div>`}
     <div class="agenda-mobile">
-      ${viewPicker('agenda-mobile-views')}
-      <div class="agenda-today-row"><button class="secondary tiny" onclick="pickAgendaDay(parisToday())">Aujourd’hui</button></div>
-      <div class="agenda-mobile-nav">${pager(-1,'Période précédente')}<strong>${displayDate}</strong>${pager(1,'Période suivante')}</div>
+      ${person?`        ${viewPicker('agenda-mobile-views')}
+        <div class="agenda-today-row"><button class="secondary tiny" onclick="pickAgendaDay(parisToday())">Aujourd’hui</button></div>
+        <div class="agenda-mobile-nav">${pager(-1,'Période précédente')}<strong>${displayDate}</strong>${pager(1,'Période suivante')}</div>`:`
+        <div class="planning-pager">${pager(-1,'Période précédente')}<button class="secondary tiny" onclick="pickAgendaDay(parisToday())">Aujourd’hui</button>${pager(1,'Période suivante')}</div>
+        <h2 class="planning-period">${view==='week'?'Semaine du ':''}${displayDate}</h2>
+        ${viewPicker('agenda-mobile-views')}`}
       ${view==='month'?`<div class="agenda-month-picker">
         ${weekDays.map(day=>`<small>${fmtDate(day,{weekday:'short'})}</small>`).join('')}
         ${'<span aria-hidden="true"></span>'.repeat(monthOffset)}${monthDays.map(day=>mobileDateButton(day)).join('')}
-      </div>`:view==='week'?`<div class="agenda-week-strip">${weekDays.map(day=>mobileDateButton(day,true)).join('')}</div>`:''}
-      ${view==='week'?weeklyDays.map(mobileDay).join(''):mobileDay(date)}
+      </div>`:view==='week'&&person?`<div class="agenda-week-strip">${weekDays.map(day=>mobileDateButton(day,true)).join('')}</div>`:''}
+      ${view==='week'?(person?weeklyDays:weekDays).map(mobileDay).join(''):mobileDay(date)}
     </div></div>`;
 }
 function openSessionFromCalendar(id,person){

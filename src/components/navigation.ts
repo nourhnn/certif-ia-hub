@@ -4,8 +4,8 @@ export function mobileIsDetail(page:string):boolean{return Object.hasOwn(backTar
 export function mobileBackTarget(page:string,fromStaff=false):string{return page==='trainer-detail'&&fromStaff?'staffing':Object.hasOwn(backTargets,page)?backTargets[page]:'home';}
 export function mobileTabItemsBase(trainer:boolean):NavItem[]{
  return trainer
-  ?[['trainer-home','home','Accueil'],['trainer-missions','missions','Missions'],['trainer-calendar','calendar','Agenda'],['trainer-scoping','call','Cadrage'],['trainer-docs','docs','Livrables']]
-  :[['home','home','Accueil'],['planning','calendar','Planning'],['scoping-calls','call','Cadrage'],['staffing','staff','Staffing'],['more','more','Plus']];
+  ?[['trainer-home','home','Accueil'],['trainer-missions','missions','Missions'],['trainer-calendar','calendar','Agenda'],['trainer-scoping','phone','Cadrage'],['trainer-docs','docs','Livrables']]
+  :[['home','home','Accueil'],['planning','calendar','Planning'],['scoping-calls','phone','Cadrage'],['staffing','staff','Staffing'],['more','dots','Plus']];
 }
 export function activeNavigationPage(
  items: readonly NavItem[],

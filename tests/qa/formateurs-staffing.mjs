@@ -121,6 +121,7 @@ try{
     save();
     render();
   },secondParticipant);
+  await page.getByText('Participants et compte rendu', { exact: true }).click();
   await page.locator('input[name=scoping-participant][value="'+secondParticipant+'"]').check();
   await button(page,'Enregistrer les participants').click();
   const responsibility=page.getByLabel('Responsable du compte rendu');

@@ -253,3 +253,22 @@ test('client fiche switches sections in place', async ({ page }) => {
   await sections.getByRole('button', { name: 'Formations' }).click();
   await expect(page.getByRole('group', { name: 'Filtrer les formations du client' })).toBeVisible();
 });
+
+test('AMO mobile planning shows the full week and scoping retains its four summary facts', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('mobile'), 'Mobile layout only');
+  await page.goto('/#/interne/planning');
+  await expect(page.locator('.planning-calendar .agenda-day-summary:visible')).toHaveCount(7);
+  await expect(page.locator('.planning-calendar .agenda-week-strip')).toHaveCount(0);
+  await page.goto('/#/interne/scoping-calls');
+  await page.locator('.scope-list .scope-item').first().click();
+  await expect(page.locator('.scope-facts > div:visible')).toHaveCount(4);
+  const back = page.locator('.mobile-app-head').getByRole('button', { name: 'Retour à la liste' });
+  await expect(back).toBeVisible();
+  await page.getByRole('tab', { name: 'Planifier' }).click();
+  await page.locator('.scope-handoff summary').filter({ hasText: 'Passation AE' }).click();
+  const date = page.getByLabel('Date de passation');
+  await expect(date).toBeVisible();
+  expect(await date.evaluate(node => node.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  await back.click();
+  await expect(page.locator('.scope-list')).toBeVisible();
+});

@@ -123,7 +123,57 @@
  :root[data-proposal][data-hub-tone] .scope-root .scope-hero{padding:14px!important;margin-bottom:9px}
  :root[data-proposal][data-hub-tone] .scope-root .scope-hero h1{font-size:23px}
  :root[data-proposal][data-hub-tone] .scope-root .scope-hero p{display:none}
- :root[data-proposal][data-hub-tone] .scope-root.scope-v3-detail-open .scope-facts>div:nth-child(n+3){display:none}
  :root[data-proposal][data-hub-tone] .scope-root.scope-v3-detail-open .scope-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
- :root[data-proposal][data-hub-tone] .scope-root.scope-v3-detail-open .scope-detail>.scope-actionrow{display:none}
+}
+
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .topbar {
+    height: calc(54px + env(safe-area-inset-top));
+    padding-inline: 14px !important;
+    background: var(--pd-sidebar);
+  }
+  :root[data-proposal][data-hub-tone] .mobile-app-head { height: 54px; gap: 6px; }
+  :root[data-proposal][data-hub-tone] .mobile-brand-button:not(.mobile-back-button) { display: none; }
+  :root[data-proposal][data-hub-tone] .mobile-head-center strong { font-size: 15px; font-weight: 600; }
+  :root[data-proposal][data-hub-tone] .mobile-head-eyebrow { font-size: 9px; font-weight: 600; }
+  :root[data-proposal][data-hub-tone] .main { padding-top: 18px !important; padding-inline: 16px !important; }
+  :root[data-proposal][data-hub-tone] .mobile-dock {
+    background: var(--pd-sidebar);
+    height: calc(61px + env(safe-area-inset-bottom));
+  }
+  :root[data-proposal][data-hub-tone] .mobile-dock-item.is-active .mobile-dock-icon { background: transparent; }
+  :root[data-proposal][data-hub-tone] .main:has(.planning-calendar) .ds-page-icon { display: none; }
+  :root[data-proposal][data-hub-tone] .main:has(.planning-calendar) .headline em { color: var(--pd-accent); }
+  :root[data-proposal][data-hub-tone] .scope-detailtitle {
+    border-bottom: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  :root[data-proposal][data-hub-tone] .scope-detail > .scope-actionrow { margin-bottom: 12px; }
+  :root[data-proposal][data-hub-tone] .scope-next-action {
+    background: linear-gradient(140deg, #3a2aa6, #2a1f7c);
+    color: #fff;
+    border-color: transparent;
+  }
+  :root[data-proposal][data-hub-tone] .scope-next-action :is(span, small) { color: #ded8ff; }
+}
+
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .main .card.planning-calendar { padding: 0; }
+  .planning-calendar .agenda-mobile-heading {
+    min-height: 34px;
+    padding: 0 0 7px;
+    text-transform: capitalize;
+    color: var(--pd-muted);
+    border-bottom: 1px solid var(--pd-line);
+  }
+  .planning-calendar .planning-date-link {
+    background: transparent;
+    border: 0;
+    color: var(--pd-ink);
+    font-weight: 650;
+    padding: 7px 0 7px 12px;
+  }
+  .planning-day-empty { margin: 0; padding-block: 8px 2px; color: var(--pd-muted); }
 }

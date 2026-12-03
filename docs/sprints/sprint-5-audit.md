@@ -57,3 +57,10 @@ Le composeur AMO accepte une pièce jointe par observation, avec les formats bur
 La fiche Client reprend l’organisation en onglets de la maquette. Formations conserve ses filtres et l’équipe mobilisée. Interlocuteurs, Documents, Notes et Entreprise s’appuient sur les données du Hub. L’onglet Notes présente les observations AMO déjà rattachées aux formations du client.
 
 La recette finale locale passe avec 133 tests unitaires, 58 scénarios Playwright et les trois suites métier. La mise à niveau PWA depuis la version de production V74 a été vérifiée sur une même origine, y compris le stockage V1, le thème, la rotation du cache, les trois manifests et le rechargement hors ligne. Les rôles restent simulés. Les connecteurs et mentions nominatives sont reportés. La vérification sur iPhone physique reste à effectuer.
+
+## Correctif de fidélité après retour sur iPhone
+
+- L’en-tête et le dock mobile reprennent les proportions, les pictogrammes et la palette de la maquette. La palette Atelier est rapprochée de la référence dans les deux tons.
+- Le planning mobile place le sélecteur d’agendas, les commandes de période et les vues au-dessus des sept journées en mode Semaine. Une date ouvre le détail du jour. La gestion des conflits reste accessible après le calendrier.
+- Le cadrage AMO affiche quatre informations et les actions de fiche. Le retour est dans l’en-tête. Les panneaux Participants et Passation sont repliables. Un scénario WebKit vérifie que la date de passation reste dans la largeur de l’écran.
+- 133 tests unitaires, 59 scénarios Playwright et trois suites métier passent localement. Le contrôle automatisé de 76 paires sur 19 écrans n’a relevé aucun débordement horizontal du Hub. Les compositions restent adaptées aux données et aux parcours du Hub. Une validation visuelle complète sur iPhone physique reste ouverte.

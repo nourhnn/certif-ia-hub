@@ -198,7 +198,7 @@ function contactMarkup(f){
 function availabilityMarkup(f,r){
  const trainer=formTrainer(f),mode=calendarMode(trainer),list=slotsFor(f,r,14),from=state.scopingStartDate||localDate();
  const frozen=['confirmed','done','cancelled'].includes(r.status);
- return `${participantControls(f,r)}<div class="scope-sectionhead"><h3>Disponibilités du formateur</h3><small>Sélectionnez les créneaux à proposer au client</small></div>
+ return `<div class="scope-sectionhead"><h3>Disponibilités du formateur</h3><small>Sélectionnez les créneaux à proposer au client</small></div>
  <div class="scope-availabilitytop"><span class="scope-availability ${mode.kind}">${escapeText(mode.label)}</span>
  <label class="scope-inline">À partir du <input class="scope-date-picker" type="date" value="${escapeText(from)}" min="${localDate()}" onchange="scopingSetStartDate(this.value)" ${frozen?'disabled':''}></label>
  <label class="scope-inline">Durée <select id="scope-duration" onchange="scopingDuration(this.value)" ${frozen?'disabled':''}>${[15,30,45,60].map(n=>`<option ${r.duration===n?'selected':''} value="${n}">${n} min</option>`).join('')}</select></label></div>
@@ -247,8 +247,13 @@ function documentsMarkup(f){
 
 function historyMarkup(r){return r.history.length?`<details class="scope-history"><summary>Historique des modifications (${r.history.length})</summary>${r.history.slice(-7).reverse().map(e=>`<div>${escapeText(e.at.slice(0,16).replace('T',' '))} · ${escapeText(e.text)}</div>`).join('')}</details>`:'';}
 function summaryMarkup(f,r){const trainer=formTrainer(f),client=clientRecord(f),dates=sessionsOf(f),date=callSessionDate(f),timing=window.HubDomain.scopingTiming(dates[0],r,Date.now());
- return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status==='done'&&r.noteStatus==='validated'?'closed':r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${callSession(f)?.people??'—'}</strong></div><div><span>Jalon J-14</span><strong>${fmt(timing.dueOn)} · ${escapeText(timing.timing)}</strong></div></div><p class="item-sub">Passation AE → AMO : ${r.handoffDate?fmt(r.handoffDate):'Non renseignée'} ${timing.lateOnboarding?'· Onboarding tardif':''}</p><label class="scope-field">Date de passation <input class="field" type="date" value="${escapeText(r.handoffDate||'')}" onchange="scopingSetHandoff(this.value)"></label><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
+ return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status==='done'&&r.noteStatus==='validated'?'closed':r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${callSession(f)?.people??'—'}</strong></div><div><span>Jalon J-14</span><strong>${fmt(timing.dueOn)} · ${escapeText(timing.timing)}</strong></div></div><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
 }
+function handoffMarkup(f,r){
+ const timing=window.HubDomain.scopingTiming(sessionsOf(f)[0],r,Date.now());
+ return `<details class="scope-handoff"><summary>Passation AE → AMO${timing.lateOnboarding?' · Onboarding tardif':''}</summary><p class="item-sub">Passation AE → AMO : ${r.handoffDate?fmt(r.handoffDate):'Non renseignée'} ${timing.lateOnboarding?'· Onboarding tardif':''}</p><label class="scope-field">Date de passation <input class="field" type="date" value="${escapeText(r.handoffDate||'')}" onchange="scopingSetHandoff(this.value)"></label></details>`;
+}
+
 function scheduleMarkup(r){
  if(['confirmed','done'].includes(r.status)){
   return `<div class="scope-sectionhead"><h3>Créneau confirmé</h3><small>Choix du client</small></div>
@@ -436,13 +441,11 @@ function detailMarkup(f,r){
  const active=state.scopingDetailTab||(r.status==='done'?'notes':r.status==='confirmed'?'prep':r.status==='pending'?'follow':'plan');
  const next=r.status==='todo'?'Choisir des disponibilités du formateur':r.status==='pending'?'Appeler le client et confirmer son choix':r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
  return `<section class="scope-detail card">
- <button type="button" class="scope-back-mobile" onclick="scopingBackToList()">${scopeIcon('chevron',16)} Tous les calls</button>
  ${summaryMarkup(f,r)}
- ${active!=='plan'&&r.status==='confirmed'?participantControls(f,r):''}
  <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.status==='confirmed'?'Un seul créneau validé':r.proposals.length+' disponibilité(s) sélectionnée(s) · client à contacter'}</small></div>
  <div class="scope-v3-tabs" role="tablist" aria-label="Étapes du cadrage">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${active===key}" class="${active===key?'active':''}" onclick="scopingSetTab('${key}')">${label}</button>`).join('')}</div>
  <div class="scope-content scope-v3-content">
- ${active==='plan'?`<section>${availabilityMarkup(f,r)}</section>`:''}
+ ${active==='plan'?`<section>${availabilityMarkup(f,r)}<details class="scope-handoff" ${state.scopingParticipantsOpen?'open':''} ontoggle="state.scopingParticipantsOpen=this.open" ${eligibleParticipants(f).length?'':'hidden'}><summary>Participants et compte rendu</summary><div class="scope-participants">${participantControls(f,r)}</div></details>${handoffMarkup(f,r)}</section>`:''}
  ${active==='follow'?`<section><div class="scope-sectionhead"><h3>Contacter le client</h3><small>Étape téléphonique</small></div>
  <p class="scope-help">Appelez le client avec les créneaux sélectionnés, puis confirmez ci-dessous le seul créneau retenu.</p>
  ${contactMarkup(f)}
