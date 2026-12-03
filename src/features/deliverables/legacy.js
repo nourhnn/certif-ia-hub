@@ -425,13 +425,13 @@ function trainerDocs(){
   const sessions=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée').sort((a,b)=>b.date.localeCompare(a.date));
   const select=doc=>filter==='open'?trainerDocPending(doc):filter==='review'?['Déposé','En vérification'].includes(doc.status):
     filter==='approved'?doc.status==='Validé':true;
-  const tabs=(items,key,active)=>`<div class="tabs">${items.map(([value,label])=>`<button aria-pressed="${active===value}" class="${active===value?'selected':''}" onclick="changeTab('${key}','${value}')">${label}</button>`).join('')}</div>`;
-  const filters=tabs([['all','Tous les dossiers'],['open','À compléter'],['review','À valider'],['approved','Validés']],'trainerDocsFilter',filter);
-  const views=tabs([['folders','Par mission'],['list','Liste globale']],'trainerDocsView',listed?'list':'folders');
+  const tabs=(items,key,active,label)=>`<div class="tabs" role="group" aria-label="${label}">${items.map(([value,label])=>`<button aria-pressed="${active===value}" class="${active===value?'selected':''}" onclick="changeTab('${key}','${value}')">${label}</button>`).join('')}</div>`;
+  const filters=tabs([['all','Tous les dossiers'],['open','À compléter'],['review','À valider'],['approved','Validés']],'trainerDocsFilter',filter,'Filtrer les livrables');
+  const views=tabs([['folders','Par mission'],['list','Liste globale']],'trainerDocsView',listed?'list':'folders','Présentation des livrables');
   const unique=[...new Map(sessions.flatMap(trainerMissionDocuments).map(doc=>[doc.id||[doc.attachment?.id??doc.sessionId,doc.type,doc.trainerId].join(':'),doc])).values()];
   const content=listed?`<section class="card" aria-label="Liste globale des livrables">${unique.filter(select).map(doc=>{
     const formation=formations.find(item=>item.id===doc.formationId);
-    return `<section class="mission-documents"><p class="item-sub">${esc(formation?.title)} · échéance ${fmtDate(doc.dueDate)}${doc.dueDate&&doc.dueDate<parisToday()&&!['Validé','Non applicable','Annulé'].includes(doc.status)?' · En retard':''}</p>${trainerSessionDocumentRow(doc)}</section>`;
+    return `<section class="mission-documents"><p class="item-sub">${esc(formation?.title)} · échéance ${fmtDate(doc.dueDate)}</p>${trainerSessionDocumentRow(doc)}</section>`;
   }).join('')||'<p class="empty">Aucun livrable dans cette vue.</p>'}</section>`:
     `<div class="folder-grid">${sessions.map(s=>{
       const f=formOf(s),items=trainerMissionDocuments(s).filter(select);

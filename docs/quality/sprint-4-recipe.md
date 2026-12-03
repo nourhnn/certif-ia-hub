@@ -1,6 +1,6 @@
 # Recette Atelier V2
 
-38 contrôles réussis sur 60. 22 contrôles restent à vérifier au niveau demandé. Les résultats partiels figurent dans les preuves.
+45 contrôles réussis sur 60. 15 contrôles restent à vérifier au niveau demandé. Les résultats partiels figurent dans les preuves.
 
 | ID | Précondition et action | Attendu | Résultat | Preuve ou limite |
 | --- | --- | --- | --- | --- |
@@ -15,16 +15,16 @@
 | 09 | Parcourir les en-têtes AMO | Grammaire visuelle commune | À vérifier | Captures disponibles |
 | 10 | Parcourir les en-têtes Formateur | Grammaire visuelle commune | À vérifier | Captures disponibles |
 | 11 | Changer les données affichées | Contexte calculé | À vérifier | Couverture des titres incomplète |
-| 12 | Comparer les actions primaires | Même capsule | À vérifier | Surcharges locales |
-| 13 | Comparer les actions secondaires | Même hiérarchie | À vérifier | Surcharges locales |
+| 12 | Comparer les actions primaires | Même capsule | OK | Échantillon Chromium, actions visibles sur 15 routes à 320 et 1440 px |
+| 13 | Comparer les actions secondaires | Même hiérarchie | OK | Échantillon Chromium, actions visibles sur 15 routes à 320 et 1440 px |
 | 14 | Annuler une formation | Confirmation conservée | OK | E2E Sprint 3 |
 | 15 | Essayer une action désactivée | Aucune action | À vérifier | Catalogue disponible |
 | 16 | Répéter l’acceptation | Aucune double affectation | OK | QA Operations, staffing |
 | 17 | Examiner les formulaires | Libellés visibles | À vérifier | Inventaire exhaustif en attente |
 | 18 | Soumettre un formulaire invalide | Erreur explicite et associée | À vérifier | Exemple disponible dans le catalogue |
-| 19 | Tabuler vers un champ | Contour visible | À vérifier | Règle CSS présente |
-| 20 | Sélectionner un filtre | État sélectionné identifiable | À vérifier | Capture et test ciblés à compléter |
-| 21 | Activer les segments au clavier | Boutons utilisables | À vérifier | Test ciblé à compléter |
+| 19 | Tabuler vers un champ | Contour visible | OK | E2E focus du champ Période, Chromium et WebKit |
+| 20 | Sélectionner un filtre | État sélectionné identifiable | OK | E2E groupes Livrables, état aria-pressed |
+| 21 | Activer les segments au clavier | Boutons utilisables | OK | E2E groupes Livrables, activation par Entrée |
 | 22 | Parcourir un groupe long à 320 px | Défilement utilisable | À vérifier | Largeur de page mesurée |
 | 23 | Comparer les cartes des modules | Surfaces plates | À vérifier | Contrôle visuel à terminer |
 | 24 | Ouvrir Réglages et Plus | Couches visibles et cohérentes | À vérifier | Ouverture contrôlée, cohérence visuelle à valider |
@@ -35,8 +35,8 @@
 | 29 | Rendre Validé | Badge vert avec coche | OK | Unitaire statut |
 | 30 | Rendre En retard | Badge rouge avec glyphe de calendrier | OK | Unitaire statut |
 | 31 | Comparer Refusé et En retard | Texte et glyphes distincts | OK | Unitaire statut |
-| 32 | Afficher un livrable non validé hors délai | Deux badges visibles | À vérifier | Rendu commun implémenté |
-| 33 | Comparer le même livrable entre espaces | Même statut | À vérifier | Comparaison directe à terminer |
+| 32 | Afficher un livrable non validé hors délai | Deux badges visibles | OK | E2E livrable à corriger hors délai sur les deux moteurs |
+| 33 | Comparer le même livrable entre espaces | Même statut | OK | E2E même livrable et mêmes familles sur les routes AMO et Formateur |
 | 34 | Rendre un état inconnu | Fallback neutre et texte échappé | OK | Unitaire statut |
 | 35 | Mesurer les six familles claire et sombre | Contraste supérieur ou égal à 4,5:1 | OK | E2E badges |
 | 36 | Formater 9,2 | 9,2/10 | OK | Unitaire KPI |

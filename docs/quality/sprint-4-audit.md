@@ -11,3 +11,14 @@ Référence `6924249`, PR 22 empilée sur le Sprint 2. Les données de démonstr
 | Dashboard, Monthly et profils | Formats locaux et unités posées dans les vues | Formateurs français et chiffres tabulaires | Garder les calculs, périmètres et protections des notes. |
 | Modales, feuilles mobiles, champs | Focus initial spécifique à la recherche, transitions hétérogènes | Focus modal et retour à l’action, mouvements réduits | Tester les réaffichages pendant la saisie et les visibilités. |
 | Monthly à 768 px | Débordement connu du Sprint 3 | Défilement dans les zones de données | Contrôler que les colonnes restent consultables. |
+
+## Corrections de libellés et répétitions
+
+| Écran | Avant | Après | Risque vérifié |
+| --- | --- | --- | --- |
+| Shell AMO | Démonstration répété dans la barre et les mentions de profil | Mention portée par le contexte de démonstration existant | Aucun changement de route ou de permission |
+| Livrables Formateur | Retard visible dans le contexte en plus du badge | Retard affiché séparément du statut métier dans le groupe de badges | Test du même livrable depuis les deux espaces |
+| Fiche session | Identifiants d’affectation et de proposition dans des lignes sans action sur cet identifiant | Libellés métier et état conservés | Tests Sprint 3 de consultation et modification des sessions |
+| Cadrage et fiabilité | API à connecter et numéro de grille | Indisponibilité expliquée dans la démo, grille proposée | Actions et capacités existantes conservées |
+
+L’inspection Chromium des états initiaux de 15 routes, à 320 et 1440 px, relève un titre principal par vue, aucun bouton sans nom détecté dans le contenu principal et aucun champ sans association accessible. La vérification inclut les premiers boutons primaires et secondaires visibles lorsqu’ils sont présents. Les états ouverts et les textes incorporés aux composants historiques nécessitent une revue complémentaire.

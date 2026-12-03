@@ -242,7 +242,7 @@ function documentsMarkup(f){
  <div class="scope-ai-panel"><div class="scope-ai-heading"><div><span class="scope-ai-eyebrow">${scopeIcon("sparkles",14)} ANALYSE CROISÉE</span><h4>Synthèse IA du cadrage</h4><p>Contexte, résultats de l'audit, points de vigilance et questions pertinentes.</p></div><span class="scope-ai-chip">API à connecter</span></div>
  <div class="scope-ai-topics">${[['target','Contexte & objectifs'],['clipboard','Résultats d’audit'],['shield','Écarts & vigilance'],['help','Questions pour le call']].map(([ic,label])=>`<span><b>${scopeIcon(ic,18)}</b>${label}</span>`).join('')}</div>
  <p class="scope-ai-empty">${count<2?'La synthèse nécessite les deux livrables déposés dans le Hub.':'Les deux livrables sont identifiés. La génération sera disponible après connexion de l’API.'}</p>
- <button class="primary scope-ai-generate" disabled>${scopeIcon("sparkles",16)} Générer la synthèse · API à connecter</button><p class="scope-ai-disclaimer">Aucune synthèse fictive. Les fichiers sont ceux de la formation concernée.</p></div>`;
+ <button class="primary scope-ai-generate" disabled>${scopeIcon("sparkles",16)} Synthèse indisponible dans la démo</button><p class="scope-ai-disclaimer">Aucune synthèse fictive. Les fichiers sont ceux de la formation concernée.</p></div>`;
 }
 
 function historyMarkup(r){return r.history.length?`<details class="scope-history"><summary>Historique des modifications (${r.history.length})</summary>${r.history.slice(-7).reverse().map(e=>`<div>${escapeText(e.at.slice(0,16).replace('T',' '))} · ${escapeText(e.text)}</div>`).join('')}</details>`:'';}

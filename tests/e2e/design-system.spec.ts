@@ -108,3 +108,31 @@ test('Monthly fits 768px and leaves its data tables in the document', async ({ p
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
   }
 });
+
+test('keyboard activates the selected segment and lateness coexists with review status', async ({ page }) => {
+  await page.goto('/#/interne/home');
+  await expect(page.locator('html')).toHaveAttribute('data-hub-ready', 'true');
+  await page.evaluate(() => {
+    const key = 'certifia-hub-html-v1-demo';
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
+    const doc = saved.data.deliverables.find((item: { id: string }) => item.id === 'D3');
+    doc.title = 'Support fictif à corriger';
+    doc.status = 'À corriger';
+    doc.dueDate = '2020-01-01';
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
+  await page.goto('/#/formateur/trainer-docs');
+  await page.reload();
+  const views = page.getByRole('group', { name: 'Présentation des livrables' });
+  await expect(views.getByRole('button', { name: 'Par mission' })).toHaveAttribute('aria-pressed', 'true');
+  const list = views.getByRole('button', { name: 'Liste globale' });
+  await list.focus();
+  await list.press('Enter');
+  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  const row = page.locator('.doc-row').filter({ hasText: 'Support fictif à corriger' });
+  await expect(row.locator('.ds-status-action')).toHaveText('À corriger');
+  await expect(row.locator('.ds-status-danger')).toHaveText('En retard');
+  await page.goto('/#/interne/session-detail/101');
+  await expect(row.locator('.ds-status-action')).toHaveText('À corriger');
+  await expect(row.locator('.ds-status-danger')).toHaveText('En retard');
+});
