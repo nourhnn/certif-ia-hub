@@ -52,9 +52,15 @@ function clientDetail(){
   const sessions=db.sessions.filter(s=>fs.some(f=>f.id===s.formationId)).sort((a,b)=>a.date.localeCompare(b.date));
   const next=sessions.find(s=>s.date>=parisToday()&&!['Annulée','Réalisée'].includes(s.status));
   const trainers=assignedTrainersOfClient(c.id);
+  const links=window.HubComponents.renderProfileLinks([
+    {label:'Site web',icon:'display',href:window.HubDomain.safeDepositLink(d.website||'')||''},
+    {label:'LinkedIn',icon:'profile',href:window.HubDomain.safeDepositLink(d.linkedin||'')||''},
+    {label:'Itinéraire',icon:'pin',href:d.address?mapsUrl(d.address,d.city):''},
+  ]);
   return `<button class="ghost" onclick="go('clients')">← Annuaire clients</button>
     <section class="amo-hero client-dashboard-hero"><div class="client-fiche-identity"><span class="client-avatar" aria-hidden="true">${esc(c.name.slice(0,2).toUpperCase())}</span><div><div class="eyebrow">${esc([d.industry,d.city].filter(Boolean).join(' · '))}</div><h1 class="headline">${esc(c.name)}</h1><p>${fs.length} formation(s) · ${sessions.length} session(s) · ${trainers.length} formateur(s) mobilisé(s)</p></div></div>
       <div class="amo-next"><small>PROCHAINE SESSION</small>${next?`<strong>${esc(formOf(next).title)}</strong><span>${fmtDate(next.date)} · ${esc(next.city)}</span><button class="secondary tiny" onclick="openSession(${next.id})">Voir la session</button>`:'<strong>Aucune session programmée</strong>'}</div></section>
+    ${links}
     ${d.description?`<section class="card client-profile-description"><p lang="en">${esc(d.description)}</p></section>`:''}
     <div class="detail-grid client-dashboard">
       <section class="card">${cardTitle('Formations')}
@@ -63,6 +69,6 @@ function clientDetail(){
         ${trainers.map(t=>`<button class="line-item clickable-row" onclick="openTrainer(${t.id})">${trainerAvatar(t,36)}<span class="grow"><strong>${trainerName(t)}</strong><span class="item-sub">${esc(t.city)}</span></span><span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucun formateur affecté.</p>'}
       </section><section class="card">${cardTitle('Informations sur l’entreprise')}
         ${clientCompanyFacts(d)}
-        ${d.address?`<a class="secondary tiny client-directions" href="${esc(mapsUrl(d.address,d.city))}" target="_blank" rel="noopener noreferrer">${mobileIcon('pin',16)} Itinéraire</a>`:''}
+
       </section></div>`;
 }

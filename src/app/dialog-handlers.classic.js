@@ -22,6 +22,7 @@ function modalView(){
    'amo-notifications':inbox,
    'trainer-notifications':inbox,
    'trainer-staffing':m=>trainerStaffingPanel(m.id),
+   'trainer-observation':m=>trainerObservationPanel(m.id),
    ...Object.fromEntries(window.HubCore.staffDecisionKinds.map(kind=>[kind,staffDecision])),
    'agenda-formation':m=>agendaFormationDetails(m.id),
    availability:calendarEventModal,

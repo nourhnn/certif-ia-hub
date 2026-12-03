@@ -189,3 +189,23 @@ test('search groups permitted results after switching roles', async ({ page }) =
   await input.fill('cadrage');
   await expect(search.getByRole('button', { name: 'Call de cadrage' })).toBeVisible();
 });
+
+test('AMO observations persist with a private follow-up', async ({ page }) => {
+  await page.goto('/#/interne/trainer-detail/1');
+  await page.getByRole('button', { name: 'Gestion interne' }).click();
+  await page.getByRole('button', { name: 'Nouvelle observation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nouvelle observation' });
+  await dialog.getByLabel('Observation', { exact: true }).fill('Observation AMO de recette locale.');
+  await dialog.getByLabel('Action de suivi').fill('Revoir la préparation');
+  await dialog.getByLabel('Échéance du suivi').fill('2099-12-03');
+  await dialog.getByRole('button', { name: 'Enregistrer l’observation' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Gestion interne' }).click();
+  await expect(page.getByText('Observation AMO de recette locale.')).toBeVisible();
+  await page.getByRole('button', { name: 'Terminer le suivi' }).click();
+  await expect(page.getByText('Suivi terminé', { exact: true })).toBeVisible();
+  await page.goto('/#/formateur/trainer-profile');
+  await expect(page.getByText('Observation AMO de recette locale.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Nouvelle observation' })).toHaveCount(0);
+});

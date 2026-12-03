@@ -477,3 +477,30 @@
   border-bottom-color: var(--pd-accent, var(--purple));
   color: var(--pd-accent, var(--purple));
 }
+
+.profile-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 12px;
+}
+.profile-quick-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--pd-accent, var(--purple));
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .profile-quick-links { justify-content: center; }
+  .profile-quick-links a { flex-direction: column; min-width: 54px; font-size: 11px; }
+  .profile-quick-links a span {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--pd-accent-soft, var(--bg));
+  }
+}

@@ -17,6 +17,7 @@ export function setDialog(state: DialogHost, dialog: DialogState | null): void {
 }
 
 const dialogLabels: Readonly<Record<string, string>> = {
+  'trainer-observation': 'Nouvelle observation',
   'trainer-notifications': 'Centre de notifications',
   'amo-notifications': 'Centre de notifications',
   'prepare-proposal': 'Préparer une proposition',

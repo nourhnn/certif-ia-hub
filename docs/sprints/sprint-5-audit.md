@@ -26,3 +26,9 @@ Les rôles du Hub sont simulés. Les tests navigateur couvrent Chromium laptop e
 - Les onglets de la fiche Formateur défilent horizontalement et la sélection est soulignée. La recherche permet de parcourir les résultats avec les flèches et de revenir au champ.
 - Le dépôt présente dès l'ouverture les champs et les formats correspondant au premier mode autorisé. La note obligatoire par défaut et les validations du Sprint 3 restent en vigueur. Les exceptions par type restent à arbitrer.
 - Recette locale réussie. 131 tests Vitest, 51 scénarios Playwright et les suites Operations, AMO et Staffing passent. Le scénario hors connexion est réservé à Chromium.
+
+## Troisième livraison
+
+- Les fiches Formateur et Client donnent accès aux coordonnées et liens renseignés. Les actions affichent des cibles circulaires sur mobile.
+- L’AMO dispose d’un composeur dédié aux observations, en dialogue sur laptop et plein écran sur mobile. Une observation peut être liée à une formation du formateur et porter un suivi interne avec échéance, qui se termine depuis l’historique de la fiche. Les cartons et bonus conservent leur parcours. Les mentions, pièces jointes et intégrations à un gestionnaire de tâches restent à traiter.
+- Recette locale réussie. 131 tests Vitest, 53 scénarios Playwright et les suites Operations, AMO et Staffing passent. Le nouveau scénario contrôle la persistance, la clôture du suivi et l’absence de l’observation sur le portail Formateur. Le contrôle se fait sur des rôles simulés.

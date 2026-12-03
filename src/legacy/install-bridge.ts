@@ -1,3 +1,4 @@
+import { renderProfileLinks } from '../components/profile-links';
 import { afterDialogRender, beforeDialogRender } from '../components/dialog-focus';
 import * as deadlines from '../domain/deadlines';
 import * as deliverableWorkflow from '../domain/deliverable-workflow';
@@ -59,6 +60,7 @@ export function installClassicBridge(target: Window): void {
     HubMigrations: migrations,
     HubComponents: Object.freeze({
       ...components,
+      renderProfileLinks,
       ...icons,
       ...navigationComponents,
       ...shell,

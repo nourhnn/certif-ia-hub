@@ -51,6 +51,11 @@ function selectTrainerForStaff(id){if(state.role==='amo')openModal('trainer-staf
 function trainerDetail(){
  if(state.role==='formateur')return '<div class="empty">Accès réservé à l’équipe interne.</div>';
  const t=trainerById(state.selectedTrainer)||trainers[0],x=trainerProfileField(t.id),aa=db.assignments.filter(a=>a.trainerId===t.id),tab=state.trainerDetailTab||'overview';
+ const links=window.HubComponents.renderProfileLinks([
+   {label:'E-mail',icon:'mail',href:t.email?'mailto:'+t.email:''},
+   {label:'Appeler',icon:'phone',href:'tel:'+String(t.phone||x.phone||'').replace(/[^+0-9]/g,'')},
+   {label:'LinkedIn',icon:'profile',href:window.HubDomain.safeDepositLink(t.linkedin||x.linkedin||'')||''},
+ ]);
  const tabs=[['overview','Présentation interne'],['client-presentation','Présentation client'],['career','Expertises'],['missions','Missions'],['performance','Performances'],['internal','Gestion interne'],['agenda','Disponibilités']];
  let content='';
  if(tab==='overview')content=`<section class="ops-profile-section"><h2>Présentation</h2><p>${esc(db.profiles?.[t.id]?.bio||'Biographie non renseignée.')}</p></section><div class="info-grid">${[['Activité',x.activity],['Classement',t.rating],['Spécialité',x.domain],['LLM',x.llm.join(', ')||'Inconnu'],['Localisation',t.city],['TJM TTC',money(t.rate)],['Missions fictives',t.missions],['NPS /10',trainerNps(t.id)],['Satisfaction /5',trainerSatisfaction(t.id)]].map(([k,v])=>`<div class="info"><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join('')}<div class="info"><small>E-mail</small>${safeContact(t.email,'email')}</div><div class="info"><small>Téléphone</small>${safeContact(t.phone||x.phone,'phone')}</div><div class="info"><small>LinkedIn</small>${linkSafe(t.linkedin||x.linkedin,'Ouvrir le profil')}</div></div><p class="footnote">Contacts fictifs ou absents : à synchroniser avec la base Notion autorisée, sans inventer de numéro ni de profil LinkedIn.</p>`;
@@ -63,6 +68,7 @@ function trainerDetail(){
  return `<button class="ghost" onclick="go('${state.trainerFromStaff?'staffing':'trainers'}')">← ${state.trainerFromStaff?'Retour au staffing':'Retour à l’annuaire'}</button>
  <article class="card profile-fiche ops-profile ${trainerCardClass(t)}"><div class="trainer-top fiche-hero">${trainerAvatar(t,70)}<div><h1 class="headline" style="font-size:28px;margin:0">${esc(t.name)}</h1>
  <div class="trainer-meta">${esc(t.city)} · ${esc(t.rating)}</div></div><div class="grow"></div>${availabilityBadge(t)}${trainerReviewButtons(t)}</div>
+ ${links}
  <div class="ops-actions ops-profile-actions"><button class="primary tiny" onclick="selectTrainerForStaff(${t.id})">Proposer une mission</button>
  <button class="secondary tiny" onclick="changeTab('trainerDetailTab','agenda')">Voir les disponibilités</button></div>
  <div class="ops-tabs ops-profile-tabs" role="group" aria-label="Sections de la fiche">${tabs.map(([key,label])=>`<button aria-pressed="${key===tab}" onclick="changeTab('trainerDetailTab','${key}')">${label}</button>`).join('')}</div>

@@ -21,6 +21,7 @@ const internalKinds = [
   'agenda-conflicts',
   'amo-notifications',
   'trainer-staffing',
+  'trainer-observation',
   'agenda-formation',
   'folder',
   'review',

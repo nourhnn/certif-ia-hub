@@ -843,3 +843,17 @@ html[data-hub-appearance] :is(.primary,.mobile-dock-item.is-active .mobile-dock-
   }
   .modal:has(.hub-search-panel)::before { display: none; }
 }
+
+.trainer-observation label { display: grid; gap: 5px; }
+.trainer-observation textarea { resize: vertical; }
+.trainer-observation fieldset { display: grid; gap: 10px; min-width: 0; border: 1px solid var(--border); }
+@media (max-width: 640px) {
+  .modal:has(.trainer-observation) {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0 !important;
+    padding-top: calc(24px + env(safe-area-inset-top, 0px)) !important;
+    animation: none;
+  }
+  .modal:has(.trainer-observation)::before { display: none; }
+}
