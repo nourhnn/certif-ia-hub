@@ -319,3 +319,22 @@ test('staffing shows the selected session before its suggested trainers', async 
   await panel.getByRole('button', { name: 'Voir la fiche session' }).click();
   await expect(page).toHaveURL(/session-detail/);
 });
+
+test('mobile sheets dismiss using the grip and restore focus', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('mobile'), 'Mobile layout only');
+  await page.goto('/#/interne/home');
+  const opener = page.getByRole('button', { name: 'Réglages' }).filter({ visible: true }).first();
+  await opener.focus();
+  await opener.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Réglages' });
+  const grip = await dialog.locator('.dialog-grip').boundingBox();
+  expect(grip).not.toBeNull();
+  const x = grip!.x + grip!.width / 2;
+  const y = grip!.y + grip!.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 100, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});

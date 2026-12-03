@@ -85,3 +85,7 @@ Le Monthly reprend les quatre indicateurs du prototype et les barres hebdomadair
 ## Staffing assisté
 
 Les sessions à staffer apparaissent en lignes datées. La session sélectionnée présente le titre, le client, le jour, les horaires et le lieu en tête du panneau de comparaison. Le lien vers la session est visible au même niveau. Les candidats et les filtres apparaissent en dessous. Les tests de navigation, de préparation des propositions, de remplacement et de confidentialité passent avec la nouvelle composition. 133 tests unitaires, 66 scénarios Playwright et les trois suites métier passent localement.
+
+## Comportement des modales
+
+Les panneaux ordinaires sont centrés sur laptop et s’ouvrent depuis le bas sur mobile. La poignée mobile suit le geste et la fermeture ramène le focus au contrôle d’ouverture. Le composeur AMO reprend le bandeau Annuler, titre et Enregistrer ainsi que le plein écran mobile. Les pièces jointes, le suivi et les règles de visibilité de l’observation sont conservés. 133 tests unitaires, 67 scénarios Playwright et les trois suites métier passent localement. La fermeture par geste est vérifiée dans WebKit mobile émulé.

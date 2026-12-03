@@ -33,5 +33,10 @@ const dialogLabels: Readonly<Record<string, string>> = {
 
 export function renderDialog(kind: string, content: string, operational: boolean): string {
   const label = Object.hasOwn(dialogLabels, kind) ? dialogLabels[kind] : 'Détail';
-  return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${operational ? 'ops-modal' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}"><button class="modal-close" aria-label="Fermer" onclick="closeModal()">×</button>${content}</div></div>`;
+  const composer = kind === 'trainer-observation';
+  const fullScreen = composer || kind === 'hub-search';
+  const size = fullScreen ? 'dialog-full' : 'dialog-sheet';
+  const close = composer ? '' : '<button type="button" class="modal-close" aria-label="Fermer" onclick="closeModal()">Fermer</button>';
+  const handle = fullScreen ? '' : '<div class="dialog-grip" aria-hidden="true"></div>';
+  return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${operational ? 'ops-modal' : ''} ${size}${composer ? ' dialog-composer' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">${handle}${close}${content}</div></div>`;
 }

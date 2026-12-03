@@ -9,8 +9,15 @@ function trainerObservationPanel(id){
  const trainer=trainers.find(t=>t.id===id);
  if(state.role!=='amo'||!trainer)return '';
  const related=trainerObservationFormations(id);
- return modalBox('Nouvelle observation',esc(trainer.name),`
+ return `
    <form class="stack trainer-observation" onsubmit="event.preventDefault();submitInternalReview(${id},this)">
+     <header class="observation-toolbar">
+       <button class="secondary tiny" type="button" onclick="closeModal()">Annuler</button>
+       <h2>Nouvelle observation</h2>
+       <button class="primary tiny" type="submit">Enregistrer l’observation</button>
+     </header>
+     <div class="observation-editor">
+     <p class="item-sub">Associée à ${esc(trainer.name)}</p>
      <label>Observation<textarea class="field" name="observation" rows="5" required minlength="10" maxlength="2000"></textarea></label>
      ${related.length?`<label>Formation associée<select class="field" name="formation">
        <option value="">Aucune formation</option>${related.map(f=>`<option value="${esc(f.id)}">${esc(clientOf(f).name+' · '+f.title)}</option>`).join('')}
@@ -25,9 +32,8 @@ function trainerObservationPanel(id){
        <label>Échéance du suivi<input class="field" name="dueDate" type="date" min="${parisToday()}"></label>
      </fieldset>
      <p class="item-sub">Visible uniquement dans l’espace AMO de cette démonstration.</p>
-     <div class="modal-actions"><button class="secondary" type="button" onclick="closeModal()">Annuler</button>
-       <button class="primary" type="submit">Enregistrer l’observation</button></div>
-   </form>`);
+     </div>
+   </form>`;
 }
 
 function insertObservationMention(form){
