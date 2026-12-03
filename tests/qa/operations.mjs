@@ -372,7 +372,7 @@ try {
     await run('Fiche Formateur · données professionnelles et confidentialité', async page=>{
       await page.goto(url+'#/interne/trainers');
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
-      await button(page,'Voir la fiche').first().click();
+      await page.locator('.directory-row').filter({hasText:'Laurent Morel'}).click();
       await button(page,'Expertises').click();
       await page.getByText('LLM et outils maîtrisés',{exact:true}).waitFor();
       await button(page,'Performances').click();
@@ -413,7 +413,7 @@ try {
       await button(page,'Modifier mon profil').click();
       await page.getByLabel('Préférences de déplacement',{exact:true}).fill('Paris et visio');
       await button(page,'Enregistrer').click();
-      await page.getByText('Paris et visio',{exact:true}).waitFor();
+      await page.locator('.fiche-facts').getByText('Paris et visio',{exact:true}).waitFor();
     });
   }
 
@@ -442,7 +442,7 @@ try {
       await capture('fiche-formateur');
       await page.goto(url+'#/formateur/trainer-profile');
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
-      await page.getByRole('heading',{name:'Mon profil',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'Mon profil.',exact:true}).waitFor();
       await capture('profil-formateur');
     },{width,height});
   }

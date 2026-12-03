@@ -70,3 +70,10 @@ La recette finale locale passe avec 133 tests unitaires, 58 scénarios Playwrigh
 Les deux fiches partagent une carte d’identité suivie des onglets et de leur contenu. Les actions utilisent des cibles circulaires. Sur mobile, l’identité est centrée et le nom figure dans l’en-tête du Hub. La fiche Formateur présente le NPS, la note de formation, les missions réalisées, la présentation et les coordonnées. Côté Client, les sessions datées sont réparties en deux groupes. Les dossiers et l’équipe mobilisée restent accessibles. Le lien direct d’une fiche Client conserve l’identifiant au rechargement.
 
 Les deux fiches ont été comparées à la maquette à 390 et 1440 px, en clair et sombre. Le contrôle automatisé couvre 76 paires sur 19 écrans et ne relève aucun débordement horizontal de la page. 133 tests unitaires, 61 scénarios Playwright et trois suites métier passent localement.
+
+## Alignement des annuaires et du profil Formateur
+
+- Les annuaires mobiles reprennent les listes par initiale, les lignes compactes et l’ouverture de la fiche en une action. Les filtres et les vues desktop restent accessibles.
+- La fiche Formateur sépare les notes AMO dans un onglet. Le profil du portail Formateur reprend la structure de la maquette avec l’identité, les coordonnées, la présentation et les expertises à gauche, puis les indicateurs et les évaluations communicables à droite. Les droits d’affichage et les actions d’édition restent ceux du Hub.
+- Le cadre général adopte la largeur de sidebar, le fond du bandeau desktop, les marges et les titres colorés du prototype.
+- 133 tests unitaires, 62 scénarios Playwright et les trois suites métier passent localement. Le contrôle automatisé couvre 76 paires sur 19 écrans, sans débordement horizontal constaté. Le contrôle de géométrie ne vaut pas validation visuelle exhaustive. Les compositions propres au Staffing et au Monthly, les variantes de modales et les états secondaires restent à valider contre le prototype.

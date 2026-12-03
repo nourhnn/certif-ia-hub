@@ -584,3 +584,31 @@
   .fiche-sheet .fiche-metrics { gap: 5px; }
   .fiche-sheet .fiche-metrics .metric { padding: 9px 5px; overflow-wrap: anywhere; }
 }
+
+.directory-letter h2 { margin: 0; padding: 8px 4px; font-size: 12px; color: var(--pd-muted); }
+.directory-rows { overflow: hidden; border: 1px solid var(--pd-line); border-radius: 14px; }
+.directory-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 0 14px;
+  text-align: left;
+  border: 0;
+  background: var(--pd-panel);
+  color: var(--pd-ink);
+}
+.directory-row :is(.trainer-photo, .client-avatar) { flex-shrink: 0; }
+.directory-copy { flex: 1; align-self: stretch; min-width: 0; display: grid; align-content: center; padding: 9px 0; border-bottom: 1px solid var(--pd-line); }
+.directory-copy strong { font-size: 15px; font-weight: 600; }
+.directory-copy small { color: var(--pd-muted); }
+.directory-row:last-child .directory-copy { border-bottom: 0; }
+.directory-row:focus-visible { outline-offset: -3px !important; }
+.fiche-notes-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
+
+.trainer-profile-toolbar { margin-bottom: 14px; display: flex; justify-content: flex-end; }
+.trainer-profile-layout { align-items: start; gap: 14px; }
+.trainer-profile-layout .fiche-sheet-identity h2 { margin: 0 0 3px; font-size: 24px; }
+.trainer-profile-layout .fiche-sheet-body .section-title { margin-top: 16px; }
+.trainer-profile-layout .fiche-sheet-body > .card-head + .fiche-facts { margin-top: 6px; }

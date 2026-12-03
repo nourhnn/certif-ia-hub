@@ -55,9 +55,11 @@ function trainerProfile(){
   const t=trainerById(state.trainerId);
   const p=db.profiles?.[t.id]||{};
   const field=(label,name,value,type='text',required=false)=>`<label>${label}<input class="field" name="${name}" type="${type}" autocomplete="${({name:'name',city:'address-level2',email:'email',phone:'tel',linkedin:'url'})[name]||'off'}" value="${esc(value)}" ${required?'required':''}></label>`;
-  const detail=(label,value)=>`<div class="info"><small>${label}</small><strong>${esc(value||'—')}</strong></div>`;
-  return `<h1 class="headline">${state.profileEdit?'Modifier mon profil':'Mon profil'}</h1><div class="card profile-intro profile-edit-hero ops-profile-header">${trainerAvatar(t,64)}<div><strong>${trainerName(t)}</strong><div class="item-sub">${esc(t.city)}</div></div>
-    ${state.profileEdit?'':`<button class="primary tiny" onclick="changeTab('profileEdit',true)">Modifier mon profil</button>`}</div>
+  const detail=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value??'Non renseigné')}</dd></div>`;
+  const identity=`<header class="fiche-sheet-header"><div class="fiche-sheet-identity">${trainerAvatar(t,84)}
+    <div><h2>${esc(t.name)}</h2><p>${esc(t.city)}</p></div></div></header>`;
+  return `${intro(state.profileEdit?'Modifier mon profil':'Mon <em>profil.</em>','Les informations utiles à vos missions et à votre présentation client.','PORTAIL FORMATEUR')}
+    ${state.profileEdit?'':`<div class="trainer-profile-toolbar"><button class="primary tiny" onclick="changeTab('profileEdit',true)">Modifier mon profil</button></div>`}
     ${state.profileEdit?`<form class="profile-grid profile-editor ops-trainer-profile" onsubmit="event.preventDefault();saveTrainerProfile(this)">
       <section class="card">${cardTitle('Identité et coordonnées','Les informations utilisées pour vos missions.')}<div class="form-grid">
       ${field('Nom complet','name',t.name,'text',true)}${field('Ville','city',t.city,'text',true)}${field('Adresse e-mail','email',t.email,'email',true)}${field('Téléphone','phone',p.phone,'tel')}</div><div class="profile-picture-editor"><div class="profile-picture-preview" aria-hidden="true">${trainerAvatar(t,54)}</div><div><strong>Photo de profil</strong><p class="item-sub">Choisissez une image JPG, PNG ou WebP sur votre appareil.</p></div></div>
@@ -66,11 +68,29 @@ function trainerProfile(){
       ${field('Expertises déclarées (séparées par des virgules)','skills',t.skills.join(', '))}${field('LinkedIn','linkedin',p.linkedin,'url')}${field('Formations','education',p.education)}${field('Projets','projects',p.projects)}${field('Préférences de déplacement','mobility',p.mobility)}
       <label class="profile-wide">Présentation<textarea class="field" name="bio" rows="4">${esc(p.bio)}</textarea></label></div></section>
       <div class="profile-actions"><button type="button" class="secondary" onclick="changeTab('profileEdit',false)">Annuler</button><button class="primary">Enregistrer</button></div>
-    </form>`:`<div class="profile-grid ops-trainer-profile"><section class="card">${cardTitle('Coordonnées')}<div class="info-grid"><div class="info"><small>E-mail</small>${safeContact(t.email,'email')}</div><div class="info"><small>Téléphone</small>${safeContact(p.phone,'phone')}</div>${detail('Ville',t.city)}<div class="info"><small>LinkedIn</small>${linkSafe(p.linkedin,'Ouvrir le profil')}</div></div></section>
-      <section class="card">${cardTitle('Expérience et expertises')}<div class="profile-columns">${[...professionalFacts(t,trainerProfileField(t.id)),['Présentation',p.bio]].map(([label,value])=>professionalFactCard(label,value)).join('')}</div></section>
-      <section class="card">${cardTitle('Mes indicateurs')}${detail('Ponctualité documentaire',personalPunctuality(t.id))}${detail('Gains estimés · journées réalisées',gainsEstimate(t)===null?'Non renseignés':money(gainsEstimate(t)))}${communicableMissionRatings(t.id)}</section>
+    </form>`:`<div class="profile-grid ops-trainer-profile trainer-profile-layout">
+      <section class="card fiche-sheet">${identity}<div class="fiche-sheet-body">
+        ${cardTitle('Coordonnées')}<dl class="fiche-facts">
+          <div><dt>Téléphone</dt><dd>${safeContact(p.phone,'phone')}</dd></div>
+          <div><dt>E-mail</dt><dd>${safeContact(t.email,'email')}</dd></div>
+          ${detail('Ville',t.city)}${detail('Préférences de déplacement',p.mobility)}
+          <div><dt>LinkedIn</dt><dd>${linkSafe(p.linkedin,'Ouvrir le profil')}</dd></div>
+        </dl>
+        <h3 class="section-title">Présentation</h3><p>${esc(p.bio||'Présentation à compléter.')}</p>
+        <h3 class="section-title">Expertises et LLM</h3><div class="tags">${[...new Set([...t.skills,...trainerProfileField(t.id).llm])].map(skill=>`<span class="tag">${esc(skill)}</span>`).join('')}</div>
+        <details class="fiche-sheet-more"><summary>Expérience et expertises détaillées</summary><div class="profile-columns">${professionalFacts(t,trainerProfileField(t.id)).map(([label,value])=>professionalFactCard(label,value)).join('')}</div></details>
+      </div></section>
+      <div class="stack"><section class="card">${cardTitle('Mes indicateurs')}<dl class="fiche-facts">
+        ${detail('NPS',personalNps(t.id))}
+        ${detail('Note de formation',window.HubComponents.formatKpi(trainerFormationRating(t.id,true),5))}
+        ${detail('Missions réalisées',completedTrainerMissionCount(t.id))}
+        ${detail('Ponctualité documentaire',personalPunctuality(t.id))}
+        ${detail('Gains estimés · journées réalisées',gainsEstimate(t)===null?'Non renseignés':money(gainsEstimate(t)))}
+      </dl></section>
+      <section class="card">${communicableMissionRatings(t.id)}</section>
       <section class="card ops-demo-role">${cardTitle('Profil de démonstration')}<label for="ops-return-amo">Changer d’espace</label>
-      <select class="field" id="ops-return-amo" onchange="setRole(this.value)"><option value="trainer-${t.id}">Espace Formateur</option><option value="amo">Espace AMO</option></select></section></div>`}`;
+      <select class="field" id="ops-return-amo" onchange="setRole(this.value)"><option value="trainer-${t.id}">Espace Formateur</option><option value="amo">Espace AMO</option></select></section></div></div>`}`;
+
 }
 
 function missionAuditDisplay(s){let d=db.deliverables.find(d=>d.sessionId===s.id&&docCategory(d)==='AUDIT'&&(state.role==='amo'||trainerCanReadDocument(d)));let ready=!!d?.versions?.length;return `<div class="info"><small>Audit client</small><strong>${ready?'Reçu — démo':'En attente'}</strong><p class="item-sub">${ready?'Audit référencé dans le dossier : accès réel au document après connexion Drive.':'L’audit n’a pas encore été reçu pour cette mission.'}</p></div>`;}

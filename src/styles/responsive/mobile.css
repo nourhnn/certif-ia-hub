@@ -198,3 +198,6 @@
   :root[data-proposal][data-hub-tone] .fiche-sheet .fiche-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :root[data-proposal][data-hub-tone] .fiche-sheet .fiche-metrics .metric strong { font-size: 19px; }
 }
+
+:root[data-proposal][data-hub-tone] .main .headline .ds-page-icon { display: none; }
+:root[data-proposal][data-hub-tone] .main .headline em { color: var(--pd-accent); font-style: normal; }

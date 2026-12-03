@@ -288,3 +288,14 @@ test('trainer and client fiches share the identity, tabs and content layout', as
   await page.reload();
   await expect(page.locator('.fiche-sheet-header h1')).toHaveText('Studio Nova');
 });
+
+test('mobile directories open client and trainer fiches from alphabetical contact lists', async ({ page }, testInfo) => {
+  test.skip(!testInfo.project.name.includes('mobile'), 'Mobile layout only');
+  for (const [route, name] of [['trainers', 'Laurent Morel'], ['clients', 'Groupe Atlas']]) {
+    await page.goto('/#/interne/' + route);
+    const directory = page.locator('.directory-index');
+    await expect(directory.locator('.directory-letter').first()).toBeVisible();
+    await directory.getByRole('button', { name: new RegExp(name) }).click();
+    await expect(page.locator('.fiche-sheet-header h1')).toHaveText(name);
+  }
+});

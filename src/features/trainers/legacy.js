@@ -44,7 +44,10 @@ function trainersPage(){
    ${filtersBar('Nom, compétence, ville…',[['all','Tous les profils'],['available','Disponibles déclarés'],['unknown','Disponibilité inconnue'],['Paris','Paris'],['Lyon','Lyon'],['Bordeaux','Bordeaux'],['Marseille','Marseille']])}
    <div class="toolbar"><div class="group"><button class="${state.trainerView==='cards'?'primary':'secondary'} tiny" onclick="changeTab('trainerView','cards')">${mobileIcon('grid',16)} Cartes</button>
    <button class="${state.trainerView==='table'?'primary':'secondary'} tiny" onclick="changeTab('trainerView','table')">${mobileIcon('list',16)} Tableau</button></div></div>
-   ${!rows.length?'<p class="empty">Aucun formateur trouvé.</p>':`<div class="cia-mobile-only"><div class="trainer-grid">${rows.map(card).join('')}</div></div><div class="cia-desktop-only">${state.trainerView==='cards'?`<div class="trainer-grid">${rows.map(card).join('')}</div>`:table}</div>`}`;
+   ${!rows.length?'<p class="empty">Aucun formateur trouvé.</p>':`<div class="cia-mobile-only">${window.HubComponents.renderDirectoryList(rows.map(t=>({
+     name:t.name,detail:[trainerProfileField(t.id).domain,t.city].filter(Boolean).join(' · '),
+     action:`openTrainer(${t.id})`,avatarHtml:trainerAvatar(t,42),
+   })))}</div><div class="cia-desktop-only">${state.trainerView==='cards'?`<div class="trainer-grid">${rows.map(card).join('')}</div>`:table}</div>`}`;
 }
 
 function selectTrainerForStaff(id){if(state.role==='amo')openModal('trainer-staffing',id)}
@@ -56,7 +59,8 @@ function trainerDetail(){
    {label:'Appeler',icon:'phone',href:'tel:'+String(t.phone||x.phone||'').replace(/[^+0-9]/g,'')},
    {label:'LinkedIn',icon:'profile',href:window.HubDomain.safeDepositLink(t.linkedin||x.linkedin||'')||''},
  ]);
- const tabs=[['overview','Profil'],['missions','Missions'],['performance','Performances'],['agenda','Disponibilités'],['internal','Gestion interne'],['client-presentation','Présentation client'],['career','Expertises']];
+ const observations=db.internalReviews.filter(record=>record.trainerId===t.id&&record.kind==='observation').reverse();
+ const tabs=[['overview','Profil'],['missions','Missions'],['performance','Performances'],['agenda','Disponibilités'],['internal','Gestion interne'],['notes',observations.length?`Notes (${observations.length})`:'Notes'],['client-presentation','Présentation client'],['career','Expertises']];
  let content='';
  if(tab==='overview')content=`<div class="cards fiche-metrics">
    ${metric('NPS',trainerNps(t.id),'sur 10')}${metric('Note de formation',trainerSatisfaction(t.id),'sur 5')}${metric('Missions',completedTrainerMissionCount(t.id),'réalisées')}
@@ -76,6 +80,9 @@ function trainerDetail(){
  else if(tab==='missions')content=`<h3 class="section-title">Historique des missions</h3>${aa.slice().sort((a,b)=>(sessionById(b.sessionId)?.date||'').localeCompare(sessionById(a.sessionId)?.date||'')).map(a=>{let s=sessionById(a.sessionId),r=missionRatings[a.id];if(!s)return '';return `<div class="line-item"><div class="grow"><strong>${esc(clientOf(formOf(s)).name)} · ${esc(formOf(s).title)}</strong><div class="item-sub">${fmtDate(s.date)} · ${esc(s.city)}</div></div>${badge(a.status)} ${badge(r?.score!=null?r.score+'/10 · démo':'Non évaluée')}<button class="ghost" onclick="openSession(${s.id})">Détail ↗</button></div>`}).join('')||'<div class="empty">Aucune mission.</div>'}`;
  else if(tab==='performance')content=`<div class="cards">${metric('NPS moyen',trainerNps(t.id),'Sur 10')}${metric('Satisfaction',trainerSatisfaction(t.id),'Sur 5')}${metric('Missions réalisées',completedTrainerMissionCount(t.id),'Dans l’historique local')}${metric('TJM TTC',money(t.rate),'Par jour')}</div><p class="item-sub">Réponse aux propositions · ${esc(responseRate(t))}</p>${reliabilityCard(t)}`;
  else if(tab==='internal')content=internalReviewsCard(t);
+ else if(tab==='notes')content=`<section class="ops-profile-section"><header class="fiche-notes-header">
+   <h2>Notes internes</h2><button class="primary tiny" onclick="openModal('trainer-observation',${t.id})">Nouvelle observation</button></header>
+   <div class="stack">${observations.map(internalReviewEntry).join('')||'<p class="empty">Aucune observation enregistrée.</p>'}</div></section>`;
  else content=trainerOperationalAvailability(t);
  return `<button class="ghost fiche-back" onclick="go('${state.trainerFromStaff?'staffing':'trainers'}')">← ${state.trainerFromStaff?'Retour au staffing':'Retour à l’annuaire'}</button>
  <article class="card profile-fiche ops-profile fiche-sheet ${trainerCardClass(t)}">

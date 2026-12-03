@@ -1,3 +1,4 @@
+import { renderDirectoryList } from '../components/directory-list';
 import { renderProfileLinks } from '../components/profile-links';
 import { afterDialogRender, beforeDialogRender } from '../components/dialog-focus';
 import * as deadlines from '../domain/deadlines';
@@ -61,6 +62,7 @@ export function installClassicBridge(target: Window): void {
     HubComponents: Object.freeze({
       ...components,
       renderProfileLinks,
+      renderDirectoryList,
       ...icons,
       ...navigationComponents,
       ...shell,
