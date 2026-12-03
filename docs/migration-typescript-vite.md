@@ -129,3 +129,7 @@ Validation des cinq mappers normalisés : projection explicite, dates strictes, 
 ## Extraction des métriques formateur
 
 CI 47001858942 (b2b0f1b) : 5 jobs réussis. Extraction dans domain/trainer-metrics.ts de la compatibilité, fiabilité illustrative, progression documentaire et taux de réponse ; mêmes poids, arrondis, filtres et valeurs inconnues, accès aux données et rendu toujours dans le pont historique. Cinq nouveaux tests (83 attendus). Le score de fiabilité reste illustratif et non validé métier. Aucun changement de production.
+
+## Composants de navigation
+
+Extraction des 28 glyphes SVG effectifs dans components/icons.ts (le dernier glyphe close historique est conservé), des règles de retour et des onglets de base dans components/navigation.ts. Les extensions mobile V3 restent actives ; rendu et handlers classiques restent en place. Cinq nouveaux tests (88 attendus), CI requise. Protection ajoutée contre les clés héritées et dimensions SVG invalides.
