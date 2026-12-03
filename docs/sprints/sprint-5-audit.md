@@ -1,0 +1,14 @@
+# Sprint 5 · Audit et première livraison UX/UI
+
+Référence technique `0b9777709d2f25a396bc4adbeda9553b0597825b`. La PR #23 porte le Sprint 4. La branche du Sprint 5 part de ce commit. Références de conception [Notion](https://app.notion.com/p/42ac6d0eb96e8102b6dde3f174378479) et `maquette-hub-certifia.html`.
+
+| Décisions | Écart constaté et résultat de la première livraison | Suite |
+| --- | --- | --- |
+| 1–3 | Les composants Atelier restent en place. La sidebar s'adapte déjà au thème. Le dock AMO suit l'ordre de la maquette avec Staffing en accès direct et Livrables dans Plus. Le dock Formateur donne accès à Missions et Livrables. À faire et Profil restent accessibles. | Comparer les en-têtes et dispositions de chaque écran. |
+| 4–8 | Le Monthly garde ses indicateurs et signale une période vide. Les actions principales restent en capsule et les outils de gestion utilisent un rayon modéré. Les cartes de prochaine session et prochaine mission sont déjà présentes. | Revue des onglets, des cartes et des KPI mobiles. Inter reste à intégrer sur laptop. |
+| 9–11 | Le planning AMO propose des filtres repliables avec cinq agendas formateur au maximum. Semaine et Jour affichent des rangées horaires sur laptop et une liste chronologique sur mobile. Les sessions restent ouvrables. Une déclaration partielle indique les intervalles non couverts. Le détail de compatibilité et le contrôle humain de l'envoi existaient déjà. | Représenter les chevauchements et durées par couloir. Vérifier les pauses et la couverture issue du calendrier connecté. Le dernier critère du barème existant utilise l'historique de missions. Le remplacer par la satisfaction requiert une règle pour les données absentes. |
+| 12–14 | La matrice AMO et les dossiers mobiles utilisent les mêmes livrables. Le cadrage Formateur simplifie le passage de la liste à la fiche et au dépôt. L'AMO dispose déjà des quatre étapes consultables. Le Formateur peut regrouper ses livrables par client et filtrer les dépôts à traiter. | Consolider les exceptions de dépôt. |
+| 15–16 | Les fiches restent distinctes et les observations internes sont réservées au rôle AMO. Le stockage des observations ne prend pas en charge les mentions ni les tâches liées. | Harmoniser les fiches et définir le stockage et les permissions du composeur. |
+| 17–18 | Le centre distingue les notifications à suivre des informations. Les mécanismes de suppression et d'annulation sont réutilisés. La recherche regroupe les résultats et s'affiche en plein écran sur mobile. Les requêtes repartent du catalogue propre au rôle et les derniers résultats sont revalidés. | Étendre la recette des permissions et de la navigation clavier. |
+
+Les rôles du Hub sont simulés. Les tests navigateur couvrent Chromium laptop et WebKit mobile émulé. Une recette sur iPhone physique reste nécessaire.
