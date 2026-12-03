@@ -1,10 +1,10 @@
 import { describe,it,expect,vi } from 'vitest';
-import { reconcile,retryRead,importPage } from '../src/data/integrations/sync';
-import { IntegrationError } from '../src/data/integrations/contracts';
-import { mapHubSpot } from '../src/data/integrations/mappers';
-import type { HubSpotInput } from '../src/data/integrations/mappers';
-import type { SourceAdapter } from '../src/data/integrations/contracts';
-import { recommendationAverage,satisfactionAverage,netPromoterScore } from '../src/domain/ratings';
+import { reconcile,retryRead,importPage } from '../../src/data/integrations/sync';
+import { IntegrationError } from '../../src/data/integrations/contracts';
+import { mapHubSpot } from '../../src/data/integrations/mappers';
+import type { HubSpotInput } from '../../src/data/integrations/mappers';
+import type { SourceAdapter } from '../../src/data/integrations/contracts';
+import { recommendationAverage,satisfactionAverage,netPromoterScore } from '../../src/domain/ratings';
 const raw=(name='Demo',updatedAt='2026-12-03T08:00:00Z')=>({source:'hubspot' as const,externalId:'1',updatedAt,payload:{kind:'client' as const,name}});
 const record=(name?:string,at?:string)=>mapHubSpot(raw(name,at));
 const policy=()=>({maxAttempts:3,baseDelayMs:100,maxDelayMs:5000,sleep:vi.fn(async(_ms:number)=>{})});

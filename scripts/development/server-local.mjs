@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import {
   sourcePassages, extractSummary, feedbackValidationError,
   feedbackInstructions, feedbackSchema, parseFeedbackSelection
-} from './lib/retours-formateur.mjs';
+} from '../../server/retours-formateur.mjs';
 
-const root = new URL('./', import.meta.url);
+const root = new URL('../../dist/', import.meta.url);
 const port = Number(process.env.HUB_PORT || 8787);
 const endpoint = '/api/retours-formateur/synthese';
 const mime = {
@@ -24,7 +24,7 @@ function json(response, status, data) {
 async function summarize(request, response) {
   if (request.method !== 'POST') return json(response, 405, { error: 'Méthode non autorisée.' });
   const origin = request.headers.origin;
-  const localOrigins = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
+  const localOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173', `http://127.0.0.1:${port}`, `http://localhost:${port}`];
   if (origin && !localOrigins.includes(origin)) return json(response, 403, { error: 'Origine non autorisée.' });
   if (!request.headers['content-type']?.startsWith('application/json')) {
     return json(response, 415, { error: 'Format attendu : JSON.' });
@@ -79,7 +79,7 @@ createServer(async (request, response) => {
     if (path === endpoint) return await summarize(request, response);
     const filename = path === '/' ? 'index.html' : path.slice(1);
     const type = mime[extname(filename)];
-    if (request.method !== 'GET' || !type || !/^(?:assets\/[\w/-]+\.[\w]+|[\w-]+\.[\w]+)$/.test(filename)) {
+    if (request.method !== 'GET' || !type || !/^(?:(?:assets|src)\/[\w/-]+\.[\w]+|[\w-]+\.[\w]+)$/.test(filename)) {
       return json(response, 404, { error: 'Page introuvable.' });
     }
     const file = await readFile(fileURLToPath(new URL(filename, root)));

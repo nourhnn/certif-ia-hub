@@ -36,8 +36,15 @@ export function preparationTiming(docs:readonly DocumentTiming[],today:string,co
 }
 /** Historical report uses UTC date prefix, not preparation's Paris date. */
 export function firstDepositPunctuality<T extends DocumentTiming>(docs:readonly T[]){
- const punctual=docs.filter(d=>d.dueDate&&d.versions?.[0]?.at);
- return {punctual,onTime:punctual.filter(d=>d.versions![0].at!.slice(0,10)<=d.dueDate!).length};
+ const punctual:T[]=[];
+ let onTime=0;
+ for(const doc of docs){
+  const at=doc.versions?.[0]?.at;
+  if(!doc.dueDate||!at)continue;
+  punctual.push(doc);
+  if(at.slice(0,10)<=doc.dueDate)onTime++;
+ }
+ return {punctual,onTime};
 }
 export function anyDepositPunctuality(docs:readonly DocumentTiming[]):number|null{
  return docs.length?Math.round(100*docs.filter(d=>d.versions?.some(v=>v.at&&d.dueDate&&v.at.slice(0,10)<=d.dueDate)).length/docs.length):null;

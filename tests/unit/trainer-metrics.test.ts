@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {compatibility,reliability,documentProgress,responseMetrics} from '../src/domain/trainer-metrics';
+import {compatibility,reliability,documentProgress,responseMetrics} from '../../src/domain/trainer-metrics';
 describe('trainer metrics',()=>{
  const input={skills:['Intelligence artificielle','Écriture'],topic:'ecriture',trainerCity:'Paris',sessionCity:'Paris',missionCount:10,check:{state:'verified'},eligible:true};
  it('preserves normalized expertise and matching weights',()=>expect(compatibility(input).total).toBe(100));

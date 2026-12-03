@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
-import type { BusinessSnapshot } from '../src/domain/types';
-import { createDemoProvider } from '../src/data/providers/demo';
-import { inspectIntegrity } from '../src/domain/integrity';
+import type { BusinessSnapshot } from '../../src/domain/types';
+import { createDemoProvider } from '../../src/data/providers/demo';
+import { inspectIntegrity } from '../../src/domain/integrity';
 const fixture=():BusinessSnapshot=>({clients:[{id:'C1',name:'Demo'}],trainers:[{id:1,name:'Demo',rate:500,city:'Paris',skills:[]}],formations:[{id:'F1',clientId:'C1',title:'Demo',sessionIds:[1],status:'Planifiée'}],sessions:[{id:1,formationId:'F1',date:'2026-12-10',start:'09:00',end:'17:00',people:8,required:1,status:'Planifiée'}],proposals:[],assignments:[],deliverables:[],availability:[],ratings:{},trainerFeedback:[]});
 describe('data ready contracts',()=>{
  it('exposes typed repositories and snapshots',async()=>{const p=createDemoProvider(fixture);expect(await p.repositories.sessions.get(1)).toMatchObject({formationId:'F1'});expect(await p.repositories.sessions.get(99)).toBeUndefined();expect(await p.repositories.clients.list()).toHaveLength(1);expect(await p.snapshot()).toEqual(fixture());});

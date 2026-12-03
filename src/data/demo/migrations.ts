@@ -63,15 +63,21 @@ function installDemoTestData(){
   const today=parisToday();
   for(const [key,value] of Object.entries(initialData))if(Array.isArray(value)&&!Array.isArray(db[key]))db[key]=clone(value);
   for(const session of seedSessions)if(!sessionById(session.id))db.sessions.push(clone(session));
-  const atlas=sessionById(101)!;
-  atlas.feedbackDays=2;
-  atlas.date=today;
-  atlas.status='Planifiée';
-  sessionById(105)!.date=shiftDate(today,-7);
-  sessionById(105)!.status='Réalisée';
-  sessionById(103)!.date=shiftDate(today,3);
-  sessionById(104)!.date=shiftDate(today,7);
-  sessionById(102)!.date=shiftDate(today,2);
+  const atlas=sessionById(101);
+  if(atlas){
+    atlas.feedbackDays=2;
+    atlas.date=today;
+    atlas.status='Planifiée';
+  }
+  const completed=sessionById(105);
+  if(completed){
+    completed.date=shiftDate(today,-7);
+    completed.status='Réalisée';
+  }
+  for(const [id,offset] of [[103,3],[104,7],[102,2]]){
+    const session=sessionById(id);
+    if(session)session.date=shiftDate(today,offset);
+  }
   for(const assignment of initialData.assignments){
     if(!db.assignments.some(item=>item.sessionId===assignment.sessionId&&item.trainerId===assignment.trainerId)){
       db.assignments.push(clone(assignment));

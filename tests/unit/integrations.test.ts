@@ -1,9 +1,9 @@
 import { describe,it,expect } from 'vitest';
-import { mapHubSpot,mapNotion,mapDrive,mapAgenda,mapTypeform } from '../src/data/integrations/mappers';
-import { externalKey,ownsEntity,IntegrationError } from '../src/data/integrations/contracts';
-import { createApiProvider } from '../src/data/providers/api';
-import { createDemoProvider } from '../src/data/providers/demo';
-import type { BusinessSnapshot,ExternalSource } from '../src/domain/types';
+import { mapHubSpot,mapNotion,mapDrive,mapAgenda,mapTypeform } from '../../src/data/integrations/mappers';
+import { externalKey,ownsEntity,IntegrationError } from '../../src/data/integrations/contracts';
+import { createApiProvider } from '../../src/data/providers/api';
+import { createDemoProvider } from '../../src/data/providers/demo';
+import type { BusinessSnapshot,ExternalSource } from '../../src/domain/types';
 const record=<T>(source:ExternalSource,payload:T)=>({source,externalId:'test-1',updatedAt:'2026-12-03T08:00:00Z',payload});
 const empty:BusinessSnapshot={clients:[],trainers:[],formations:[],sessions:[],proposals:[],assignments:[],deliverables:[],availability:[],ratings:{},trainerFeedback:[]};
 describe('integration boundaries',()=>{

@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
-import {mobileIcon} from '../src/components/icons';
-import {mobileIsDetail,mobileBackTarget,mobileTabItemsBase,mobileIsActiveBase} from '../src/components/navigation';
+import {mobileIcon} from '../../src/components/icons';
+import {mobileIsDetail,mobileBackTarget,mobileTabItemsBase,mobileIsActiveBase} from '../../src/components/navigation';
 describe('shared navigation components',()=>{
  it('preserves decorative icon dimensions and the effective close glyph',()=>{expect(mobileIcon('close',20)).toContain('width="20"');expect(mobileIcon('close')).toContain('M18 6 6 18M6 6l12 12');expect(mobileIcon('home')).toContain('aria-hidden="true"');});
  it('uses the default glyph for unknown and inherited keys',()=>{expect(mobileIcon('missing')).toBe(mobileIcon('more'));expect(mobileIcon('constructor')).toBe(mobileIcon('more'));});

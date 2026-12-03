@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
-import { parseHash,formatHash,validPages } from '../src/core/router';
-import { changePage,changeRole,restoreRoute } from '../src/core/navigation';
-import { createUiState } from '../src/core/state';
+import { parseHash,formatHash,validPages } from '../../src/core/router';
+import { changePage,changeRole,restoreRoute } from '../../src/core/navigation';
+import { createUiState } from '../../src/core/state';
 const state=()=>({...createUiState([1,2]),role:'amo' as 'amo'|'formateur',selectedDocGroup:null as string|null});
 describe('router',()=>{
  it('AMO deep link',()=>expect(parseHash('#/interne/session-detail/101')).toEqual({role:'amo',page:'session-detail',detail:'101'}));

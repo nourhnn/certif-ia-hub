@@ -1,4 +1,4 @@
-// CommonJS entry point works in this buildless Vercel project without a package.json.
+// Vercel server endpoint.
 module.exports = async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
   if (request.method !== 'POST') {
@@ -31,7 +31,7 @@ module.exports = async function handler(request, response) {
   const {
     sourcePassages, extractSummary, feedbackValidationError,
     feedbackInstructions, feedbackSchema, parseFeedbackSelection
-  } = await import('../../lib/retours-formateur.mjs');
+  } = await import('../../server/retours-formateur.mjs');
   const { day, text } = input || {};
   const validation = feedbackValidationError(day, text);
   if (validation) return response.status(validation.status).json({ error: validation.error });

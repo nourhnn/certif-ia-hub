@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'src/**/*.js', 'api/**'] },
   {
-    files: ['src/**/*.ts', 'tests/**/*.ts', 'vite.config.ts'],
+    files: ['src/**/*.ts', 'tests/**/*.ts', 'vite.config.ts', 'playwright.config.ts', 'scripts/build/**/*.ts'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     rules: {
       // Transitional baseline: tighten these as legacy adapters are migrated.

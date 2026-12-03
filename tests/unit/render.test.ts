@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { createPipeline } from '../src/core/render';
+import { createPipeline } from '../../src/core/render';
 describe('render pipeline',()=>{
  it('runs the base without extensions',()=>expect(createPipeline<string>().run(()=> 'base')).toBe('base'));
  it('preserves wrapper registration order',()=>{const p=createPipeline<string>();p.register('first',next=>'first('+next()+')');p.register('second',next=>'second('+next()+')');expect(p.run(()=> 'base')).toBe('second(first(base))')});

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {estimatedGains,bonusPoints,applyBonus,preparationTiming,firstDepositPunctuality,anyDepositPunctuality,lastDepositPunctuality} from '../src/domain/kpi';
+import {estimatedGains,bonusPoints,applyBonus,preparationTiming,firstDepositPunctuality,anyDepositPunctuality,lastDepositPunctuality} from '../../src/domain/kpi';
 describe('shared operational KPIs',()=>{
  it('calculates completed mission estimates, including zero and multiple days',()=>{expect(estimatedGains([{rate:500,days:2},{rate:0,days:1},{rate:650,days:1}])).toBe(1650);expect(estimatedGains([])).toBe(0);});
  it('returns unknown for incomplete or invalid financial inputs',()=>{for(const m of [{rate:null,days:1},{rate:-1,days:1},{rate:500,days:0},{rate:NaN,days:1}])expect(estimatedGains([m])).toBeNull();});

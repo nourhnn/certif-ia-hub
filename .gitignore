@@ -9,3 +9,6 @@ dist/
 coverage/
 playwright-report/
 test-results/
+qa-results/
+preview.log
+npm-audit.json

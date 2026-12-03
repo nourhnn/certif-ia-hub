@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
-import {mapHubSpot,mapNotion,mapDrive,mapAgenda,mapTypeform} from '../src/data/integrations/mappers';
-import type {ExternalSource} from '../src/domain/types';
+import {mapHubSpot,mapNotion,mapDrive,mapAgenda,mapTypeform} from '../../src/data/integrations/mappers';
+import type {ExternalSource} from '../../src/domain/types';
 const r=<T>(source:ExternalSource,payload:T,updatedAt='2026-12-03T08:00:00Z')=>({source,payload,externalId:'1',updatedAt});
 describe('normalized integration validation',()=>{
  it('rejects invalid calendar dates and ambiguous timestamps',()=>{

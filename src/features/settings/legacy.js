@@ -86,3 +86,41 @@ function hubSettingsPanel(){
     </section>`;
 }
 
+
+const hubCharterFile='assets/documents/charte-collaboration-certif-ia-2026.pdf';
+const hubThemeSettings=window.HubCore.createThemeSettings(
+  document,
+  window.matchMedia('(prefers-color-scheme: dark)'),
+  ()=>(hubAppearance[document.documentElement.dataset.hubAppearance]||hubAppearance.violet).color
+);
+const {current:currentHubTheme,apply:applyHubTheme}=hubThemeSettings;
+function chooseHubTheme(value){hubThemeSettings.choose(value,()=>localStorage)}
+let hubCharterDownload;
+let hubCharterShareFile;
+const hubCharterFilename='Charte-Collaboration-Certif-IA-2026.pdf';
+
+function prepareHubCharterDownload(){
+  if(!navigator.canShare||!navigator.share||!isAppleMobile())return;
+  hubCharterDownload||=fetch(hubCharterFile).then(response=>{
+    if(!response.ok)throw new Error('Charte indisponible');
+    return response.blob();
+  }).then(blob=>{
+    hubCharterShareFile=new File([blob],hubCharterFilename,{type:'application/pdf'});
+  }).catch(()=>{hubCharterDownload=null});
+}
+
+function isAppleMobile(){
+  return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+}
+
+function saveHubCharter(event){
+  if(!hubCharterShareFile||!isAppleMobile()||!navigator.canShare?.({files:[hubCharterShareFile]}))return;
+  event.preventDefault();
+  const link=event.currentTarget;
+  navigator.share({files:[hubCharterShareFile]}).catch(error=>{
+    if(error.name==='AbortError')return;
+    hubCharterShareFile=null;
+    link.click();
+  });
+}
+

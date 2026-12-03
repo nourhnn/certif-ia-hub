@@ -1,3 +1,9 @@
+import * as internalReviews from './domain/internal-reviews';
+import { createThemeSettings } from './features/settings/theme';
+import { renderFilterControls, renderPreservingSearchSelection } from './features/search/filter-controls';
+import { moveCalendarDate } from './features/agenda/calendar-navigation';
+import { renderDialog, setDialog } from './components/dialog-state';
+import { classicScripts } from './app/classic-scripts';
 import * as components from './components/primitives';
 import * as icons from './components/icons';
 import * as navigationComponents from './components/navigation';
@@ -24,17 +30,17 @@ import * as staffing from './domain/staffing';
 import * as documents from './domain/documents';
 
 // Temporary compatibility boundary: the legacy scripts call the same typed rules.
-const domain = Object.freeze({...dates,...ratings,...sessions,...documents,...staffing,...kpi,...trainerMetrics});
+const domain = Object.freeze({...dates,...ratings,...sessions,...documents,...staffing,...kpi,...trainerMetrics,...internalReviews});
 Object.defineProperty(window,'HubDomain',{value:domain,configurable:false,writable:false});
 
 Object.defineProperty(window,'HubDemoData',{value:demo,configurable:false,writable:false});
 Object.defineProperty(window,'HubStorage',{value:storage,configurable:false,writable:false});
 
 Object.defineProperty(window,'HubQueries',{value:queries,configurable:false,writable:false});
-Object.defineProperty(window,'HubCore',{value:Object.freeze({...core,...router,...navigation,...events}),configurable:false,writable:false});
+Object.defineProperty(window,'HubCore',{value:Object.freeze({...core,...router,...navigation,...events,moveCalendarDate,createThemeSettings,renderPreservingSearchSelection}),configurable:false,writable:false});
 Object.defineProperty(window,'HubMigrations',{value:migrations,configurable:false,writable:false});
 
-Object.defineProperty(window,'HubComponents',{value:Object.freeze({...components,...icons,...navigationComponents,...shell,escapeHtml}),configurable:false,writable:false});
+Object.defineProperty(window,'HubComponents',{value:Object.freeze({...components,...icons,...navigationComponents,...shell,escapeHtml,renderDialog,setDialog,renderFilterControls}),configurable:false,writable:false});
 
 Object.defineProperty(window,'HubRender',{value:rendering,configurable:false,writable:false});
 
@@ -42,9 +48,8 @@ Object.defineProperty(window,'HubExtensions',{value:extensions,configurable:fals
 
 Object.defineProperty(window,'HubData',{value:Object.freeze({...providers,...integrity}),configurable:false,writable:false});
 
-const legacyScripts = ["src/legacy/operations.js","src/legacy/amo-phase1.js","src/components/legacy/primitives.js","src/features/trainers/legacy.js","src/features/clients/legacy.js","src/features/planning/legacy.js","src/features/reporting/legacy.js","src/features/feedback/legacy.js","src/features/settings/legacy.js","src/features/dashboard/legacy.js","src/features/formations/legacy.js","src/features/staffing/legacy.js","src/features/deliverables/legacy.js","src/features/trainer-portal/legacy.js","src/features/search/legacy.js","src/legacy/hub.js","src/legacy/proposition.js","src/legacy/agenda-v2.js","src/legacy/kpi-v2.js","src/legacy/scoping-calls.js","src/legacy/mobile-v3.js"];
 async function startLegacy(): Promise<void> {
-  for(const path of legacyScripts){
+  for(const path of classicScripts){
     await new Promise<void>((resolve,reject)=>{
       const script=document.createElement('script');
       script.src=new URL(path,document.baseURI).href;

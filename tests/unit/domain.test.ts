@@ -1,11 +1,11 @@
 import { describe,it,expect } from 'vitest';
-import { shiftDate,parisToday } from '../src/domain/dates';
-import { validRating,ratingAverage } from '../src/domain/ratings';
-import { sessionDayCount,isCompletedAssignment } from '../src/domain/sessions';
-import { documentDeadline,docCategory } from '../src/domain/documents';
-import { openCount,staffingLabel } from '../src/domain/staffing';
-import { clone,loadData,saveData } from '../src/data/storage/local';
-import { completedAssignments } from '../src/data/repositories/queries';
+import { shiftDate,parisToday } from '../../src/domain/dates';
+import { validRating,ratingAverage } from '../../src/domain/ratings';
+import { sessionDayCount,isCompletedAssignment } from '../../src/domain/sessions';
+import { documentDeadline,docCategory } from '../../src/domain/documents';
+import { openCount,staffingLabel } from '../../src/domain/staffing';
+import { clone,loadData,saveData } from '../../src/data/storage/local';
+import { completedAssignments } from '../../src/data/repositories/queries';
 
 const session={id:101,date:'2026-12-03',feedbackDays:2,formationId:'F1',required:2,status:'Planifiée'};
 const confirmed={id:'A1',sessionId:101,trainerId:1,status:'Confirmée'};
@@ -24,6 +24,6 @@ describe('domain contracts',()=>{
  it('draft not counted as sent proposal',()=>expect(staffingLabel(session,[],[{sessionId:101,status:'Brouillon'}])).toBe('À staffer'));
 });
 describe('local storage contract',()=>{
- it('preserves V1 envelope and saved data',()=>{const map=new Map<string,string>();const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}};const data={sessions:[session]};saveData(storage,'demo',data);expect(JSON.parse(map.get('demo')!)).toEqual({version:1,data});expect(loadData(storage,'demo',{sessions:[]})).toEqual(data)});
+ it('preserves V1 envelope and saved data',()=>{const map=new Map<string,string>();const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}};const data={sessions:[session]};saveData(storage,'demo',data);expect(JSON.parse(map.get('demo') ?? 'null')).toEqual({version:1,data});expect(loadData(storage,'demo',{sessions:[]})).toEqual(data)});
  it('fallback is a separate copy',()=>{const data={sessions:[session]};const storage={getItem:()=>'{invalid',setItem:()=>{}};expect(loadData(storage,'demo',data)).not.toBe(data);expect(clone(data).sessions).not.toBe(data.sessions)});
 });
