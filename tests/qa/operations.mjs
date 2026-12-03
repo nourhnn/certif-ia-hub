@@ -139,6 +139,24 @@ try {
       assert.equal(result.assignments[0].trainerId,1);
       assert.equal(result.backup.status,'Liste de remplacement');
       assert.ok(result.backup.backupJoinedAt);
+      await page.evaluate(id=>{setRole('amo');go('staffing');changeStaffAssignment(id,true);},result.assignments[0].id);
+      await button(page,'Préparer une nouvelle proposition').click();
+      await button(draft,'Créer le brouillon').click();
+      const p4=page.locator('#staff-proposal-P4');
+      await button(p4,'Autoriser').click();
+      await button(draft,'Autoriser la proposition').click();
+      await button(p4,'Simuler l’envoi').click();
+      const replacement=await page.evaluate(()=>{
+        const proposal=db.proposals.find(p=>p.id==='P4');
+        db.proposals.push({...proposal,id:'P5',trainerId:1,backupAllowed:false});
+        setRole('trainer-'+proposal.trainerId);
+        respondProposal('P4','Acceptée');
+        return {trainer:proposal.trainerId,closed:db.proposals.find(p=>p.id==='P5').status,assignments:db.assignments.filter(a=>a.sessionId===102&&a.status==='Confirmée')};
+      });
+      assert.equal(replacement.trainer,6);
+      assert.equal(replacement.closed,'Retirée');
+      assert.equal(replacement.assignments.length,1);
+      assert.equal(replacement.assignments[0].proposalId,'P4');
     });
 
     await run('Staffing · relances persistées et expiration horodatée',async page=>{
@@ -168,6 +186,15 @@ try {
         return { count:keys.length, whatsApp:!!whatsApp, resolved:trainerNotices['P2:response-reminder']?.resolved, status:proposal.status, assigned:db.assignments.some(a=>a.proposalId==='P2') };
       },trainer);
       assert.deepEqual(outcome,{count:1,whatsApp:true,resolved:true,status:'Expirée',assigned:false});
+      await page.goto(url+'#/interne/staffing');
+      await button(page,/^Propositions en cours/).click();
+      await page.locator('.ops-archive summary').click();
+      await button(proposal(page),'Renouveler').click();
+      await button(dialog(page),'Créer le brouillon').click();
+      await page.locator('#staff-proposal-P3').getByText('Brouillon',{exact:true}).waitFor();
+      const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).data.proposals,storage);
+      assert.equal(saved.find(p=>p.id==='P2').status,'Expirée');
+      assert.equal(saved.find(p=>p.id==='P3').sent,false);
     });
 
     await run('Staffing · refus archivé et conflit d’agenda bloquant', async page=>{
@@ -330,6 +357,8 @@ try {
       await dialog(page).getByLabel('Note accompagnant le dépôt').fill('Programme de démonstration déposé pour recette.');
       await button(dialog(page),'Déposer le fichier').click();
       await dialog(page).getByText('programme-qa.pdf',{exact:true}).waitFor();
+      const savedException=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).data.deliverables.find(doc=>doc.id==='D6').programException,storage);
+      assert.equal(savedException.actor,'amo');
       const counts = await page.evaluate(()=>{
         const eligible=db.reminders.find(r=>r.deliverableId==='D2');
         eligible.at=new Date(Date.now()-49*3600000).toISOString();

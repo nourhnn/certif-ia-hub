@@ -159,6 +159,19 @@ function syncOperationalNotices() {
         'Correction demandée', detail, target, 'refusal:' + document.id + ':' + revision);
     }
   }
+  const currentMilestones=new Set();
+  for(const step of amoMilestones()){
+    if(!['goAhead','finalChecks','questionnaire','debrief'].includes(step.phase))continue;
+    const key='milestone:'+step.key;
+    currentMilestones.add(key);
+    const urgency=step.status==='Validé'?'normal':window.HubDomain.deadlineUrgency(step.date,Date.now());
+    progressAlert('amo',key,urgency,'Jalon · '+step.name,sessionNoticeText(step.session),['session',step.session.id]);
+  }
+  for(const id of Object.keys(db.deadlineStates||{})){
+    if(!id.startsWith('amo:milestone:'))continue;
+    const key=id.slice(4);
+    if(!currentMilestones.has(key))progressAlert('amo',key,'normal','','',['session',null]);
+  }
   for (const reminder of db.reminders) {
     if (reminder.channel !== 'PWA') continue;
     const document = db.deliverables.find(d => d.id === reminder.deliverableId);
@@ -716,6 +729,7 @@ function staffProposalCard(proposal) {
       ${active&&!block&&proposal.status==='Acceptée'?`<button class="primary tiny" onclick="openModal('confirm-staff','${id}')">Confirmer</button>`:''}
       ${overdue?`<button class="secondary tiny" onclick="openModal('expire-staff','${id}')">Clôturer sans réponse</button>`:''}
       ${active?`<button class="ghost tiny" onclick="openModal('withdraw-staff','${id}')">Retirer</button>`:''}
+      ${proposal.status==='Expirée'&&!staffingBlock(session,trainer)&&!activeProposal(session.id,proposal.trainerId)?`<button class="secondary tiny" onclick="renewStaffProposal('${id}')">Renouveler</button>`:''}
       ${window.HubDomain.wasProposalSent(proposal)?`<button class="secondary tiny" onclick="openModal('whatsapp-draft','${id}')">Suggestion WhatsApp</button>`:''}
     </div></article>`;
 }

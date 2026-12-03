@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parisInstant } from '../../src/domain/dates';
 import { isProposalExpired, proposalDeadline, proposalReminders, trainerProposals } from '../../src/domain/proposals';
 import { safeDepositLink, depositStatus } from '../../src/domain/deliverable-workflow';
-import { scopingTiming } from '../../src/domain/scoping';
+import { scopingNoteReminders, scopingTiming } from '../../src/domain/scoping';
 
 const now = Date.parse('2026-03-01T10:00:00Z');
 
@@ -81,4 +81,12 @@ describe('échéances calendaires', () => {
     expect(deadlineUrgency('2026-03-29',Date.parse('2026-03-28T23:00:00Z'))).toBe('today');
     expect(deadlineUrgency('2026-03-29',Date.parse('2026-03-29T22:00:00Z'))).toBe('critical');
   });
+});
+
+it('waits until a late call actually ends before reminding the owner', () => {
+  const call = { status: 'done', date: '2026-03-29', end: '19:30' };
+  expect(scopingNoteReminders(call, Date.parse('2026-03-29T17:29:00Z'))).toEqual({ trainer:false, amo:false });
+  expect(scopingNoteReminders(call, Date.parse('2026-03-29T17:30:00Z'))).toEqual({ trainer:true, amo:false });
+  expect(scopingNoteReminders(call, Date.parse('2026-03-29T22:00:00Z'))).toEqual({ trainer:true, amo:true });
+  expect(scopingNoteReminders({...call, noteStatus:'submitted'}, Date.parse('2026-03-29T22:00:00Z'))).toEqual({ trainer:false, amo:false });
 });

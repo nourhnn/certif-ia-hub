@@ -20,3 +20,13 @@ export function depositStatus(type: string, requiresReview?: boolean): 'Validé'
   if (['AUDIT', 'CADRAGE', 'PROGRAMME', 'SUPPORT', 'BILANS'].includes(type)) return 'Déposé';
   return requiresReview === false || (type === 'PHOTOS' && requiresReview !== true) ? 'Validé' : 'Déposé';
 }
+
+export const standardDeliverables = {
+  AUDIT: { title: 'Audit client', scope: 'formation' },
+  CADRAGE: { title: 'Compte rendu de cadrage', scope: 'formation' },
+  PROGRAMME: { title: 'Programme de formation', scope: 'formation' },
+  SUPPORT: { title: 'Support pédagogique', scope: 'assignment' },
+  PHOTOS: { title: 'Photos de formation', scope: 'session' },
+  RETOUR: { title: 'Retour formateur', scope: 'assignment' },
+  BILANS: { title: 'Bilan de formation', scope: 'formation' },
+} as const;

@@ -152,10 +152,19 @@ function staffingAvailableBase(t,s){
   return covered>=s.end&&!calendarConflict(s,t.id,{sessionId:s.id,allowAvailable:true});
 }
 
+function renewStaffProposal(id){
+  if(state.role!=='amo')return;
+  const previous=db.proposals.find(p=>p.id===id&&p.status==='Expirée');
+  if(!previous)return;
+  state.selectedSession=previous.sessionId;
+  prepareProposal(previous.trainerId);
+}
+
 function replacementRecommendation(session){
   const backups=new Set(db.proposals.filter(p=>p.sessionId===session.id&&p.status==='Liste de remplacement'&&p.backupJoinedAt).map(p=>p.trainerId));
-  return trainers.filter(trainer=>!staffingBlock(session,trainer)&&!activeProposal(session.id,trainer.id))
-    .sort((left,right)=>Number(backups.has(right.id))-Number(backups.has(left.id))||compatDetails(right,session).total-compatDetails(left,session).total)[0];
+  const withdrawn=new Set(db.assignments.filter(assignment=>assignment.sessionId===session.id&&assignment.status==='Remplacée').map(assignment=>assignment.trainerId));
+  return trainers.filter(trainer=>!withdrawn.has(trainer.id)&&!staffingBlock(session,trainer)&&!activeProposal(session.id,trainer.id))
+    .sort((left,right)=>Number(backups.has(right.id))-Number(backups.has(left.id))||(compatDetails(right,session).total??-1)-(compatDetails(left,session).total??-1))[0];
 }
 function prepareReplacement(trainerId,sessionId){
   if(state.role!=='amo')return;

@@ -289,9 +289,10 @@ function scopingNotePanel(formationId,trainer=false){
  return `<section class="scope-note"><div class="scope-sectionhead"><h3>Note de cadrage du formateur</h3><small>${trainer?'Compte rendu à déposer':'Compte rendu à transmettre dans HubSpot'}</small></div>
  ${!trainer&&trainerText?`<div class="scope-note-text-display"><div class="scope-note-text-title">${scopeIcon('docs',16)} Note rédigée par ${escapeText(trainerById(trainerId)?.name||'le formateur')}</div>
  <div class="scope-note-text-body">${escapeText(trainerText)}</div><button type="button" class="secondary tiny" onclick="scopingCopyTrainerText()">${scopeIcon('copy',15)} Copier la note du formateur</button></div>`:''}
+ ${!trainer&&record?.status==='confirmed'?`<button class="secondary tiny" onclick="scopingMarkDone()">Marquer le call réalisé</button>`:''}
  <p class="item-sub">${noteStatus}${record?.date?' · attendu le '+fmt(record.date)+' (fin de journée, heure de Paris)':''}</p>
  ${!trainer&&record?.noteStatus==='submitted'?`<label class="scope-field">Commentaire AMO<textarea class="field" id="scope-review-comment"></textarea></label><div class="scope-actionrow"><button class="primary tiny" onclick="scopingReviewNote('validated')">Valider le compte rendu</button><button class="secondary tiny" onclick="scopingReviewNote('correction')">Demander une correction</button></div>`:''}
- ${record?.noteVersions?.length?`<details><summary>Versions du compte rendu (${record.noteVersions.length})</summary>${record.noteVersions.slice().reverse().map(v=>`<p class="item-sub">${fmt(v.at.slice(0,10))} · ${v.late?'En retard':'Déposé'} ${escapeText(v.filename||'')}</p>`).join('')}</details>`:''}
+ ${record?.noteVersions?.length?`<details><summary>Versions du compte rendu (${record.noteVersions.length})</summary>${record.noteVersions.slice().reverse().map(v=>`<p class="item-sub">${fmt(v.at.slice(0,10))} · ${v.late?'En retard':'Déposé'} ${escapeText(v.filename||'')} ${v.fileKey&&canReadScopingNote(formationId,v.author)?`<button class="secondary tiny" onclick="downloadScopingVersion('${escapeText(formationId)}','${escapeText(v.id)}')">Télécharger cette version</button>`:''}</p>`).join('')}</details>`:''}
  <div id="scope-note-files" data-formation="${escapeText(formationId)}" aria-live="polite">Chargement du dépôt…</div>
  ${trainer&&trainerId===state.trainerId&&record?.noteStatus!=='validated'?`<form class="scope-note-form" onsubmit="event.preventDefault();submitScopingNote(this)">
    <label class="scope-field scope-trainer-text-field"><span>Rédiger ma note de cadrage (facultatif)</span><textarea name="noteText" rows="7" maxlength="12000" aria-describedby="scope-note-count" oninput="scopingUpdateNoteValidation(this.form)" placeholder="Objectifs de la formation, attentes du client, points abordés, décisions, prochaines étapes…">${escapeText(trainerText)}</textarea><small id="scope-note-count" aria-live="polite" style="color:${trainerText.trim().length>=scopingNoteMin?'#9671DE':'inherit'}">${trainerText.trim().length} / ${scopingNoteMin} caractères minimum si renseignée</small></label>
@@ -399,6 +400,14 @@ window.scopingCopyTrainerText=async ()=>{
  }catch{notify('Impossible de copier la note dans ce navigateur.');}
 };
 
+window.downloadScopingVersion=async (formationId,versionId)=>{
+ const version=callStore.read(formationId)?.noteVersions?.find(item=>item.id===versionId);
+ if(!version?.fileKey||!canReadScopingNote(formationId,version.author))return;
+ try{
+   const file=await documentStorage('readonly',files=>files.get(version.fileKey));
+   if(file&&canReadScopingNote(formationId,version.author))downloadBlob(new Blob([file.bytes],{type:file.type}),file.name);
+ }catch{notify('Impossible de lire cette version.');}
+};
 window.downloadScopingNote=async (formationId,trainerId)=>{
  if(!canReadScopingNote(formationId,trainerId))return;
  try{
@@ -583,7 +592,7 @@ window.scopingAddTrainerSuggestion=i=>{const d=getSelected();if(!d||!['todo','pe
 };
 
 function trainerCalls(id){
- return allCalls().filter(x=>callParticipants(x.f,x.record).includes(id)&&['confirmed','done'].includes(x.record.status));
+ return allCalls().filter(x=>(callParticipants(x.f,x.record).includes(id)||(x.record.noteStatus==='validated'&&eligibleParticipants(x.f).includes(id)))&&['confirmed','done'].includes(x.record.status));
 }
 function getTrainerCall(){
  if(state.role!=='formateur')return null;
