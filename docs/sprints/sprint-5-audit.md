@@ -64,3 +64,9 @@ La recette finale locale passe avec 133 tests unitaires, 58 scénarios Playwrigh
 - Le planning mobile place le sélecteur d’agendas, les commandes de période et les vues au-dessus des sept journées en mode Semaine. Une date ouvre le détail du jour. La gestion des conflits reste accessible après le calendrier.
 - Le cadrage AMO affiche quatre informations et les actions de fiche. Le retour est dans l’en-tête. Les panneaux Participants et Passation sont repliables. Un scénario WebKit vérifie que la date de passation reste dans la largeur de l’écran.
 - 133 tests unitaires, 59 scénarios Playwright et trois suites métier passent localement. Le contrôle automatisé de 76 paires sur 19 écrans n’a relevé aucun débordement horizontal du Hub. Les compositions restent adaptées aux données et aux parcours du Hub. Une validation visuelle complète sur iPhone physique reste ouverte.
+
+## Refonte des fiches Formateur et Client
+
+Les deux fiches partagent une carte d’identité suivie des onglets et de leur contenu. Les actions utilisent des cibles circulaires. Sur mobile, l’identité est centrée et le nom figure dans l’en-tête du Hub. La fiche Formateur présente le NPS, la note de formation, les missions réalisées, la présentation et les coordonnées. Côté Client, les sessions datées sont réparties en deux groupes. Les dossiers et l’équipe mobilisée restent accessibles. Le lien direct d’une fiche Client conserve l’identifiant au rechargement.
+
+Les deux fiches ont été comparées à la maquette à 390 et 1440 px, en clair et sombre. Le contrôle automatisé couvre 76 paires sur 19 écrans et ne relève aucun débordement horizontal de la page. 133 tests unitaires, 61 scénarios Playwright et trois suites métier passent localement.

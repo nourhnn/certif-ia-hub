@@ -50,7 +50,9 @@ function clientDetail(){
   const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id];
   const fs=formations.filter(f=>f.clientId===c.id);
   const sessions=db.sessions.filter(s=>fs.some(f=>f.id===s.formationId)).sort((a,b)=>a.date.localeCompare(b.date));
-  const next=sessions.find(s=>s.date>=parisToday()&&!['Annulée','Réalisée'].includes(s.status));
+  const today=parisToday();
+  const upcoming=sessions.filter(session=>session.date>=today&&!['Annulée','Réalisée'].includes(session.status));
+  const history=sessions.filter(session=>!upcoming.includes(session)).reverse();
   const trainers=assignedTrainersOfClient(c.id);
   const links=window.HubComponents.renderProfileLinks([
     {label:'Site web',icon:'display',href:window.HubDomain.safeDepositLink(d.website||'')||''},
@@ -70,19 +72,35 @@ function clientDetail(){
       <p class="review-reason">${esc(record.reason)}</p><small>${fmtDate(record.createdAt.slice(0,10))}</small>
     </div></article>`).join('')||'<p class="empty">Aucune observation associée aux formations de ce client.</p>'}`,
     company:()=>`${cardTitle('Informations sur l’entreprise')}${d.description?`<p lang="en">${esc(d.description)}</p>`:''}${clientCompanyFacts(d)}`,
-    formations:()=>`${cardTitle('Formations')}
-      ${fs.map(f=>`<button class="line-item clickable-row" onclick="openFormation('${f.id}')"><span class="grow"><strong>${esc(f.title)}</strong><span class="item-sub">${formationDates(f.id)}</span></span>${badge(f.status)}<span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucune formation.</p>'}
-      <h3 class="section-title client-subheading">Équipe mobilisée</h3>
-      ${trainers.map(t=>`<button class="line-item clickable-row" onclick="openTrainer(${t.id})">${trainerAvatar(t,36)}<span class="grow"><strong>${trainerName(t)}</strong><span class="item-sub">${esc(t.city)}</span></span><span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucun formateur affecté.</p>'}`,
+    formations:()=>`${cardTitle('Formations')}${clientSessionGroup('À venir',upcoming,'upcoming')}${clientSessionGroup('Historique',history,'past')}
+      <details class="fiche-sheet-more"><summary>Dossiers de formation et équipe mobilisée</summary>
+      ${fs.map(f=>`<button class="line-item clickable-row" onclick="openFormation('${f.id}')"><span class="grow"><strong>${esc(f.title)}</strong><span class="item-sub">${formationDates(f.id)}</span></span>${badge(f.status)}</button>`).join('')||'<p class="empty">Aucune formation.</p>'}
+      ${trainers.map(t=>`<button class="line-item clickable-row" onclick="openTrainer(${t.id})">${trainerAvatar(t,36)}<span class="grow"><strong>${trainerName(t)}</strong><span class="item-sub">${esc(t.city)}</span></span></button>`).join('')||'<p class="empty">Aucun formateur affecté.</p>'}</details>`,
+
   };
-  return `<button class="ghost" onclick="go('clients')">← Annuaire clients</button>
-    <section class="amo-hero client-dashboard-hero"><div class="client-fiche-identity"><span class="client-avatar" aria-hidden="true">${esc(c.name.slice(0,2).toUpperCase())}</span><div><div class="eyebrow">${esc([d.industry,d.city].filter(Boolean).join(' · '))}</div><h1 class="headline">${esc(c.name)}</h1><p>${fs.length} formation(s) · ${sessions.length} session(s) · ${trainers.length} formateur(s) mobilisé(s)</p></div></div>
-      <div class="amo-next"><small>PROCHAINE SESSION</small>${next?`<strong>${esc(formOf(next).title)}</strong><span>${fmtDate(next.date)} · ${esc(next.city)}</span><button class="secondary tiny" onclick="openSession(${next.id})">Voir la session</button>`:'<strong>Aucune session programmée</strong>'}</div></section>
-    ${links}
-    <div class="ops-tabs ops-profile-tabs client-fiche-tabs" role="group" aria-label="Sections de la fiche client">
-      ${tabs.map(([key,label])=>`<button type="button" data-client-tab="${key}" aria-pressed="${tab===key}" onclick="selectClientFicheTab(this.dataset.clientTab)">${label}</button>`).join('')}
-    </div>
-    <div class="client-dashboard"><section class="card" data-client-section="${esc(tab)}">${sections[tab]()}</section></div>`;
+  return `<button class="ghost fiche-back" onclick="go('clients')">← Annuaire clients</button>
+    <article class="card fiche-sheet client-fiche-sheet">
+      <header class="fiche-sheet-header"><div class="fiche-sheet-identity">
+        <span class="client-avatar fiche-company-avatar" aria-hidden="true">${esc(c.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase())}</span>
+        <div><h1 class="headline">${esc(c.name)}</h1><p>${esc([d.industry,d.city].filter(Boolean).join(' · '))}</p>
+          <div class="fiche-sheet-meta"><span class="tag">${fs.length} formation(s)</span>${Number.isFinite(d.employees)?`<span class="tag">${d.employees} employés</span>`:''}</div></div>
+      </div>${links}</header>
+      <div class="ops-tabs ops-profile-tabs client-fiche-tabs fiche-sheet-tabs" role="group" aria-label="Sections de la fiche client">
+        ${tabs.map(([key,label])=>`<button type="button" data-client-tab="${key}" aria-pressed="${tab===key}" onclick="selectClientFicheTab(this.dataset.clientTab)">${label}</button>`).join('')}
+      </div>
+      <div class="client-dashboard fiche-sheet-body"><section data-client-section="${esc(tab)}">${sections[tab]()}</section></div>
+    </article>`;
+}
+
+function clientSessionGroup(label,sessions,period){
+  return `<section class="fiche-session-group" data-client-period="${period}"><h3>${label} · ${sessions.length}</h3>
+    <div class="fiche-session-list">${sessions.map(session=>{
+      const trainers=activeAssignments(session.id).map(a=>trainerById(a.trainerId)?.name).filter(Boolean);
+      return `<button class="line-item clickable-row" onclick="openSession(${session.id})">
+        <span class="datebox"><strong>${fmtDate(session.date,{day:'numeric'})}</strong><small>${fmtDate(session.date,{month:'short'})}</small></span>
+        <span class="grow"><strong>${esc(formOf(session).title)}</strong><span class="item-sub">${esc([trainers.join(', '),session.city].filter(Boolean).join(' · '))}</span></span>
+        ${badge(session.status)}<span class="row-chevron" aria-hidden="true">›</span></button>`;
+    }).join('')||'<p class="empty">Aucune session.</p>'}</div></section>`;
 }
 
 function selectClientFicheTab(tab){

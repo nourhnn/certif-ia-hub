@@ -56,22 +56,38 @@ function trainerDetail(){
    {label:'Appeler',icon:'phone',href:'tel:'+String(t.phone||x.phone||'').replace(/[^+0-9]/g,'')},
    {label:'LinkedIn',icon:'profile',href:window.HubDomain.safeDepositLink(t.linkedin||x.linkedin||'')||''},
  ]);
- const tabs=[['overview','Présentation interne'],['client-presentation','Présentation client'],['career','Expertises'],['missions','Missions'],['performance','Performances'],['internal','Gestion interne'],['agenda','Disponibilités']];
+ const tabs=[['overview','Profil'],['missions','Missions'],['performance','Performances'],['agenda','Disponibilités'],['internal','Gestion interne'],['client-presentation','Présentation client'],['career','Expertises']];
  let content='';
- if(tab==='overview')content=`<section class="ops-profile-section"><h2>Présentation</h2><p>${esc(db.profiles?.[t.id]?.bio||'Biographie non renseignée.')}</p></section><div class="info-grid">${[['Activité',x.activity],['Classement',t.rating],['Spécialité',x.domain],['LLM',x.llm.join(', ')||'Inconnu'],['Localisation',t.city],['TJM TTC',money(t.rate)],['Missions fictives',t.missions],['NPS /10',trainerNps(t.id)],['Satisfaction /5',trainerSatisfaction(t.id)]].map(([k,v])=>`<div class="info"><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join('')}<div class="info"><small>E-mail</small>${safeContact(t.email,'email')}</div><div class="info"><small>Téléphone</small>${safeContact(t.phone||x.phone,'phone')}</div><div class="info"><small>LinkedIn</small>${linkSafe(t.linkedin||x.linkedin,'Ouvrir le profil')}</div></div><p class="footnote">Contacts fictifs ou absents : à synchroniser avec la base Notion autorisée, sans inventer de numéro ni de profil LinkedIn.</p>`;
+ if(tab==='overview')content=`<div class="cards fiche-metrics">
+   ${metric('NPS',trainerNps(t.id),'sur 10')}${metric('Note de formation',trainerSatisfaction(t.id),'sur 5')}${metric('Missions',completedTrainerMissionCount(t.id),'réalisées')}
+ </div><div class="fiche-profile-columns">
+   <section class="ops-profile-section"><h2>Présentation</h2><p>${esc(db.profiles?.[t.id]?.bio||'Biographie non renseignée.')}</p>
+   <h2>Expertises et LLM</h2><div class="tags">${[...new Set([...t.skills,...x.llm])].map(skill=>`<span class="tag">${esc(skill)}</span>`).join('')}</div></section>
+   <section class="ops-profile-section"><h2>Coordonnées</h2><dl class="fiche-facts">
+   <div><dt>Téléphone</dt><dd>${safeContact(t.phone||x.phone,'phone')}</dd></div>
+   <div><dt>E-mail</dt><dd>${safeContact(t.email,'email')}</dd></div>
+   <div><dt>Ville</dt><dd>${esc(t.city)}</dd></div>
+   <div><dt>Mobilité</dt><dd>${esc(db.profiles?.[t.id]?.mobility||'Non renseignée')}</dd></div>
+   <div><dt>TJM TTC</dt><dd>${esc(money(t.rate))}</dd></div>
+   </dl></section>
+ </div>`;
  else if(tab==='client-presentation')content=clientPresentationPanel(t);
  else if(tab==='career')content=`<div class="profile-columns">${[...professionalFacts(t,x),['Domaine',x.domain],['Forces',x.strengths],['Axes d’amélioration (interne)',x.improvements]].map(([label,value])=>professionalFactCard(label,value)).join('')}</div>`;
  else if(tab==='missions')content=`<h3 class="section-title">Historique des missions</h3>${aa.slice().sort((a,b)=>(sessionById(b.sessionId)?.date||'').localeCompare(sessionById(a.sessionId)?.date||'')).map(a=>{let s=sessionById(a.sessionId),r=missionRatings[a.id];if(!s)return '';return `<div class="line-item"><div class="grow"><strong>${esc(clientOf(formOf(s)).name)} · ${esc(formOf(s).title)}</strong><div class="item-sub">${fmtDate(s.date)} · ${esc(s.city)}</div></div>${badge(a.status)} ${badge(r?.score!=null?r.score+'/10 · démo':'Non évaluée')}<button class="ghost" onclick="openSession(${s.id})">Détail ↗</button></div>`}).join('')||'<div class="empty">Aucune mission.</div>'}`;
  else if(tab==='performance')content=`<div class="cards">${metric('NPS moyen',trainerNps(t.id),'Sur 10')}${metric('Satisfaction',trainerSatisfaction(t.id),'Sur 5')}${metric('Missions réalisées',completedTrainerMissionCount(t.id),'Dans l’historique local')}${metric('TJM TTC',money(t.rate),'Par jour')}</div><p class="item-sub">Réponse aux propositions · ${esc(responseRate(t))}</p>${reliabilityCard(t)}`;
  else if(tab==='internal')content=internalReviewsCard(t);
  else content=trainerOperationalAvailability(t);
- return `<button class="ghost" onclick="go('${state.trainerFromStaff?'staffing':'trainers'}')">← ${state.trainerFromStaff?'Retour au staffing':'Retour à l’annuaire'}</button>
- <article class="card profile-fiche ops-profile ${trainerCardClass(t)}"><div class="trainer-top fiche-hero">${trainerAvatar(t,70)}<div><h1 class="headline" style="font-size:28px;margin:0">${esc(t.name)}</h1>
- <div class="trainer-meta">${esc(t.city)} · ${esc(t.rating)}</div></div><div class="grow"></div>${availabilityBadge(t)}${trainerReviewButtons(t)}</div>
- ${links}
- <div class="ops-actions ops-profile-actions"><button class="primary tiny" onclick="selectTrainerForStaff(${t.id})">Proposer une mission</button>
- <button class="secondary tiny" onclick="changeTab('trainerDetailTab','agenda')">Voir les disponibilités</button></div>
- <div class="ops-tabs ops-profile-tabs" role="group" aria-label="Sections de la fiche">${tabs.map(([key,label])=>`<button aria-pressed="${key===tab}" onclick="changeTab('trainerDetailTab','${key}')">${label}</button>`).join('')}</div>
- ${content}</article>`;
+ return `<button class="ghost fiche-back" onclick="go('${state.trainerFromStaff?'staffing':'trainers'}')">← ${state.trainerFromStaff?'Retour au staffing':'Retour à l’annuaire'}</button>
+ <article class="card profile-fiche ops-profile fiche-sheet ${trainerCardClass(t)}">
+ <header class="fiche-sheet-header"><div class="fiche-sheet-identity">${trainerAvatar(t,84)}
+ <div><h1>${esc(t.name)}</h1><p>${esc([x.domain,t.city].filter(Boolean).join(' · '))}</p>
+ <div class="fiche-sheet-meta">${availabilityBadge(t)}${trainerRatingBadge(t.rating)}${trainerReviewButtons(t)}</div></div></div>
+ <div class="fiche-sheet-actions">${links}<div class="profile-quick-links" role="group" aria-label="Actions formateur">
+ <button type="button" onclick="selectTrainerForStaff(${t.id})"><span>${mobileIcon('missions',18)}</span>Proposer une mission</button>
+ <button type="button" onclick="openModal('trainer-observation',${t.id})"><span>${mobileIcon('docs',18)}</span>Note</button>
+ </div></div></header>
+ <div class="ops-tabs ops-profile-tabs fiche-sheet-tabs" role="group" aria-label="Sections de la fiche">${tabs.map(([key,label])=>`<button aria-pressed="${key===tab}" onclick="changeTab('trainerDetailTab','${key}')">${label}</button>`).join('')}</div>
+ <div class="fiche-sheet-body">${content}</div></article>`;
+
 }
 function reliabilityCard(t){let score=reliabilityScore(t);return `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3 class="section-title">Fiabilité · grille proposée</h3><p class="section-caption">Satisfaction 40 %, ponctualité 30 %, incidents vérifiés 20 %, retours de missions 10 %</p></div>${badge('À valider métier')}</div>${score.parts.map(([label,value,weight])=>`<div class="line-item"><div class="grow"><strong>${esc(label)}</strong> <small>(${weight} %)</small></div><strong>${value==null?'Données insuffisantes':value+'/100'}</strong></div>`).join('')}<div class="line-item bonus-review"><div class="grow"><strong>${mobileIcon('bonus',16)} Bonus AMO</strong><div class="item-sub">${score.bonuses} bonus · 5 points par bonus, score plafonné à 100</div></div><strong>+${score.bonusPoints}</strong></div><p class="footnote">${score.total===null?'Fiabilité non évaluée.':(score.complete?'Base calculée':'Base illustrative')+' : '+score.base+'/100 · Score avec bonus : '+score.total+'/100.'} Les données manquantes ne sont jamais considérées comme zéro.</p></div>`;}

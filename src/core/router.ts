@@ -14,9 +14,9 @@ export function parseHash(hash:string): Route | null {
   if(!validPages(role).includes(match[2] as Page))return {role,page:homeFor(role)};
   return {role,page:match[2] as Page,...(match[3]?{detail:match[3]}:{})};
 }
-type HashState = {role:Role;page:string;selectedSession?:number;selectedFormation?:string;selectedDocGroup?:string|null;selectedTrainer?:number};
+type HashState = {role:Role;page:string;selectedSession?:number;selectedFormation?:string;selectedDocGroup?:string|null;selectedTrainer?:number;selectedClient?:string};
 export function formatHash(state:HashState):string {
-  const details:Record<string,string|number|null|undefined>={'session-detail':state.selectedSession,'formation-detail':state.selectedFormation,'trainer-folder':state.selectedDocGroup,'trainer-detail':state.selectedTrainer};
+  const details:Record<string,string|number|null|undefined>={'session-detail':state.selectedSession,'formation-detail':state.selectedFormation,'trainer-folder':state.selectedDocGroup,'trainer-detail':state.selectedTrainer,'client-detail':state.selectedClient};
   const detail=details[state.page];
   return '#/'+(state.role==='formateur'?'formateur':'interne')+'/'+state.page+(detail?'/'+encodeURIComponent(detail):'');
 }

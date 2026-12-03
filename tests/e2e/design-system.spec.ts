@@ -272,3 +272,19 @@ test('AMO mobile planning shows the full week and scoping retains its four summa
   await back.click();
   await expect(page.locator('.scope-list')).toBeVisible();
 });
+
+test('trainer and client fiches share the identity, tabs and content layout', async ({ page }) => {
+  for (const [route, tab] of [['trainer-detail/1', 'Profil'], ['client-detail/C1', 'Formations']]) {
+    await page.goto('/#/interne/' + route);
+    const fiche = page.locator('.fiche-sheet');
+    await expect(fiche.locator('.fiche-sheet-header h1')).toBeVisible();
+    await expect(fiche.locator('.fiche-sheet-tabs').getByRole('button', { name: tab, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(fiche.locator('.fiche-sheet-body')).toBeVisible();
+    expect(await fiche.evaluate(node => node.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  }
+  await expect(page.locator('.fiche-session-group')).toHaveCount(2);
+  await page.goto('/#/interne/client-detail/C2');
+  await expect(page.locator('.fiche-sheet-header h1')).toHaveText('Studio Nova');
+  await page.reload();
+  await expect(page.locator('.fiche-sheet-header h1')).toHaveText('Studio Nova');
+});

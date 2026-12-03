@@ -96,7 +96,7 @@ function openModal(kind,id){window.HubComponents.setDialog(state,{kind,id});rend
 function closeModal(){window.HubComponents.setDialog(state,null);render()}
 function flash(text){const r=$('toast-root');if(!r)return;r.innerHTML=`<div class="toast" role="status">${esc(text)}</div>`;setTimeout(()=>{if(r)r.innerHTML=''},3500)}
 function changeTab(name,value){if(name==='profileEdit'){state.profilePhotoDraft=null;state.profilePhotoPending=false}state[name]=value;render()}
-function restoreHash(){window.HubCore.restoreRoute(state,location.hash,{session:id=>Boolean(sessionById(id)),trainer:id=>Boolean(trainerById(id))});}
+function restoreHash(){window.HubCore.restoreRoute(state,location.hash,{session:id=>Boolean(sessionById(id)),trainer:id=>Boolean(trainerById(id)),client:id=>Boolean(clientById(id))});}
 function validPages(role){return window.HubCore.validPages(role);}
 function mobileIcon(name,size=21){return window.HubComponents.mobileIcon(name,size)}
 function mobileIsDetail(page){return window.HubComponents.mobileIsDetail(page)}
@@ -112,7 +112,7 @@ function mobileDock(trainer){
 function mobileHead(trainer,title){
  const scoping=state.page==='scoping-calls'&&state.scopingMobileDetail&&formations.find(f=>f.id===state.scopingSelected);
  const back=Boolean(scoping)||mobileIsDetail(state.page);
- if(scoping)title='Cadrage · '+clientOf(scoping).name;return window.HubComponents.renderMobileHead({trainer,title,back,scopingBack:Boolean(scoping),target:back?mobileBackTarget(state.page):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer?`<button class="avatar profile-trigger" aria-label="Profil et options" aria-haspopup="dialog" onclick="openMobileMore()">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
+ if(scoping)title='Cadrage · '+clientOf(scoping).name;return window.HubComponents.renderMobileHead({trainer,title,back,scopingBack:Boolean(scoping),target:back?mobileBackTarget(state.page,state.trainerFromStaff):trainer?'trainer-home':'home',logoFolder:hubAppearance[currentHubAppearance()].folder,actionsHtml:hubSearchTrigger()+notificationBell()+settingsButton()+(trainer?`<button class="avatar profile-trigger" aria-label="Profil et options" aria-haspopup="dialog" onclick="openMobileMore()">${photoContent(trainerById(state.trainerId))}</button>`:'')});}
 function openMobileMore(){state.mobileMore=true;render()}
 function closeMobileMore(){state.mobileMore=false;render()}
 function mobileMoreSheet(){return window.HubExtensions.mobileMoreSheet.run(mobileMoreSheetBase);}
@@ -126,7 +126,7 @@ function render(){
  window.HubComponents.decoratePageHeading(app,state.page,state.role==='formateur');
  return result;
 }
-function renderBase(){syncOperationalNotices();const frame=$('document-file-frame');if(frame)URL.revokeObjectURL(frame.src);let trainer=state.role==='formateur';if(!validPages(state.role).includes(state.page))state.page=trainer?'trainer-home':'home';let nav=window.HubComponents.desktopNav(trainer);let pageTitle=window.HubComponents.shellPageTitle(nav,state.page);let people=trainerById(state.trainerId);document.title='Certif-IA Hub — '+pageTitle;
+function renderBase(){syncOperationalNotices();const frame=$('document-file-frame');if(frame)URL.revokeObjectURL(frame.src);let trainer=state.role==='formateur';if(!validPages(state.role).includes(state.page))state.page=trainer?'trainer-home':'home';let nav=window.HubComponents.desktopNav(trainer);let pageTitle=window.HubComponents.shellPageTitle(nav,state.page);if(state.page==='client-detail')pageTitle=clientById(state.selectedClient)?.name||clients[0]?.name||pageTitle;if(state.page==='trainer-detail')pageTitle=trainerById(state.selectedTrainer)?.name||pageTitle;let people=trainerById(state.trainerId);document.title='Certif-IA Hub — '+pageTitle;
 $('app').innerHTML=window.HubComponents.renderAppShell({trainer,trainerId:state.trainerId,fromStaff:state.trainerFromStaff,menuOpen:state.menuOpen,nav,page:state.page,trainers,mobileHeadHtml:mobileHead(trainer,pageTitle),breadcrumbsHtml:breadcrumbs(pageTitle),searchHtml:hubSearchTrigger(),notificationsHtml:notificationBell(),settingsHtml:settingsButton(),profilePhotoHtml:trainer?photoContent(people):'',contentHtml:()=>pageContent(),dockHtml:()=>mobileDock(trainer),moreHtml:()=>mobileMoreSheet(),modalHtml:()=>state.modal?modalView():''});
  decorateMobileTables();
  syncOperationalFocus();

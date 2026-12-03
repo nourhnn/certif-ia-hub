@@ -177,3 +177,24 @@
   }
   .planning-day-empty { margin: 0; padding-block: 8px 2px; color: var(--pd-muted); }
 }
+
+:root[data-proposal][data-hub-tone] .fiche-sheet-identity .ds-page-icon { display: none; }
+:root[data-proposal][data-hub-tone] .fiche-sheet .fiche-sheet-tabs button {
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  color: var(--pd-muted);
+  font-weight: 500;
+}
+:root[data-proposal][data-hub-tone] .fiche-sheet .fiche-sheet-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--pd-accent);
+  color: var(--pd-ink);
+  font-weight: 650;
+}
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .main .fiche-back { display: none !important; }
+  :root[data-proposal][data-hub-tone] .fiche-sheet .fiche-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root[data-proposal][data-hub-tone] .fiche-sheet .fiche-metrics .metric strong { font-size: 19px; }
+}

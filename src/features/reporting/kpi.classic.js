@@ -36,12 +36,8 @@
     });
     return rows;
   });
-  function periodOf(s,today){
-    if(s.status==='Annulée')return 'cancelled';
-    return s.status==='Réalisée'||s.date<today?'past':'upcoming';
-  }
   function decorateClient(){
-    const card=document.querySelector('.client-dashboard > section.card[data-client-section="formations"]');
+    const card=document.querySelector('.client-dashboard > section[data-client-section="formations"]');
     if(!card)return;
     const period=state.clientSessionPeriod||'all';
     const group=document.createElement('div');
@@ -58,21 +54,9 @@
     });
     const header=card.querySelector('.card-head');
     if(header)header.after(group);else card.prepend(group);
-    const fs=formations.filter(f=>f.clientId===state.selectedClient);
-    const today=parisToday();
-    let shown=0;
-    card.querySelectorAll('button[onclick^="openFormation("]').forEach(btn=>{
-      const id=btn.getAttribute('onclick')?.match(/openFormation\('([^']+)'\)/)?.[1];
-      const match=period==='all'||db.sessions.some(s=>s.formationId===id&&periodOf(s,today)===period);
-      btn.hidden=!match;
-      if(match)shown++;
+    card.querySelectorAll('[data-client-period]').forEach(section=>{
+      section.hidden=period!=='all'&&section.dataset.clientPeriod!==period;
     });
-    if(!shown&&fs.length){
-      const empty=document.createElement('p');
-      empty.className='empty hub-v2-filter-empty';
-      empty.textContent='Aucune formation pour ce filtre.';
-      group.after(empty);
-    }
   }
   function decorateMonthly(){
     const r=monthlyReport();
