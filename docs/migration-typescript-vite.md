@@ -137,3 +137,7 @@ Extraction des 28 glyphes SVG effectifs dans components/icons.ts (le dernier gly
 ## Extraction du rendu de navigation
 
 Module components/shell.ts : dock mobile, header mobile, navigation desktop, titres de page et rendu du fil d'Ariane. Classes CSS, actions historiques et ordre des extensions conservés ; rendu de contenu, modales et menu Plus restent classiques. Quatre nouveaux tests (92 attendus). Échappement des libellés ; les routes/actions proviennent toujours des constantes internes, pas de données externes. CI requise.
+
+## Structure principale et menu Plus
+
+Extraction du shell, de la sidebar et du menu Plus de base dans components/shell.ts. Les extensions V3 continuent à remplacer le menu de base. Les fragments dynamiques de contenu, dock, menu et modale sont évalués dans l'ordre historique ; les effets DOM, données et actions restent dans hub.js. Deux tests supplémentaires (94 attendus). CI requise. Aucun changement de production.
