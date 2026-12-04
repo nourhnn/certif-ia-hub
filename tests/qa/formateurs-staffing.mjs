@@ -24,14 +24,29 @@ try{
   await go(page,'formateur/trainer-home');
   await button(page,'Mes disponibilités').click();
   await page.locator('.av2-weekdays').waitFor();
-  assert.equal(await page.locator('.av2-weekdays input[type=checkbox]').count(),5);
+  assert.equal(await page.locator('.av2-weekdays input[type=checkbox]').count(),7);
   assert.equal(await page.locator('.av2-weekdays time[datetime]').count(),0);
-  const monday=page.getByRole('checkbox',{name:/^Lundi(?:\s|$)/});
-  assert.equal(await page.getByRole('checkbox',{name:/Samedi|Dimanche/}).count(),0);
+  const monday=page.getByRole('switch',{name:'Lundi'});
+  assert.equal(await page.getByRole('switch',{name:/Samedi|Dimanche/}).count(),2);
   await monday.check();
+  await button(page,'09:00 – 18:00').click();
+  await button(page,'Matin').click();
+  await button(page,'Enregistrer').click();
+  await button(page,'Ajouter un créneau · Lundi').click();
+  await button(page,'Après-midi').click();
+  await button(page,'Enregistrer').click();
+  assert.equal(await page.locator('.av2-weekrow').first().locator('.av2-range').count(),2);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('tab',{name:'Disponibilités'}).click();
+  assert.equal(await page.locator('.av2-weekrow').first().locator('.av2-range').count(),2);
+  assert.deepEqual(await page.evaluate(()=>{
+    const date=shiftDate(toISO(weekStart(parisToday())),35);
+    return [['09:00','12:00'],['12:00','14:00'],['14:00','18:00']].map(([start,end])=>agendaV2Check({date,start,end},state.trainerId).state);
+  }),['preference','unknown','preference']);
+
   assert.match(await monday.getAttribute('id'),/^av2-week-\d{4}-\d{2}-\d{2}-on$/);
-  await button(page,'Cette semaine seulement').click();
-  assert.equal(await page.locator('.av2-weekdays time[datetime]').count(),5);
+  await button(page,'Cette semaine').click();
+  assert.equal(await page.locator('.av2-weekdays time[datetime]').count(),7);
   await button(page,'Semaine suivante').click();
   assert.equal(await monday.isChecked(),true);
   await monday.uncheck();
@@ -40,7 +55,7 @@ try{
   assert.equal(await monday.isChecked(),true);
   await button(page,'Semaine précédente').click();
   assert.equal(await monday.isChecked(),false);
-  const tuesday=page.getByRole('checkbox',{name:/^Mardi /});
+  const tuesday=page.getByRole('switch',{name:'Mardi'});
   await tuesday.check();
   await button(page,'Rétablir par défaut').click();
   assert.equal(await monday.isChecked(),true);
@@ -49,14 +64,18 @@ try{
   await button(page,'Chaque semaine').click();
   await monday.uncheck();
   assert.equal(await page.getByRole('heading',{name:'Préférences d’intervention'}).count(),0);
-  await page.locator('summary').getByText('Bloquer une période d’indisponibilité').click();
+  await button(page,/Ajouter une période ou un jour off/).click();
   const d=await page.evaluate(()=>shiftDate(parisToday(),3));
   await page.getByLabel('Du',{exact:true}).fill(d);
-  await page.getByLabel('Au',{exact:true}).fill(d);
-  await button(page,'Bloquer les journées').click();
+  await page.getByLabel('Au (inclus)',{exact:true}).fill(d);
+  await button(page,'Ajouter').click();
   assert.equal(await page.evaluate(date=>agendaV2Check({date,start:'12:00',end:'13:00'},state.trainerId).state,d),'busy');
   const dateLabel=await page.evaluate(date=>fmtDate(date),d);
-  await button(page,'Supprimer le créneau du '+dateLabel).click();
+  await page.getByRole('button',{name:/Congés/}).click();
+  await page.getByLabel('Type',{exact:true}).selectOption('Jour off');
+  await button(page,'Enregistrer').click();
+  assert.equal(await page.locator('.av2-period').getByText('Jour off',{exact:true}).count(),1);
+  await button(page,'Supprimer la période du '+dateLabel).click();
   assert.equal(await page.evaluate(date=>agendaV2Check({date,start:'12:00',end:'13:00'},state.trainerId).state,d),'unknown');
 
   const data=await page.evaluate(()=>{
@@ -101,6 +120,7 @@ try{
   await candidates.filter({hasText:'Libre vérifié'}).getByText('Est déjà intervenu chez ce client',{exact:true}).waitFor();
   await candidates.filter({hasText:'Libre vérifié'}).getByText(/Objectif mensuel : 3/).waitFor();
   await page.evaluate(id=>{state.trainerDetailTab='agenda';openTrainer(id);},data.trainerId);
+  await page.getByText('Créneaux, missions et préférences',{exact:true}).click();
   await page.getByText('Interventions souhaitées / mois',{exact:true}).waitFor();
   assert.equal(await page.getByText('Hybride',{exact:true}).count(),1);
 
@@ -121,6 +141,7 @@ try{
     save();
     render();
   },secondParticipant);
+  await page.getByText('Participants et compte rendu', { exact: true }).click();
   await page.locator('input[name=scoping-participant][value="'+secondParticipant+'"]').check();
   await button(page,'Enregistrer les participants').click();
   const responsibility=page.getByLabel('Responsable du compte rendu');

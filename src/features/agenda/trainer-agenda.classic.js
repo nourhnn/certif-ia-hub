@@ -4,7 +4,7 @@
   // La synchronisation Google/Outlook réelle nécessite une API et OAuth sécurisés.
 
 
-  const weekdays=[['1','Lundi'],['2','Mardi'],['3','Mercredi'],['4','Jeudi'],['5','Vendredi']];
+  const weekdays=[['1','Lundi'],['2','Mardi'],['3','Mercredi'],['4','Jeudi'],['5','Vendredi'],['6','Samedi'],['0','Dimanche']];
   function agendaProfile(id){
     db.agendaV2 ||= {};
     db.agendaV2[id] ||= {
@@ -42,21 +42,32 @@
     if(calendarConflict(entry,id,{...options,allowAvailable:true}))return {state:'busy',label:'Occupé',connection:external.connection};
     if(external.free)return {state:'verified',label:'Libre vérifié',connection:external.connection};
     const profile=db.agendaV2?.[id];
-    const slots=db.availability.filter(a=>a.trainerId===id&&a.date===entry.date&&a.status==='Disponible')
-      .sort((a,b)=>(a.start||'00:00').localeCompare(b.start||'00:00'));
-    let covered=entry.start;
-    for(const slot of slots){
-      if((slot.start||'00:00')>covered)break;
-      if((slot.end||'24:00')>covered)covered=slot.end||'24:00';
-    }
-    const declared=Boolean(entry.start&&entry.end&&covered>=entry.end);
+    const datedSlots=db.availability.filter(a=>a.trainerId===id&&a.date===entry.date&&a.status==='Disponible');
     const weekday=entry.date&&weekdayPreference(profile,entry.date);
-    const habitual=weekday?.on&&weekday.start<=entry.start&&weekday.end>=entry.end;
+    const recurring=availabilityRanges(weekday);
+    const dated=availabilityCoverage(entry,datedSlots);
+    const coverage=availabilityCoverage(entry,[...datedSlots,...recurring]);
     const connectionLabel=external.connection==='unavailable'?' · synchronisation indisponible':' · agenda non vérifié';
-    if(declared||habitual)return {state:'preference',label:'Préférence déclarée'+connectionLabel,dated:declared,connection:external.connection};
+    const partialLabel=coverage.partial?'Disponibilité partielle · à vérifier : '+coverage.gaps.join(', '):'';
+    if(coverage.full)return {state:'preference',label:'Préférence déclarée'+connectionLabel,dated:dated.full,connection:external.connection};
     if(profile?.demoCalendar)return {state:'simulation',label:'Libre · simulation',connection:external.connection};
     return {state:external.connection==='unavailable'?'unavailable':'unknown',
-      label:external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée',connection:external.connection};
+      label:partialLabel||(external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée'),connection:external.connection};
+  }
+
+  function availabilityCoverage(entry,slots){
+    if(!entry.start||!entry.end||entry.start>=entry.end)return {full:false,partial:false,gaps:[]};
+    const overlaps=slots.filter(slot=>(slot.start||'00:00')<entry.end&&(slot.end||'24:00')>entry.start)
+      .sort((a,b)=>(a.start||'00:00').localeCompare(b.start||'00:00'));
+    const gaps=[];
+    let covered=entry.start;
+    for(const slot of overlaps){
+      const start=slot.start||'00:00',end=slot.end||'24:00';
+      if(start>covered)gaps.push(covered+'–'+start);
+      if(end>covered)covered=end;
+    }
+    if(covered<entry.end)gaps.push(covered+'–'+entry.end);
+    return {full:gaps.length===0,partial:overlaps.length>0&&gaps.length>0,gaps};
   }
 
   window.HubExtensions.calendarConflict.register(function(base,entry,id,options={}){
@@ -93,22 +104,52 @@
     ].map(([label,value])=>`<div class="info"><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`).join('');
   }
 
-  function saveUnavailablePeriod(form) {
+  function editUnavailablePeriod(periodId){
     if(state.role!=='formateur'||state.page!=='trainer-calendar')return;
-    const data=new FormData(form), from=String(data.get('from')), to=String(data.get('to'));
-    const error=form.querySelector('[role="alert"]');
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||to<from||to>shiftDate(from,365)){
-      error.textContent='Sélectionnez une période de 366 jours maximum.';return;
+    const days=db.availability.filter(slot=>slot.trainerId===state.trainerId&&periodId&&slot.periodId===periodId)
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    const first=days[0],last=days.at(-1),today=parisToday();
+    const kind=first?.periodKind||'Congés';
+    openAgendaDialog(first?'Modifier la période':'Nouvelle indisponibilité',`
+      <label><span>Type</span><select aria-label="Type" class="field" name="kind" onchange="const end=this.form.elements.to;end.required=this.value!=='Jour off';end.closest('label').hidden=!end.required">${['Congés','Jour off','Formation','Autre'].map(value=>`<option ${value===kind?'selected':''}>${value}</option>`).join('')}</select></label>
+      <div class="form-grid"><label>Du<input class="field" type="date" name="from" min="${first?.date||today}" value="${first?.date||today}" required></label><label ${kind==='Jour off'?'hidden':''}>Au (inclus)<input class="field" type="date" name="to" min="${first?.date||today}" value="${last?.date||today}" ${kind==='Jour off'?'':'required'}></label></div>
+      <label>Précision (facultative)<input class="field" name="note" maxlength="80" value="${esc(first?.periodNote||'')}"></label>
+      <p role="alert"></p><button class="primary" type="submit">${first?'Enregistrer':'Ajouter'}</button>
+      ${first?'<button class="secondary" type="button" data-remove>Supprimer la période</button>':''}`,
+      (data,error,close)=>saveUnavailablePeriod(data,error,close,first),
+      ()=>deleteUnavailablePeriod(periodId));
+  }
+
+  function saveUnavailablePeriod(data,error,close,previous) {
+    if(state.role!=='formateur'||state.page!=='trainer-calendar')return;
+    const from=data.get('from'),kind=data.get('kind'),to=kind==='Jour off'?from:data.get('to');
+    if(!from||!to||from<(previous?.date||parisToday())||to<from||to>shiftDate(from,365)){
+      error.textContent='Sélectionnez une période valide de 366 jours maximum.';return;
     }
     const id=state.trainerId;
-    const days=[];
-    for(let day=from;day<=to;day=shiftDate(day,1)){
-      if(!db.availability.some(a=>a.trainerId===id&&a.date===day&&a.status==='Occupé'&&!a.start&&!a.end))
-        days.push({id:crypto.randomUUID(),trainerId:id,date:day,start:'',end:'',status:'Occupé',source:'déclaration'});
+    const periodId=previous?.periodId||crypto.randomUUID();
+    const slots=db.availability.filter(slot=>slot.trainerId!==id||slot.periodId!==periodId);
+    if(slots.some(slot=>slot.trainerId===id&&slot.status==='Occupé'&&!slot.start&&!slot.end&&slot.date>=from&&slot.date<=to)){
+      error.textContent='Une indisponibilité est déjà déclarée sur cette période.';return;
     }
-    db.availability.push(...days);
-    state.availabilityMonth=from.slice(0,7);
-    save();render();flash('Période d’indisponibilité enregistrée.');
+    const confirmed=trainerMissionsInCalendar(id).some(mission=>mission.status==='Confirmée'&&mission.date>=from&&mission.date<=to);
+    const warning='Une mission est confirmée sur cette période. Prévenez votre AMO. Pour continuer, appuyez de nouveau sur le bouton.';
+    const dates=from+'/'+to;
+    if(confirmed&&error.dataset.confirmedDates!==dates){
+      error.dataset.confirmedDates=dates;error.textContent=warning;return;
+    }
+    for(let day=from;day<=to;day=shiftDate(day,1)){
+      slots.push({id:crypto.randomUUID(),trainerId:id,date:day,start:'',end:'',status:'Occupé',source:'déclaration',
+        periodId,periodKind:kind,periodNote:data.get('note').trim()});
+    }
+    db.availability=slots;
+    close();save();render();flash('Période d’indisponibilité enregistrée.');
+  }
+
+  function deleteUnavailablePeriod(periodId){
+    if(state.role!=='formateur'||state.page!=='trainer-calendar')return;
+    db.availability=db.availability.filter(slot=>slot.trainerId!==state.trainerId||slot.periodId!==periodId);
+    save();render();flash('Période supprimée.');
   }
 
   function deleteAvailabilitySlot(id) {
@@ -124,7 +165,6 @@
   }
   function weekdayPreference(profile,date,habitual=false){
     const weekday=new Date(date+'T12:00:00').getDay();
-    if(weekday===0||weekday===6)return null;
     return (!habitual&&profile?.weeklyOverrides?.[date]) ||
       profile?.weekly?.[weekday] || {on:false,start:'09:00',end:'18:00'};
   }
@@ -135,7 +175,7 @@
 
   function editsHabitualWeek(profile){
     if(state.availabilityScope)return state.availabilityScope==='habitual';
-    const week=availabilityWeek(), end=shiftDate(week,4);
+    const week=availabilityWeek(), end=shiftDate(week,6);
     return !Object.keys(profile.weeklyOverrides||{}).some(date=>date>=week&&date<=end);
   }
 
@@ -150,20 +190,65 @@
     render();
   }
 
-  function v2Weekday(date,field,value){
-    if(state.role!=='formateur'||state.page!=='trainer-calendar'||date<availabilityWeek()||
-      date>shiftDate(availabilityWeek(),4))return;
-    const p=agendaProfile(state.trainerId);
-    const habitual=editsHabitualWeek(p);
-    const updated={...weekdayPreference(p,date,habitual)};
-    if(field==='on')updated.on=Boolean(value);
-    else if(['start','end'].includes(field)&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value))updated[field]=value;
-    else return render();
-    if(updated.start>=updated.end){flash('La fin doit être postérieure au début.');render();return;}
-    if(habitual)p.weekly[new Date(date+'T12:00:00').getDay()]=updated;
-    else (p.weeklyOverrides||={})[date]=updated;
+  function availabilityRanges(day){
+    return day?.on ? (day.ranges || [{start:day.start,end:day.end}]) : [];
+  }
+
+  function canEditDay(date){
+    return state.role==='formateur'&&state.page==='trainer-calendar'&&
+      /^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=availabilityWeek()&&date<=shiftDate(availabilityWeek(),6);
+  }
+
+  function writeDay(date,ranges){
+    const profile=agendaProfile(state.trainerId);
+    ranges.sort((a,b)=>a.start.localeCompare(b.start));
+    const updated={on:ranges.length>0,ranges,...(ranges[0]||{start:'09:00',end:'18:00'})};
+    if(editsHabitualWeek(profile))(profile.weekly||={})[new Date(date+'T12:00:00').getDay()]=updated;
+    else (profile.weeklyOverrides||={})[date]=updated;
     save();render();
-    document.getElementById('av2-week-'+date+'-'+field)?.focus({preventScroll:true});
+    document.getElementById('av2-week-'+date+'-on')?.focus({preventScroll:true});
+  }
+
+  function toggleAvailabilityDay(date,on){
+    if(canEditDay(date))writeDay(date,on?[{start:'09:00',end:'18:00'}]:[]);
+  }
+
+  function editAvailabilityRange(date,index){
+    if(!canEditDay(date))return;
+    const profile=agendaProfile(state.trainerId), habitual=editsHabitualWeek(profile);
+    const ranges=availabilityRanges(weekdayPreference(profile,date,habitual));
+    const slot=ranges[index]||{start:'14:00',end:'18:00'};
+    openAgendaDialog(index<0?'Ajouter un créneau':'Modifier le créneau',`
+      <p class="av2-muted">${habitual?'Chaque '+fmtDate(date,{weekday:'long'}):fmtDate(date,{weekday:'long',day:'numeric',month:'long'})+' · cette semaine'}</p>
+      <div class="av2-tabs av2-presets">${[['Matin','09:00','12:00'],['Après-midi','14:00','18:00'],['Journée','09:00','18:00']].map(([label,start,end])=>`<button type="button" onclick="this.form.elements.start.value='${start}';this.form.elements.end.value='${end}'">${label}</button>`).join('')}</div>
+      <div class="form-grid"><label>Début<input class="field" name="start" type="time" value="${esc(slot.start)}" required></label><label>Fin<input class="field" name="end" type="time" value="${esc(slot.end)}" required></label></div>
+      <p role="alert"></p><button class="primary" type="submit">Enregistrer</button>
+      ${index<0?'':'<button class="secondary" type="button" data-remove>Supprimer ce créneau</button>'}`,
+      (data,error,close)=>{
+        const start=data.get('start'),end=data.get('end');
+        const other=ranges.filter((_,i)=>i!==index);
+        if(start>=end){error.textContent='La fin doit être postérieure au début.';return;}
+        if(other.some(slot=>start<slot.end&&end>slot.start)){error.textContent='Ce créneau chevauche un créneau déjà déclaré.';return;}
+        close();writeDay(date,[...other,{start,end}]);
+      },()=>writeDay(date,ranges.filter((_,i)=>i!==index)));
+  }
+
+  function openAgendaDialog(title,markup,submit,remove){
+    const dialog=document.createElement('dialog');
+    dialog.className='av2-dialog';
+    dialog.setAttribute('aria-labelledby','av2-dialog-title');
+    dialog.innerHTML=`<form class="av2-preferences"><header><h2 id="av2-dialog-title">${title}</h2><button class="secondary tiny" type="button" aria-label="Fermer" data-close>×</button></header>${markup}</form>`;
+    const form=dialog.querySelector('form');
+    form.onsubmit=event=>{
+      event.preventDefault();
+      submit(new FormData(form),form.querySelector('[role="alert"]'),()=>dialog.close());
+    };
+    dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+    const removeButton=dialog.querySelector('[data-remove]');
+    if(removeButton)removeButton.onclick=()=>{dialog.close();remove();};
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   function resetAvailabilityWeek(){
@@ -196,36 +281,49 @@
     const month=state.availabilityMonth||parisToday().slice(0,7);
     const slots=db.availability.filter(a=>a.trainerId===state.trainerId&&a.date.startsWith(month))
       .sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'').localeCompare(b.start||''));
-    return `<section class="card av2-pane">
-      <header class="av2-cardhead"><div><h2>Mes disponibilités par semaine</h2><p>Les horaires habituels se répètent. Passez sur « Cette semaine seulement » pour modifier des dates précises.</p></div></header>
-      ${!habitual?`<div class="av2-weeknav" role="group" aria-label="Choisir la semaine">
-        <button class="secondary tiny" aria-label="Semaine précédente" onclick="moveAvailabilityWeek(-1)">${mobileIcon('back',16)}</button>
-        <strong aria-live="polite">Du ${fmtDate(week)} au ${fmtDate(shiftDate(week,4))}</strong>
-        <button class="secondary tiny" aria-label="Semaine suivante" onclick="moveAvailabilityWeek(1)">${mobileIcon('chevron',16)}</button>
-      </div>`:''}
+    const missions=habitual?[]:trainerMissionsInCalendar(state.trainerId);
+    const periods=new Map();
+    for(const slot of db.availability){
+      if(slot.trainerId!==state.trainerId||!slot.periodId)continue;
+      if(!periods.has(slot.periodId))periods.set(slot.periodId,[]);
+      periods.get(slot.periodId).push(slot);
+    }
+    return `<section class="av2-availability">
       <div class="av2-tabs av2-scope" role="group" aria-label="Appliquer les modifications">
         <button class="${habitual?'selected':''}" aria-pressed="${habitual}" onclick="setAvailabilityScope('habitual')">Chaque semaine</button>
-        <button class="${habitual?'':'selected'}" aria-pressed="${!habitual}" onclick="setAvailabilityScope('week')">Cette semaine seulement</button>
+        <button class="${habitual?'':'selected'}" aria-pressed="${!habitual}" onclick="setAvailabilityScope('week')">Cette semaine</button>
       </div>
-      ${!habitual?`<div class="av2-week-actions"><button class="secondary tiny" onclick="resetAvailabilityWeek()" ${hasOverrides?'':'disabled'}>Rétablir par défaut</button></div>`:''}
+      ${habitual?'<h2 class="av2-section-label">Créneaux récurrents · sans date</h2>':`<div class="av2-weeknav" role="group" aria-label="Choisir la semaine">
+        <button class="secondary tiny" aria-label="Semaine précédente" onclick="moveAvailabilityWeek(-1)">‹</button>
+        <strong aria-live="polite">Du ${fmtDate(week)} au ${fmtDate(shiftDate(week,6))}</strong>
+        <button class="secondary tiny" aria-label="Semaine suivante" onclick="moveAvailabilityWeek(1)">›</button>
+      </div><div class="av2-week-actions"><button class="secondary tiny" onclick="resetAvailabilityWeek()" ${hasOverrides?'':'disabled'}>Rétablir par défaut</button></div>`}
       <div class="av2-weekdays">${weekdays.map(([,label],i)=>{
-        const date=shiftDate(week,i), d=weekdayPreference(p,date,habitual), override=p.weeklyOverrides?.[date];
-        const shortDate=fmtDate(date,{day:'numeric',month:'long'});
+        const date=shiftDate(week,i), day=weekdayPreference(p,date,habitual);
+        const ranges=availabilityRanges(day);
+        const confirmed=missions.some(mission=>mission.date===date&&mission.status==='Confirmée');
+        const blocked=!habitual&&db.availability.some(slot=>slot.trainerId===state.trainerId&&slot.date===date&&slot.status==='Occupé'&&!slot.start&&!slot.end);
+        const override=!habitual&&p.weeklyOverrides?.[date];
         return `<div class="av2-weekrow">
-          <div class="av2-weekday"><label class="av2-daytoggle"><input id="av2-week-${date}-on" type="checkbox" ${d.on?'checked':''} onchange="agendaV2SetWeekday('${date}','on',this.checked)"><span class="av2-day-date"><strong>${label}</strong>${habitual?'':`<time datetime="${date}">${shortDate}</time>`}</span></label>
-          ${!habitual&&override?`<span class="item-sub">Horaire modifié pour cette date</span>`:''}</div>
-          <div class="av2-times"><label><span>De</span><input id="av2-week-${date}-start" aria-label="Début ${label}" type="time" value="${esc(d.start)}" ${d.on?'':'disabled'} onchange="agendaV2SetWeekday('${date}','start',this.value)"></label>
-          <label><span>À</span><input id="av2-week-${date}-end" aria-label="Fin ${label}" type="time" value="${esc(d.end)}" ${d.on?'':'disabled'} onchange="agendaV2SetWeekday('${date}','end',this.value)"></label></div>
+          <div class="av2-weekday"><strong>${label} ${habitual?'':`<time datetime="${date}">${fmtDate(date,{day:'numeric',month:'long'})}</time>`}</strong>
+          ${confirmed?'<small class="av2-muted">Mission confirmée</small>':blocked?'<small class="av2-muted">Période d’indisponibilité</small>':ranges.length?`<div class="av2-ranges">${ranges.map((slot,index)=>`<button class="av2-range" onclick="editAvailabilityRange('${date}',${index})">${esc(slot.start)} – ${esc(slot.end)}</button>`).join('')}<button class="av2-range-add" aria-label="Ajouter un créneau · ${label}" onclick="editAvailabilityRange('${date}',-1)">${mobileIcon('plus',13)} Créneau</button></div>`:'<small class="av2-muted">Indisponible</small>'}
+          ${override&&!blocked&&!confirmed?'<small class="av2-muted">Modifié pour cette semaine</small>':''}
+          </div>
+          ${confirmed?badge('Confirmée'):`<label class="av2-switch"><input id="av2-week-${date}-on" type="checkbox" role="switch" aria-label="${label}" ${day.on&&!blocked?'checked':''} ${blocked?'disabled':''} onchange="toggleAvailabilityDay('${date}',this.checked)"><span></span></label>`}
         </div>`;
       }).join('')}</div>
-      <div class="av2-cardhead av2-spaced"><div><h2>Disponibilités mensuelles</h2><p>Les créneaux datés alimentent votre agenda existant.</p></div><button class="primary tiny" onclick="agendaV2AddException()">Ajouter un créneau</button></div>
+      <h2 class="av2-section-label">Périodes d’indisponibilité</h2>
+      <div class="av2-periods">${[...periods.values()].map(days=>{
+        days.sort((a,b)=>a.date.localeCompare(b.date));
+        const first=days[0],last=days.at(-1),label=first.periodKind||'Indisponibilité';
+        return `<div class="av2-period"><span class="av2-period-icon">${mobileIcon('calendar',15)}</span><button class="av2-period-edit" onclick="editUnavailablePeriod('${esc(first.periodId)}')"><strong>${esc(label)}</strong><small>${first.date===last.date?'Le '+fmtDate(first.date,{weekday:'long',day:'numeric',month:'long'}):'Du '+fmtDate(first.date,{day:'numeric',month:'short'})+' au '+fmtDate(last.date,{day:'numeric',month:'short',year:'numeric'})+' · '+days.length+' jours'}${first.periodNote?' · '+esc(first.periodNote):''}</small></button><button class="av2-period-delete" aria-label="Supprimer la période du ${fmtDate(first.date)}" onclick="deleteUnavailablePeriod('${esc(first.periodId)}')">${mobileIcon('trash',15)}</button></div>`;
+      }).join('')||'<p class="av2-muted">Aucune période déclarée.</p>'}</div>
+      <button class="av2-outline av2-outline-small" onclick="editUnavailablePeriod()">${mobileIcon('plus',14)} Ajouter une période ou un jour off</button>
+    </section>
+    <details class="av2-dated"><summary>Créneaux datés</summary>
       <label class="av2-month-field">Mois affiché<input class="field" type="month" value="${esc(month)}" onchange="if(this.value){state.availabilityMonth=this.value;render()}"></label>
-      <div class="av2-exceptions">${slots.map(slot=>`<div class="line-item"><button class="ghost grow" onclick="openCalendarEvent('${esc(slot.date)}','${esc(slot.id)}',true)"><strong>${fmtDate(slot.date)}</strong> <span class="item-sub">${esc(slot.start||'Journée entière')} ${slot.end?'– '+esc(slot.end):''}</span></button>${badge(slot.status)}<button class="secondary tiny" aria-label="Supprimer le créneau du ${fmtDate(slot.date)}" onclick="deleteAvailabilitySlot('${esc(slot.id)}')">${mobileIcon('close',16)}</button></div>`).join('')||'<p class="item-sub">Aucun créneau déclaré pour ce mois.</p>'}</div>
-      <details class="av2-spaced"><summary>Bloquer une période d’indisponibilité</summary><form class="av2-preferences" onsubmit="event.preventDefault();saveUnavailablePeriod(this)">
-        <div class="form-grid"><label>Du<input class="field" type="date" name="from" required></label><label>Au<input class="field" type="date" name="to" required></label></div>
-        <p role="alert"></p><button class="secondary" type="submit">Bloquer les journées</button>
-      </form></details>
-    </section>`;
+      <button class="secondary tiny" onclick="agendaV2AddException()">Ajouter un créneau daté</button>
+      <div class="av2-exceptions">${slots.filter(slot=>!slot.periodId).map(slot=>`<div class="line-item"><button class="ghost grow" onclick="openCalendarEvent('${esc(slot.date)}','${esc(slot.id)}',true)"><strong>${fmtDate(slot.date)}</strong> <span class="item-sub">${esc(slot.start||'Journée entière')} ${slot.end?'– '+esc(slot.end):''}</span></button>${badge(slot.status)}<button class="secondary tiny" aria-label="Supprimer le créneau du ${fmtDate(slot.date)}" onclick="deleteAvailabilitySlot('${esc(slot.id)}')">${mobileIcon('close',16)}</button></div>`).join('')||'<p class="item-sub">Aucun créneau déclaré pour ce mois.</p>'}</div></details>`;
   }
   function v2Connections(){
     const profile=agendaProfile(state.trainerId);
@@ -238,41 +336,28 @@
       <p class="av2-privacy">${mobileIcon('check',16)} Confidentialité : côté AMO, seuls les statuts libre, occupé ou non vérifié peuvent être visibles. La séparation sécurisée des données nécessite un backend.</p>
     </section>`;
   }
-  function v2Calendar(){
-    const current=state.calendarDate||parisToday();
-    const today=parisToday();
-    const upcoming=[...trainerMissionsInCalendar(state.trainerId)]
-      .filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
-    return `<section class="av2-summary">
-      <div><span>Mes missions à venir</span><strong>${upcoming.length}</strong><small>dans la démonstration</small></div>
-      <div><span>Propositions en attente</span><strong>${db.proposals.filter(p=>p.trainerId===state.trainerId&&['Envoyée','Acceptée'].includes(p.status)).length}</strong><small>à suivre</small></div>
-      <div><span>Agenda externe</span><strong class="av2-status">${agendaConnectionLabel(state.trainerId)}</strong><small>Vérification des créneaux</small></div>
-    </section>
-    <section class="av2-calendar">${calendarUI(true)}</section>
-    <section class="card av2-pane">
-      <div class="av2-cardhead"><div><h2>Prochaines missions</h2><p>Accédez directement au dossier et à la préparation.</p></div><button class="secondary tiny" onclick="go('trainer-missions')">Toutes les missions</button></div>
-      ${upcoming.map(s=>`<button class="line-item clickable-row" onclick="state.selectedSession=${Number(s.id)};go('trainer-missions')"><span class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><span class="item-sub">${fmtDate(s.date)} · ${esc(s.start)}–${esc(s.end)} · ${esc(s.city)}</span></span>${badge(s.status)}</button>`).join('')||'<p class="item-sub">Aucune mission à venir.</p>'}
-    </section>`;
-  }
   window.HubExtensions.trainerCalendar.register(function(base){
     const tab=state.agendaV2Tab||'calendar';
     return `<div class="av2-root">
-      <header class="av2-hero"><div><span class="av2-eyebrow">PORTAIL FORMATEUR · AGENDA V2</span><h1 class="headline">Mon agenda</h1><p>Vos missions, vos disponibilités et vos calendriers en un seul endroit.</p></div>
-      <span class="av2-demo-label">${agendaConnectionLabel(state.trainerId)}</span></header>
-      <div class="av2-tabs" role="tablist" aria-label="Sections de l'agenda">
-        ${[['calendar','Calendrier'],['availability','Disponibilités'],['connections','Connexions']].map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===tab}" class="${key===tab?'selected':''}" onclick="agendaV2SetTab('${key}')">${label}</button>`).join('')}
+      <header class="av2-hero"><div><span class="av2-eyebrow">PORTAIL FORMATEUR · AGENDA</span><h1 class="headline">Mon <em>agenda.</em></h1><p>Vos missions confirmées, vos calls de cadrage et vos disponibilités. Une disponibilité non renseignée n’est jamais considérée comme disponible.</p></div>
+      <button class="av2-outline" onclick="agendaV2SetTab('${tab==='connections'?'calendar':'connections'}')">${mobileIcon('link',15)} Connecter Google Agenda</button></header>
+      <div class="av2-tabs av2-main-tabs" role="tablist" aria-label="Sections de l'agenda">
+        ${[['calendar','Calendrier'],['availability','Disponibilités']].map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===tab}" class="${key===tab?'selected':''}" onclick="agendaV2SetTab('${key}')">${label}</button>`).join('')}
       </div>
-      ${tab==='calendar'?v2Calendar():tab==='availability'?v2WeekView():v2Connections()}
+      ${tab==='calendar'?`<section class="av2-calendar">${calendarUI(true)}</section>`:tab==='availability'?v2WeekView():v2Connections()}
       <p class="av2-disclaimer">Version de démonstration : données et actions locales. Aucune synchronisation Google/Outlook ni notification externe n'est effectuée.</p>
     </div>`;
   });
   window.trainerAvailabilityPreferences=trainerAvailabilityPreferences;
   window.availabilityPreferenceSummary=availabilityPreferenceSummary;
-  window.saveUnavailablePeriod=saveUnavailablePeriod;
+  window.editUnavailablePeriod=editUnavailablePeriod;
+  window.deleteUnavailablePeriod=deleteUnavailablePeriod;
+  window.editAvailabilityRange=editAvailabilityRange;
+  window.toggleAvailabilityDay=toggleAvailabilityDay;
+  window.trainerRecurringRanges=(id,date,habitual=false)=>availabilityRanges(weekdayPreference(db.agendaV2?.[id],date,habitual));
   window.deleteAvailabilitySlot=deleteAvailabilitySlot;
   window.agendaConnectionLabel=agendaConnectionLabel;
   window.agendaV2SetTab=v2SetTab;
-  window.agendaV2SetWeekday=v2Weekday;
   window.moveAvailabilityWeek=moveAvailabilityWeek;
   window.setAvailabilityScope=setAvailabilityScope;
   window.resetAvailabilityWeek=resetAvailabilityWeek;

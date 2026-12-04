@@ -123,7 +123,154 @@
  :root[data-proposal][data-hub-tone] .scope-root .scope-hero{padding:14px!important;margin-bottom:9px}
  :root[data-proposal][data-hub-tone] .scope-root .scope-hero h1{font-size:23px}
  :root[data-proposal][data-hub-tone] .scope-root .scope-hero p{display:none}
- :root[data-proposal][data-hub-tone] .scope-root.scope-v3-detail-open .scope-facts>div:nth-child(n+3){display:none}
  :root[data-proposal][data-hub-tone] .scope-root.scope-v3-detail-open .scope-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
- :root[data-proposal][data-hub-tone] .scope-root.scope-v3-detail-open .scope-detail>.scope-actionrow{display:none}
+}
+
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .topbar {
+    height: calc(54px + env(safe-area-inset-top));
+    padding-inline: 14px !important;
+    background: var(--pd-sidebar);
+  }
+  :root[data-proposal][data-hub-tone] .mobile-app-head { height: 54px; gap: 6px; }
+  :root[data-proposal][data-hub-tone] .mobile-brand-button:not(.mobile-back-button) { display: none; }
+  :root[data-proposal][data-hub-tone] .mobile-head-center strong { font-size: 15px; font-weight: 600; }
+  :root[data-proposal][data-hub-tone] .mobile-head-eyebrow { font-size: 9px; font-weight: 600; }
+  :root[data-proposal][data-hub-tone] .main { padding-top: 18px !important; padding-inline: 16px !important; }
+  :root[data-proposal][data-hub-tone] .mobile-dock {
+    background: var(--pd-sidebar);
+    height: calc(61px + env(safe-area-inset-bottom));
+  }
+  :root[data-proposal][data-hub-tone] .mobile-dock-item.is-active .mobile-dock-icon { background: transparent; }
+  :root[data-proposal][data-hub-tone] .main:has(.planning-calendar) .ds-page-icon { display: none; }
+  :root[data-proposal][data-hub-tone] .main:has(.planning-calendar) .headline em { color: var(--pd-accent); }
+  :root[data-proposal][data-hub-tone] .scope-detailtitle {
+    border-bottom: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  :root[data-proposal][data-hub-tone] .scope-detail > .scope-actionrow { margin-bottom: 12px; }
+  :root[data-proposal][data-hub-tone] .scope-next-action {
+    background: linear-gradient(140deg, #3a2aa6, #2a1f7c);
+    color: #fff;
+    border-color: transparent;
+  }
+  :root[data-proposal][data-hub-tone] .scope-next-action :is(span, small) { color: #ded8ff; }
+}
+
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .main .card.planning-calendar { padding: 0; }
+  .planning-calendar .agenda-mobile-heading {
+    min-height: 34px;
+    padding: 0 0 7px;
+    text-transform: capitalize;
+    color: var(--pd-muted);
+    border-bottom: 1px solid var(--pd-line);
+  }
+  .planning-calendar .planning-date-link {
+    background: transparent;
+    border: 0;
+    color: var(--pd-ink);
+    font-weight: 650;
+    padding: 7px 0 7px 12px;
+  }
+  .planning-day-empty { margin: 0; padding-block: 8px 2px; color: var(--pd-muted); }
+}
+
+:root[data-proposal][data-hub-tone] .fiche-sheet-identity .ds-page-icon { display: none; }
+:root[data-proposal][data-hub-tone] .fiche-sheet .fiche-sheet-tabs button {
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  color: var(--pd-muted);
+  font-weight: 500;
+}
+:root[data-proposal][data-hub-tone] .fiche-sheet .fiche-sheet-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--pd-accent);
+  color: var(--pd-ink);
+  font-weight: 650;
+}
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .main .fiche-back { display: none !important; }
+  :root[data-proposal][data-hub-tone] .fiche-sheet .fiche-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root[data-proposal][data-hub-tone] .fiche-sheet .fiche-metrics .metric strong { font-size: 19px; }
+}
+
+:root[data-proposal][data-hub-tone] .main .headline .ds-page-icon { display: none; }
+:root[data-proposal][data-hub-tone] .main .headline em { color: var(--pd-accent); font-style: normal; }
+
+:root[data-proposal][data-hub-tone] .modal-back { background: rgb(16 10 33 / .46); }
+:root[data-proposal][data-hub-tone] .modal {
+  background: var(--pd-bg);
+  border-radius: 20px;
+}
+:root[data-proposal][data-hub-tone] .modal .modal-close {
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+  background: transparent;
+  border: 0;
+  color: var(--pd-accent);
+  font-size: 13px;
+}
+.dialog-grip { display: none; }
+:root[data-proposal][data-hub-tone] .modal.dialog-composer { padding: 0; max-width: 600px; }
+.dialog-composer .trainer-observation { gap: 0; }
+.observation-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  background: var(--pd-bg);
+  border-bottom: 1px solid var(--pd-line);
+}
+.observation-toolbar h2 { margin: 0; font-size: 15px; text-align: center; }
+.observation-toolbar button:first-child { justify-self: start; }
+.observation-toolbar button:last-child { justify-self: end; }
+.observation-editor {
+  display: grid;
+  gap: 10px;
+  margin: 14px;
+  padding: 14px;
+  border: 1px solid var(--pd-line);
+  border-radius: 16px;
+  background: var(--pd-panel);
+}
+.observation-editor textarea { width: 100%; min-height: 140px; max-width: 100%; }
+.observation-editor > button { justify-self: start; }
+@media (max-width: 640px) {
+  :root[data-proposal][data-hub-tone] .modal.dialog-sheet {
+    border-radius: 18px 18px 0 0 !important;
+    max-height: 88dvh;
+    translate: 0 var(--dialog-drag, 0);
+  }
+  :root[data-proposal][data-hub-tone] .modal.dialog-sheet::before { display: none; }
+  .dialog-grip {
+    display: grid;
+    place-items: center;
+    height: 24px;
+    margin-top: -18px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .dialog-grip::before {
+    content: "";
+    width: 38px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--pd-line);
+  }
+  :root[data-proposal][data-hub-tone] .modal.dialog-composer {
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important;
+  }
+  .observation-toolbar h2 { font-size: 13px; }
+  .observation-toolbar button { font-size: 11px; }
 }

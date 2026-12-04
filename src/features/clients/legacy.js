@@ -44,25 +44,115 @@ function clientsPage(){
       <button class="${state.clientView==='cards'?'primary':'secondary'} tiny" onclick="changeTab('clientView','cards')">${mobileIcon('grid',16)} Cartes</button>
       <button class="${state.clientView==='table'?'primary':'secondary'} tiny" onclick="changeTab('clientView','table')">${mobileIcon('list',16)} Tableau</button>
     </div><span class="badge purple">HubSpot non connecté</span></div>
-    ${!rows.length?'<p class="empty">Aucun client trouvé.</p>':`<div class="cia-mobile-only"><div class="trainer-grid">${rows.map(clientDirectoryCard).join('')}</div></div><div class="cia-desktop-only">${state.clientView==='cards'?`<div class="trainer-grid">${rows.map(clientDirectoryCard).join('')}</div>`:`<div class="table-wrap"><table class="tbl"><thead><tr><th>Client</th><th>Secteur</th><th>Ville</th><th>Formations</th><th>Formateurs associés</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(clientDetails[c.id].industry)}</td><td>${esc(clientDetails[c.id].city||'—')}</td><td>${formations.filter(f=>f.clientId===c.id).length}</td><td>${assignedTrainersOfClient(c.id).length}</td><td><button class="ghost" onclick="openClient('${c.id}')">Voir ↗</button></td></tr>`).join('')}</tbody></table></div>`}</div>`} `;
+    ${!rows.length?'<p class="empty">Aucun client trouvé.</p>':`<div class="cia-mobile-only">${window.HubComponents.renderDirectoryList(rows.map(c=>{
+    const d=clientDetails[c.id];
+    const clientFormations=new Set(formations.filter(f=>f.clientId===c.id).map(f=>f.id));
+    const next=db.sessions.filter(session=>clientFormations.has(session.formationId)&&session.date>=parisToday()&&!['Annulée','Réalisée'].includes(session.status)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    return {name:c.name,detail:[next?'Session le '+fmtDate(next.date,{day:'numeric',month:'short'}):'Aucune session à venir',d.city].filter(Boolean).join(' · '),
+      action:`openClient('${c.id}')`,avatarHtml:`<span class="client-avatar directory-company-avatar" aria-hidden="true">${esc(c.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase())}</span>`};
+  }))}</div><div class="cia-desktop-only">${state.clientView==='cards'?`<div class="trainer-grid">${rows.map(clientDirectoryCard).join('')}</div>`:`<div class="table-wrap"><table class="tbl"><thead><tr><th>Client</th><th>Secteur</th><th>Ville</th><th>Formations</th><th>Formateurs associés</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(clientDetails[c.id].industry)}</td><td>${esc(clientDetails[c.id].city||'—')}</td><td>${formations.filter(f=>f.clientId===c.id).length}</td><td>${assignedTrainersOfClient(c.id).length}</td><td><button class="ghost" onclick="openClient('${c.id}')">Voir ↗</button></td></tr>`).join('')}</tbody></table></div>`}</div>`} `;
+}
+function clientFicheTabs(c){
+  const count=(db.clientFicheNotes?.[c.id]||[]).length;
+  return [['formations','Formations'],['contacts','Interlocuteurs'],['documents','Documents'],['notes',count?`Notes (${count})`:'Notes'],['company','Entreprise']];
+}
+function clientFicheData(c){
+  const formationsForClient=formations.filter(formation=>formation.clientId===c.id);
+  const ids=new Set(formationsForClient.map(formation=>formation.id));
+  const sessions=db.sessions.filter(session=>ids.has(session.formationId)&&session.status!=='Annulée')
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  return {formations:formationsForClient,ids,sessions};
+}
+function clientFicheSection(c,tab){
+  const details=clientDetails[c.id]||{};
+  const {ids,sessions}=clientFicheData(c);
+  if(tab==='contacts'){
+    return `<h2 class="reference-fiche-sr">Interlocuteurs</h2><div class="reference-fiche-group"><div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow">${esc(details.contact||'Aucun interlocuteur renseigné.')}</div></div></div>`;
+  }
+  if(tab==='documents'){
+    const docs=db.deliverables.filter(doc=>ids.has(doc.formationId)&&doc.versions?.length);
+    return `<h2 class="reference-fiche-sr">Documents</h2>${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<button class="reference-fiche-row" onclick="openModal('document-preview','${esc(doc.id)}')"><span class="reference-fiche-ico">${mobileIcon('docs',15)}</span><span class="grow"><strong>${esc(doc.versions.at(-1).filename||doc.title)}</strong><small>${esc(doc.title)}</small></span>${badge(doc.status)}</button>`).join('')}</div>`:'<p class="empty">Aucun document.</p>'}`;
+  }
+  if(tab==='company')return `<h2 class="reference-fiche-label">Informations sur l’entreprise</h2>${clientCompanyFacts(details)}`;
+  if(tab==='notes'){
+    const notes=db.clientFicheNotes?.[c.id]||[];
+    const observations=db.internalReviews.filter(record=>record.kind==='observation'&&ids.has(record.formationId));
+    const rows=[
+      ...notes.map(note=>({text:note.text,date:note.date,subtitle:'AMO'})),
+      ...observations.map(record=>({text:record.reason,date:record.createdAt.slice(0,10),subtitle:trainerById(record.trainerId)?.name||'Formateur'}))
+    ].sort((a,b)=>b.date.localeCompare(a.date));
+    return `<div class="reference-fiche-note-head"><span>Notes internes : jamais visibles côté formateur.</span><button class="primary tiny" onclick="openClientFicheNote()">Nouvelle note</button></div>
+      <form class="reference-fiche-note-form" hidden onsubmit="event.preventDefault();saveClientFicheNote(this)"><label>Note<textarea name="note" class="field" rows="4" maxlength="4000" required></textarea></label><button class="primary tiny" type="submit">Enregistrer</button></form>
+      ${rows.length?`<div class="reference-fiche-group">${rows.map(note=>`<article class="reference-fiche-row"><span class="grow"><strong class="reference-note-text">${esc(note.text)}</strong><small>${fmtDate(note.date)} · ${esc(note.subtitle)}</small></span></article>`).join('')}</div>`:'<p class="empty">Aucune note.</p>'}`;
+  }
+  const today=parisToday();
+  const next=sessions.filter(session=>session.date>=today&&session.status!=='Réalisée');
+  const past=sessions.filter(session=>!next.includes(session)).reverse();
+  return `<h2 class="reference-fiche-sr">Formations</h2>${clientSessionGroup('À venir',next,'upcoming')}${clientSessionGroup('Passées',past,'past')}${sessions.length?'':'<p class="empty">Ce client n’a pas encore de formation.</p>'}`;
 }
 function clientDetail(){
-  const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id];
-  const fs=formations.filter(f=>f.clientId===c.id);
-  const sessions=db.sessions.filter(s=>fs.some(f=>f.id===s.formationId)).sort((a,b)=>a.date.localeCompare(b.date));
-  const next=sessions.find(s=>s.date>=parisToday()&&!['Annulée','Réalisée'].includes(s.status));
-  const trainers=assignedTrainersOfClient(c.id);
-  return `<button class="ghost" onclick="go('clients')">← Annuaire clients</button>
-    <section class="amo-hero client-dashboard-hero"><div><div class="eyebrow">${esc([d.industry,d.city].filter(Boolean).join(' · '))}</div><h1 class="headline">${esc(c.name)}</h1><p>${fs.length} formation(s) · ${sessions.length} session(s) · ${trainers.length} formateur(s) mobilisé(s)</p></div>
-      <div class="amo-next"><small>PROCHAINE SESSION</small>${next?`<strong>${esc(formOf(next).title)}</strong><span>${fmtDate(next.date)} · ${esc(next.city)}</span><button class="secondary tiny" onclick="openSession(${next.id})">Voir la session</button>`:'<strong>Aucune session programmée</strong>'}</div></section>
-    ${d.description?`<section class="card client-profile-description"><p lang="en">${esc(d.description)}</p></section>`:''}
-    <div class="detail-grid client-dashboard">
-      <section class="card">${cardTitle('Formations')}
-        ${fs.map(f=>`<button class="line-item clickable-row" onclick="openFormation('${f.id}')"><span class="grow"><strong>${esc(f.title)}</strong><span class="item-sub">${formationDates(f.id)}</span></span>${badge(f.status)}<span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucune formation.</p>'}
-        <h3 class="section-title client-subheading">Équipe mobilisée</h3>
-        ${trainers.map(t=>`<button class="line-item clickable-row" onclick="openTrainer(${t.id})">${trainerAvatar(t,36)}<span class="grow"><strong>${trainerName(t)}</strong><span class="item-sub">${esc(t.city)}</span></span><span class="row-chevron" aria-hidden="true">›</span></button>`).join('')||'<p class="empty">Aucun formateur affecté.</p>'}
-      </section><section class="card">${cardTitle('Informations sur l’entreprise')}
-        ${clientCompanyFacts(d)}
-        ${d.address?`<a class="secondary tiny client-directions" href="${esc(mapsUrl(d.address,d.city))}" target="_blank" rel="noopener noreferrer">${mobileIcon('pin',16)} Itinéraire</a>`:''}
-      </section></div>`;
+  if(state.role!=='amo')return '<p class="empty">Accès réservé à l’équipe interne.</p>';
+  const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id]||{};
+  const count=clientFicheData(c).formations.length;
+  const tabs=clientFicheTabs(c);
+  const tab=state.clientFicheId===c.id&&tabs.some(([key])=>key===state.clientFicheTab)?state.clientFicheTab:'formations';
+  const actions=[
+    referenceFicheAction('Appel','phone',d.phone?'':"selectClientFicheTab('contacts')",d.phone?'tel:'+String(d.phone).replace(/[^+0-9]/g,''):''),
+    referenceFicheAction('E-mail','mail',d.email?'':"selectClientFicheTab('contacts')",d.email?'mailto:'+d.email:''),
+    referenceFicheAction('Note','edit','openClientFicheNote()'),
+    referenceFicheAction('Plus','ellipsis',"openModal('client-fiche-more')")
+  ];
+  const avatar=`<span class="reference-fiche-avatar reference-fiche-company">${esc(referenceInitials(c.name))}</span>`;
+  const meta=referenceFichePill(count+(count===1?' formation':' formations'))+(Number.isFinite(d.employees)?referenceFichePill(d.employees+' employés'):'');
+  return `<button class="reference-fiche-back" onclick="go('clients')">${mobileIcon('back',15)} Retour à l’annuaire clients</button>
+    ${referenceFicheCard('client',avatar,c.name,[d.industry,d.city].filter(Boolean).join(' · '),meta,actions,tabs,tab,clientFicheSection(c,tab))}`;
+}
+function clientFicheMorePanel(){
+  const c=clientById(state.selectedClient)||clients[0],details=clientDetails[c.id]||{};
+  const website=window.HubDomain.safeDepositLink(details.website||'');
+  return `<div class="reference-settings">${referenceSheetGrip('closeModal()')}${referenceSheetHeader('Plus','closeModal()')}
+    <div class="reference-sheet-body">${referenceSheetGroup('',[
+      referenceSheetRow({title:'Voir les interlocuteurs',icon:'trainers',action:"closeModal();selectClientFicheTab('contacts')"}),
+      referenceSheetRow({title:'Informations sur l’entreprise',icon:'clients',action:"closeModal();selectClientFicheTab('company')"}),
+      ...(website?[referenceSheetRow({title:'Site web',icon:'link',href:website})]:[]),
+      referenceSheetRow({title:'Ouvrir dans HubSpot',icon:'link',action:"flash('HubSpot n’est pas connecté')"})
+    ])}</div></div>`;
+}
+function clientSessionGroup(label,sessions,period){
+  if(!sessions.length)return '';
+  return `<section class="reference-fiche-period" data-client-period="${period}"><h3 class="reference-fiche-label">${label} · ${sessions.length}</h3>
+    <div class="reference-fiche-group">${sessions.map(session=>{
+      const assigned=activeAssignments(session.id).map(a=>trainerById(a.trainerId)?.name).filter(Boolean);
+      const status=session.status==='Réalisée'?'Réalisée':assigned.length?'Confirmé':db.proposals.some(p=>p.sessionId===session.id&&p.status==='Envoyée')?'Proposition envoyée':'À staffer';
+      return `<button class="reference-fiche-row" onclick="openSession(${session.id})"><span class="reference-fiche-date"><strong>${session.date.slice(8)}</strong><small>${fmtDate(session.date,{month:'short'}).replace('.','')}</small></span>
+       <span class="grow"><strong>${esc(formOf(session).title)}</strong><small>${esc([assigned.join(', ')||'Aucun formateur',session.city].filter(Boolean).join(' · '))}</small></span>
+       ${referenceFichePill(status,assigned.length?'reference-fiche-ok':'reference-fiche-warn')}</button>`;
+    }).join('')}</div></section>`;
+}
+function selectClientFicheTab(tab){
+  if(state.role!=='amo'||state.page!=='client-detail')return;
+  const c=clientById(state.selectedClient)||clients[0],root=document.querySelector('.reference-fiche-client');
+  if(!root||!clientFicheTabs(c).some(([key])=>key===tab))return;
+  state.clientFicheId=c.id;
+  state.clientFicheTab=tab;
+  patchFicheTab(root,tab,clientFicheSection(c,tab));
+}
+function openClientFicheNote(){
+  selectClientFicheTab('notes');
+  const form=document.querySelector('.reference-fiche-note-form');
+  if(!form)return;
+  form.hidden=false;
+  form.elements.note.focus({preventScroll:true});
+}
+function saveClientFicheNote(form){
+  if(state.role!=='amo'||state.page!=='client-detail')return;
+  const c=clientById(state.selectedClient),text=form.elements.note.value.trim();
+  if(!c||!text||text.length>4000)return;
+  const notes=db.clientFicheNotes||={};
+  (notes[c.id]||=[]).unshift({text,date:parisToday()});
+  save();
+  const tab=document.querySelector('[data-fiche-tab="notes"]');
+  if(tab)tab.textContent='Notes ('+notes[c.id].length+')';
+  selectClientFicheTab('notes');
+  flash('Note enregistrée.');
 }

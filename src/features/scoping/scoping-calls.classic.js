@@ -136,8 +136,7 @@ function slotsFor(f,record,days=14){
   const declared=(db.availability||[]).filter(x=>x.trainerId===trainerId&&x.date===date&&x.status==='Disponible');
   for(const item of declared)if(item.start)candidates.add(item.start);
   const profile=db.agendaV2?.[trainerId];
-  const weekly=profile?.weeklyOverrides?.[date]||profile?.weekly?.[weekday];
-  if(weekly?.on&&weekly.start)candidates.add(weekly.start);
+  for(const slot of window.trainerRecurringRanges?.(trainerId,date)||[])candidates.add(slot.start);
   const snapshots=profile?.externalAvailability?.windows||[];
   for(const item of snapshots)if(item.date===date&&item.status==='free'&&item.start)candidates.add(item.start);
   for(const start of [...candidates].sort()){
@@ -198,7 +197,7 @@ function contactMarkup(f){
 function availabilityMarkup(f,r){
  const trainer=formTrainer(f),mode=calendarMode(trainer),list=slotsFor(f,r,14),from=state.scopingStartDate||localDate();
  const frozen=['confirmed','done','cancelled'].includes(r.status);
- return `${participantControls(f,r)}<div class="scope-sectionhead"><h3>Disponibilités du formateur</h3><small>Sélectionnez les créneaux à proposer au client</small></div>
+ return `<div class="scope-sectionhead"><h3>Disponibilités du formateur</h3><small>Sélectionnez les créneaux à proposer au client</small></div>
  <div class="scope-availabilitytop"><span class="scope-availability ${mode.kind}">${escapeText(mode.label)}</span>
  <label class="scope-inline">À partir du <input class="scope-date-picker" type="date" value="${escapeText(from)}" min="${localDate()}" onchange="scopingSetStartDate(this.value)" ${frozen?'disabled':''}></label>
  <label class="scope-inline">Durée <select id="scope-duration" onchange="scopingDuration(this.value)" ${frozen?'disabled':''}>${[15,30,45,60].map(n=>`<option ${r.duration===n?'selected':''} value="${n}">${n} min</option>`).join('')}</select></label></div>
@@ -247,8 +246,13 @@ function documentsMarkup(f){
 
 function historyMarkup(r){return r.history.length?`<details class="scope-history"><summary>Historique des modifications (${r.history.length})</summary>${r.history.slice(-7).reverse().map(e=>`<div>${escapeText(e.at.slice(0,16).replace('T',' '))} · ${escapeText(e.text)}</div>`).join('')}</details>`:'';}
 function summaryMarkup(f,r){const trainer=formTrainer(f),client=clientRecord(f),dates=sessionsOf(f),date=callSessionDate(f),timing=window.HubDomain.scopingTiming(dates[0],r,Date.now());
- return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status==='done'&&r.noteStatus==='validated'?'closed':r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${callSession(f)?.people??'—'}</strong></div><div><span>Jalon J-14</span><strong>${fmt(timing.dueOn)} · ${escapeText(timing.timing)}</strong></div></div><p class="item-sub">Passation AE → AMO : ${r.handoffDate?fmt(r.handoffDate):'Non renseignée'} ${timing.lateOnboarding?'· Onboarding tardif':''}</p><label class="scope-field">Date de passation <input class="field" type="date" value="${escapeText(r.handoffDate||'')}" onchange="scopingSetHandoff(this.value)"></label><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
+ return `<div class="scope-detailtitle"><div><span class="scope-eyebrow">FICHE DE CADRAGE</span><h2>${escapeText(client.name)}</h2><p>${escapeText(f.title)}</p></div>${markupPill(r.status==='done'&&r.noteStatus==='validated'?'closed':r.status)}</div><div class="scope-facts"><div><span>Formation</span><strong>${fmt(date)}</strong></div><div><span>Formateur</span><strong>${escapeText(trainer?.name||'À staffer')}</strong></div><div><span>Participants</span><strong>${callSession(f)?.people??'—'}</strong></div><div><span>Jalon J-14</span><strong>${fmt(timing.dueOn)} · ${escapeText(timing.timing)}</strong></div></div><div class="scope-actionrow"><button class="secondary tiny" onclick="openFormation('${escapeText(f.id)}')">Voir la formation</button><button class="secondary tiny" onclick="openClient('${escapeText(f.clientId)}')">Voir le client</button>${trainer?`<button class="secondary tiny" onclick="openTrainer(${trainer.id})">Fiche formateur</button>`:''}</div>`;
 }
+function handoffMarkup(f,r){
+ const timing=window.HubDomain.scopingTiming(sessionsOf(f)[0],r,Date.now());
+ return `<details class="scope-handoff"><summary>Passation AE → AMO${timing.lateOnboarding?' · Onboarding tardif':''}</summary><p class="item-sub">Passation AE → AMO : ${r.handoffDate?fmt(r.handoffDate):'Non renseignée'} ${timing.lateOnboarding?'· Onboarding tardif':''}</p><label class="scope-field">Date de passation <input class="field" type="date" value="${escapeText(r.handoffDate||'')}" onchange="scopingSetHandoff(this.value)"></label></details>`;
+}
+
 function scheduleMarkup(r){
  if(['confirmed','done'].includes(r.status)){
   return `<div class="scope-sectionhead"><h3>Créneau confirmé</h3><small>Choix du client</small></div>
@@ -436,13 +440,11 @@ function detailMarkup(f,r){
  const active=state.scopingDetailTab||(r.status==='done'?'notes':r.status==='confirmed'?'prep':r.status==='pending'?'follow':'plan');
  const next=r.status==='todo'?'Choisir des disponibilités du formateur':r.status==='pending'?'Appeler le client et confirmer son choix':r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
  return `<section class="scope-detail card">
- <button type="button" class="scope-back-mobile" onclick="scopingBackToList()">${scopeIcon('chevron',16)} Tous les calls</button>
  ${summaryMarkup(f,r)}
- ${active!=='plan'&&r.status==='confirmed'?participantControls(f,r):''}
  <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.status==='confirmed'?'Un seul créneau validé':r.proposals.length+' disponibilité(s) sélectionnée(s) · client à contacter'}</small></div>
  <div class="scope-v3-tabs" role="tablist" aria-label="Étapes du cadrage">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${active===key}" class="${active===key?'active':''}" onclick="scopingSetTab('${key}')">${label}</button>`).join('')}</div>
  <div class="scope-content scope-v3-content">
- ${active==='plan'?`<section>${availabilityMarkup(f,r)}</section>`:''}
+ ${active==='plan'?`<section>${availabilityMarkup(f,r)}<details class="scope-handoff" ${state.scopingParticipantsOpen?'open':''} ontoggle="state.scopingParticipantsOpen=this.open" ${eligibleParticipants(f).length?'':'hidden'}><summary>Participants et compte rendu</summary><div class="scope-participants">${participantControls(f,r)}</div></details>${handoffMarkup(f,r)}</section>`:''}
  ${active==='follow'?`<section><div class="scope-sectionhead"><h3>Contacter le client</h3><small>Étape téléphonique</small></div>
  <p class="scope-help">Appelez le client avec les créneaux sélectionnés, puis confirmez ci-dessous le seul créneau retenu.</p>
  ${contactMarkup(f)}
@@ -618,7 +620,7 @@ function trainerCallPage(){
  const confirmed=assigned.filter(x=>x.record.status==='confirmed').length;
  return `<div class="scope-root scope-trainer-root ${state.scopingTrainerMobileDetail?'scope-v3-detail-open':''}">
  <header class="scope-hero"><div><span class="scope-eyebrow">ESPACE FORMATEUR</span><h1>Call de cadrage<span>.</span></h1>
- <p>Retrouvez uniquement les créneaux confirmés avec les clients. Vos disponibilités se gèrent depuis votre agenda.</p></div><span class="scope-demo-chip">Démonstration locale</span></header>
+ <p>Consultez vos créneaux confirmés et déposez vos comptes rendus.</p></div></header>
  <div class="scope-statgrid"><div class="scope-stat"><span>Confirmés</span><strong>${confirmed}</strong><small>Calls à venir</small></div>
  <div class="scope-stat"><span>Réalisés</span><strong>${assigned.filter(x=>x.record.status==='done').length}</strong><small>Calls passés</small></div></div>
  <div class="scope-layout"><section class="scope-list card"><div class="scope-listhead"><h2>Mes calls confirmés</h2><span>${assigned.length} dossier(s)</span></div>
@@ -630,9 +632,9 @@ function trainerCallPage(){
  <button type="button" class="scope-back-mobile" onclick="scopingTrainerBackToList()">${scopeIcon('chevron',16)} Mes calls</button>
  <div class="scope-detailtitle"><div><span class="scope-eyebrow">CRÉNEAU CONFIRMÉ PAR LE CLIENT</span><h2>${escapeText(selected.client.name)}</h2><p>${escapeText(selected.f.title)}</p></div>${markupPill(selected.record.status)}</div>
  <div class="scope-content"><section><p class="scope-success">Call confirmé le ${fmt(selected.record.date)} de ${selected.record.start} à ${selected.record.end}</p>
- <p class="scope-help">Le créneau a été retenu par l’AMO après son appel au client. Cette confirmation est enregistrée dans la démonstration locale ; aucun push externe n’a été envoyé.</p></section>
+ </section>
  <section><div class="scope-sectionhead"><h3>Compte rendu</h3><small>Déposer votre note pour l’AMO</small></div>
- <p class="scope-help">Déposez ici votre note de cadrage au format PDF ou Word. L’AMO la retrouvera dans son onglet Compte rendu pour la transmettre dans HubSpot.</p>
+ <p class="scope-help">Déposez votre note en PDF ou Word pour la transmettre à l’AMO.</p>
  ${scopingNotePanel(selected.f.id,true)}</section></div></section>`:'<section class="scope-detail card"><p class="scope-empty">Vos prochains calls confirmés apparaîtront ici.</p></section>'}</div>
  <p class="scope-footnote">Données de démonstration locales : une synchronisation serveur sera nécessaire pour partager les confirmations entre appareils et envoyer de vraies notifications.</p></div>`;
 }

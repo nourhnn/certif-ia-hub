@@ -54,7 +54,6 @@ C4:{industry:'Conseil et management',employees:60,city:'Paris',address:'',websit
 C5:{industry:'Comptabilité (démo)',employees:10,city:'Paris',address:'',website:'',contact:'Contact client non renseigné',hubspot:'Référence HubSpot à connecter',notesTrainer:'Informations à confirmer'}
 };
 export const missionRatings: Record<string,{score:number|null;period?:string;nps:number|null;certif?:number;participants?:number;public?:boolean;source:string;formation5?:number}>={'A3':{score:9.1,period:'2026-10',nps:9.1,certif:9.3,participants:9.0,public:true,source:'Évaluation fictive'},'A2':{score:null,period:'2026-11',nps:null,source:'À évaluer'},'A1':{score:null,period:'2026-11',nps:null,source:'À évaluer'}};
-export const proposedMatchingWeights={expertise:40,availability:30,localisation:20,experience:10};
 export const proposedReliabilityWeights={delivery:30,nps:40,feedback:10,incidents:20}; // V1.9, démonstration non approuvée métier
 
 /* Historical demo scenarios: stable IDs, no real people or external records. */

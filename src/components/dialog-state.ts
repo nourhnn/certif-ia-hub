@@ -17,6 +17,7 @@ export function setDialog(state: DialogHost, dialog: DialogState | null): void {
 }
 
 const dialogLabels: Readonly<Record<string, string>> = {
+  'trainer-observation': 'Nouvelle observation',
   'trainer-notifications': 'Centre de notifications',
   'amo-notifications': 'Centre de notifications',
   'prepare-proposal': 'Préparer une proposition',
@@ -28,9 +29,17 @@ const dialogLabels: Readonly<Record<string, string>> = {
   'document-preview': 'Détail du document',
   'google-calendar': 'Connexion Google Agenda',
   'hub-settings': 'Réglages',
+  'client-fiche-more': 'Plus',
+  'hub-terms': 'Conditions d’utilisation',
 };
 
 export function renderDialog(kind: string, content: string, operational: boolean): string {
   const label = Object.hasOwn(dialogLabels, kind) ? dialogLabels[kind] : 'Détail';
-  return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${operational ? 'ops-modal' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}"><button class="modal-close" aria-label="Fermer" onclick="closeModal()">×</button>${content}</div></div>`;
+  const composer = kind === 'trainer-observation';
+  const fullScreen = composer || kind === 'hub-search';
+  const size = fullScreen ? 'dialog-full' : 'dialog-sheet';
+  const referenceSheet = ['hub-settings','hub-terms','client-fiche-more'].includes(kind);
+  const close = composer || referenceSheet ? '' : '<button type="button" class="modal-close" aria-label="Fermer" onclick="closeModal()">Fermer</button>';
+  const handle = fullScreen || referenceSheet ? '' : '<div class="dialog-grip" aria-hidden="true"></div>';
+  return `<div class="modal-back" role="presentation" onclick="if(event.target===this)closeModal()"><div class="modal ${operational ? 'ops-modal' : ''} ${size}${composer ? ' dialog-composer' : ''}${referenceSheet ? ' reference-sheet' : ''}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">${handle}${close}${content}</div></div>`;
 }

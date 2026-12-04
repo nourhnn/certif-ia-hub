@@ -13,7 +13,7 @@ describe('app shell and base more sheet',()=>{
   const input={open:false,trainer:true,trainerId:1,trainers:[{id:1,label:'A < B'}]};
   expect(renderMobileMoreSheet(input)).toBe('');
   const html=renderMobileMoreSheet({...input,open:true});
-  expect(html).toContain('role="dialog"');expect(html).toContain('aria-modal="true"');expect(html).toContain('A &lt; B');expect(html).toContain('trainer-docs');expect(html).not.toContain('Monthly AMO');
+  expect(html).toContain('role="dialog"');expect(html).toContain('aria-modal="true"');expect(html).toContain('A &lt; B');expect(html).toContain('trainer-tasks');expect(html).not.toContain('Monthly AMO');
  });
  it('preserves application landmarks and evaluates dynamic fragments in their original order',()=>{
   const order:string[]=[];const fragment=(key:string)=>()=>{order.push(key);return '<p>'+key+'</p>';};

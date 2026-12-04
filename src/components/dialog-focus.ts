@@ -17,6 +17,32 @@ export function beforeDialogRender(root: HTMLElement): boolean {
   return hadDialog;
 }
 
+function bindDialogGrip(dialog: HTMLElement): void {
+  const grip = dialog.querySelector<HTMLElement>('.dialog-grip');
+  if (!grip) return;
+  let start: { pointerId: number; y: number } | undefined;
+
+  grip.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    start = { pointerId: event.pointerId, y: event.clientY };
+    grip.setPointerCapture(event.pointerId);
+  });
+  grip.addEventListener('pointermove', event => {
+    if (start?.pointerId !== event.pointerId) return;
+    dialog.style.setProperty('--dialog-drag', `${Math.max(0, event.clientY - start.y)}px`);
+  });
+  grip.addEventListener('pointerup', event => {
+    if (start?.pointerId !== event.pointerId) return;
+    if (event.clientY - start.y >= 72) dialog.querySelector<HTMLButtonElement>('.modal-close')?.click();
+    start = undefined;
+    dialog.style.removeProperty('--dialog-drag');
+  });
+  grip.addEventListener('lostpointercapture', () => {
+    start = undefined;
+    dialog.style.removeProperty('--dialog-drag');
+  });
+}
+
 export function afterDialogRender(root: HTMLElement, hadDialog: boolean): void {
   const dialog = root.querySelector<HTMLElement>(overlay);
   if (!dialog) {
@@ -31,6 +57,7 @@ export function afterDialogRender(root: HTMLElement, hadDialog: boolean): void {
     return;
   }
   dialog.tabIndex = -1;
+  bindDialogGrip(dialog);
   if (!dialog.contains(root.ownerDocument.activeElement)) {
     (visibleControls(dialog)[0] ?? dialog).focus({ preventScroll: true });
   }

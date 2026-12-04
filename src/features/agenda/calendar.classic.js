@@ -26,6 +26,8 @@ function calendarConflictBase(entry,trainerId,options={}){
 
 function openCalendarEvent(date,id,slot=false,edit=false){
   if(slot&&state.role!=='formateur')return;
+  const period=slot&&id&&db.availability.find(entry=>entry.id===id&&entry.trainerId===state.trainerId)?.periodId;
+  if(period&&window.editUnavailablePeriod)return window.editUnavailablePeriod(period);
   const formation=!slot&&!edit&&state.role==='amo'&&
     (db.calendarEvents||[]).some(e=>e.trainerId===null&&e.id===id&&e.eventType==='formation');
   state.modal={kind:slot?'availability':formation?'agenda-formation':'calendar-event',id,date};

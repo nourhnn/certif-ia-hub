@@ -1,4 +1,4 @@
-export type DepositFormat = 'file' | 'link' | 'text' | 'audio';
+export type DepositFormat = 'file' | 'link' | 'text' | 'audio' | 'note';
 export const depositLimit = 12 * 1024 * 1024;
 
 export function safeDepositLink(value: string): string | null {
@@ -11,9 +11,13 @@ export function safeDepositLink(value: string): string | null {
 }
 
 export function depositFormats(type: string): readonly DepositFormat[] {
-  return ['CADRAGE', 'RETOUR'].includes(type)
-    ? ['file', 'link', 'text', 'audio']
-    : ['file', 'link'];
+  if (type === 'PHOTOS') return ['file'];
+  if (type === 'CADRAGE' || type === 'RETOUR') return ['note', 'file', 'link', 'text', 'audio'];
+  return ['file', 'link'];
+}
+
+export function depositRequiresNote(type: string, noteOptional?: boolean): boolean {
+  return type !== 'PHOTOS' && (type !== 'COMPLEMENT' || noteOptional !== true);
 }
 
 export function depositStatus(type: string, requiresReview?: boolean): 'Validé' | 'Déposé' {

@@ -55,9 +55,13 @@ function trainerProfile(){
   const t=trainerById(state.trainerId);
   const p=db.profiles?.[t.id]||{};
   const field=(label,name,value,type='text',required=false)=>`<label>${label}<input class="field" name="${name}" type="${type}" autocomplete="${({name:'name',city:'address-level2',email:'email',phone:'tel',linkedin:'url'})[name]||'off'}" value="${esc(value)}" ${required?'required':''}></label>`;
-  const detail=(label,value)=>`<div class="info"><small>${label}</small><strong>${esc(value||'—')}</strong></div>`;
-  return `<h1 class="headline">${state.profileEdit?'Modifier mon profil':'Mon profil'}</h1><div class="card profile-intro profile-edit-hero ops-profile-header">${trainerAvatar(t,64)}<div><strong>${trainerName(t)}</strong><div class="item-sub">${esc(t.city)}</div></div>
-    ${state.profileEdit?'':`<button class="primary tiny" onclick="changeTab('profileEdit',true)">Modifier mon profil</button>`}</div>
+  const detail=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value??'Non renseigné')}</dd></div>`;
+  const editing=state.profileEdit;
+  const heading=`<header class="reference-personal-heading"><div><p>Portail formateur</p>
+   <h1>${editing?'Modifier mon profil':'Mon <em>profil.</em>'}</h1>
+   <span>Les informations utiles au staffing et à votre présentation client. Seuls les champs renseignés sont affichés.</span></div>
+   <button class="${editing?'secondary':'primary'}" onclick="changeTab('profileEdit',${!editing})">${editing?'Annuler':'Modifier mon profil'}</button></header>`;
+  return `<div class="reference-fiche-personal">${heading}
     ${state.profileEdit?`<form class="profile-grid profile-editor ops-trainer-profile" onsubmit="event.preventDefault();saveTrainerProfile(this)">
       <section class="card">${cardTitle('Identité et coordonnées','Les informations utilisées pour vos missions.')}<div class="form-grid">
       ${field('Nom complet','name',t.name,'text',true)}${field('Ville','city',t.city,'text',true)}${field('Adresse e-mail','email',t.email,'email',true)}${field('Téléphone','phone',p.phone,'tel')}</div><div class="profile-picture-editor"><div class="profile-picture-preview" aria-hidden="true">${trainerAvatar(t,54)}</div><div><strong>Photo de profil</strong><p class="item-sub">Choisissez une image JPG, PNG ou WebP sur votre appareil.</p></div></div>
@@ -66,11 +70,27 @@ function trainerProfile(){
       ${field('Expertises déclarées (séparées par des virgules)','skills',t.skills.join(', '))}${field('LinkedIn','linkedin',p.linkedin,'url')}${field('Formations','education',p.education)}${field('Projets','projects',p.projects)}${field('Préférences de déplacement','mobility',p.mobility)}
       <label class="profile-wide">Présentation<textarea class="field" name="bio" rows="4">${esc(p.bio)}</textarea></label></div></section>
       <div class="profile-actions"><button type="button" class="secondary" onclick="changeTab('profileEdit',false)">Annuler</button><button class="primary">Enregistrer</button></div>
-    </form>`:`<div class="profile-grid ops-trainer-profile"><section class="card">${cardTitle('Coordonnées')}<div class="info-grid"><div class="info"><small>E-mail</small>${safeContact(t.email,'email')}</div><div class="info"><small>Téléphone</small>${safeContact(p.phone,'phone')}</div>${detail('Ville',t.city)}<div class="info"><small>LinkedIn</small>${linkSafe(p.linkedin,'Ouvrir le profil')}</div></div></section>
-      <section class="card">${cardTitle('Expérience et expertises')}<div class="profile-columns">${[...professionalFacts(t,trainerProfileField(t.id)),['Présentation',p.bio]].map(([label,value])=>professionalFactCard(label,value)).join('')}</div></section>
-      <section class="card">${cardTitle('Mes indicateurs')}${detail('Ponctualité documentaire',personalPunctuality(t.id))}${detail('Gains estimés · journées réalisées',gainsEstimate(t)===null?'Non renseignés':money(gainsEstimate(t)))}${communicableMissionRatings(t.id)}</section>
-      <section class="card ops-demo-role">${cardTitle('Profil de démonstration')}<label for="ops-return-amo">Changer d’espace</label>
-      <select class="field" id="ops-return-amo" onchange="setRole(this.value)"><option value="trainer-${t.id}">Espace Formateur</option><option value="amo">Espace AMO</option></select></section></div>`}`;
+    </form>`:`<div class="reference-personal-grid">
+      <section class="reference-personal-card">
+        <header class="reference-personal-identity">${referenceTrainerAvatar(t)}<div><h2>${esc(t.name)}</h2><p>${esc(t.city)}</p></div></header>
+        <div class="reference-personal-content"><h3 class="reference-fiche-label">Coordonnées</h3><dl class="fiche-facts">
+          <div><dt>Mobile</dt><dd>${safeContact(p.phone,'phone')}</dd></div>
+          <div><dt>E-mail</dt><dd>${safeContact(t.email,'email')}</dd></div>
+          ${detail('Ville',t.city)}${detail('Mobilité',p.mobility)}
+        </dl>
+        <h3 class="reference-fiche-label">Présentation</h3><p>${esc(p.bio||'Présentation à compléter.')}</p>
+        <h3 class="reference-fiche-label">Expertises et LLM</h3><div class="tags">${[...new Set([...t.skills,...trainerProfileField(t.id).llm])].map(skill=>`<span class="tag">${esc(skill)}</span>`).join('')}</div>
+        <details class="reference-fiche-more"><summary>Expérience et expertises détaillées</summary><div class="profile-columns">${professionalFacts(t,trainerProfileField(t.id)).map(([label,value])=>professionalFactCard(label,value)).join('')}</div></details>
+        </div></section>
+      <div class="reference-personal-rail"><section class="reference-personal-card"><header><h2>Mes indicateurs</h2></header><dl class="fiche-facts">
+        ${detail('NPS',personalNps(t.id))}
+        ${detail('Note de formation',window.HubComponents.formatKpi(trainerFormationRating(t.id,true),5))}
+        ${detail('Missions réalisées',completedTrainerMissionCount(t.id))}
+        ${detail('Ponctualité des livrables',personalPunctuality(t.id))}
+      </dl></section>
+      <section class="reference-personal-card reference-personal-ratings">${communicableMissionRatings(t.id)}</section>
+      </div></div>`}</div>`;
+
 }
 
 function missionAuditDisplay(s){let d=db.deliverables.find(d=>d.sessionId===s.id&&docCategory(d)==='AUDIT'&&(state.role==='amo'||trainerCanReadDocument(d)));let ready=!!d?.versions?.length;return `<div class="info"><small>Audit client</small><strong>${ready?'Reçu — démo':'En attente'}</strong><p class="item-sub">${ready?'Audit référencé dans le dossier : accès réel au document après connexion Drive.':'L’audit n’a pas encore été reçu pour cette mission.'}</p></div>`;}
@@ -194,4 +214,18 @@ function missionMatchesTab(assignment,tab){
 }
 
 
-function missionInfoDialog(m){let s=sessionById(m.id),f=formOf(s),c=clientOf(f),d=clientDetails[c.id];return modalBox('Informations client pour la mission','Uniquement les informations utiles au formateur, sans notes internes confidentielles.',`<div class="info-grid">${[['Client',c.name],['Formation',f.title],['Date',fmtDate(s.date)],['Durée',sessionDayCount(s)+' jour(s)'],['Horaires',s.start+'–'+s.end],['Participants',s.people??'À préciser'],['Lieu',s.address||s.city],['Contact',d.contact],['Consignes',d.notesTrainer]].map(([k,v])=>`<div class="info"><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join('')}</div><div class="v19-mission-extra">${missionAuditDisplay(s)}${missionPublicFeedback(s)}</div><div class="modal-actions"><a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(mapsUrl(s.address,s.city))}">Ouvrir l'itinéraire ↗</a><button class="secondary" onclick="closeModal()">Fermer</button></div><p class="footnote">L’adresse précise est à renseigner ; ici le lien indique une ville fictive.</p>`)}
+function missionInfoDialog(m){
+  const session=sessionById(m.id);
+  if(!session||(state.role==='formateur'&&!trainerSessionAccess(session.id)))return '';
+  const formation=formOf(session),client=clientOf(formation),details=clientDetails[client.id]||{};
+  const facts=[['Date',fmtDate(session.date)],['Durée',sessionDayCount(session)+' jour(s)'],
+    ['Horaires',session.start+'–'+session.end],['Participants',session.people??'À préciser'],
+    ['Lieu',session.address||session.city],['Contact',details.contact],['Consignes',details.notesTrainer]];
+  return modalBox('Informations client pour la mission','',`<article class="reference-fiche reference-mission-client">
+    <header class="reference-fiche-hero"><span class="reference-fiche-avatar reference-fiche-company">${esc(referenceInitials(client.name))}</span>
+    <div><h3>${esc(client.name)}</h3><div class="reference-fiche-sub">${esc(formation.title)}</div></div></header>
+    <div class="reference-fiche-body"><dl class="fiche-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Non renseigné')}</dd></div>`).join('')}</dl>
+    <div class="v19-mission-extra">${missionAuditDisplay(session)}${missionPublicFeedback(session)}</div>
+    <div class="modal-actions"><a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(mapsUrl(session.address,session.city))}">Ouvrir l’itinéraire ↗</a></div>
+    </div></article>`);
+}

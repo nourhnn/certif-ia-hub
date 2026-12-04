@@ -1,3 +1,5 @@
+import { renderDirectoryList } from '../components/directory-list';
+import { renderProfileLinks } from '../components/profile-links';
 import { afterDialogRender, beforeDialogRender } from '../components/dialog-focus';
 import * as deadlines from '../domain/deadlines';
 import * as deliverableWorkflow from '../domain/deliverable-workflow';
@@ -10,6 +12,7 @@ import {
   renderFilterControls,
   renderPreservingSearchSelection,
 } from '../features/search/filter-controls';
+import { buildPlanningTimeline } from '../features/planning/timeline';
 import { moveCalendarDate } from '../features/agenda/calendar-navigation';
 import { renderDialog, setDialog } from '../components/dialog-state';
 import * as components from '../components/primitives';
@@ -49,6 +52,7 @@ export function installClassicBridge(target: Window): void {
       ...navigation,
       ...events,
       moveCalendarDate,
+      buildPlanningTimeline,
       routeDialog,
       staffDecisionKinds,
       createThemeSettings,
@@ -57,6 +61,8 @@ export function installClassicBridge(target: Window): void {
     HubMigrations: migrations,
     HubComponents: Object.freeze({
       ...components,
+      renderProfileLinks,
+      renderDirectoryList,
       ...icons,
       ...navigationComponents,
       ...shell,

@@ -283,11 +283,11 @@ function matchingDetailsModal(id){
    'Les expertises et compétences IA documentées sont comparées au sujet de la session.',
    c.check?.label || 'Disponibilité non vérifiée.',
    'La grille conserve le critère de ville. La mobilité déclarée aide à interpréter le résultat.',
-   'Le barème utilise les missions réalisées recensées dans l’historique local.'
+   'La note de formation moyenne des missions terminées est ramenée sur 15 points.'
  ];
  return modalBox('Détail de compatibilité',esc(t.name+' · '+clientOf(formOf(s)).name+' · '+fmtDate(s.date)),
  `<div class="match-overview"><div><span>Score global</span><strong>${c.total===null?'Non calculé':c.total+' /100'}</strong></div></div>
  <div class="match-breakdown">${c.parts.map(([name,points,max],i)=>`<section class="match-criterion"><header><h3>${esc(name)}</h3><span>${points===null?'Donnée insuffisante':points+' / '+max+' pts'}</span></header>${points===null?'':progress(Math.round(points/max*100),name)}<p>${esc(descriptions[i])}</p></section>`).join('')}</div>
- <p class="match-method">Le score additionne les quatre critères. Pondération de démonstration : expertise 40 %, disponibilité 30 %, localisation 20 %, expérience 10 %. Il aide à comparer les profils ; la confirmation du formateur reste nécessaire.</p><div class="modal-actions"><button class="secondary" onclick="closeModal()">Fermer</button></div>`);
+ <p class="match-method">Le score additionne les quatre critères. Pondération de démonstration : expertise 40 %, disponibilité 30 %, localisation 15 %, satisfaction 15 %. Le total est calculé quand les quatre critères sont renseignés. L’envoi reste soumis à validation AMO.</p><div class="modal-actions"><button class="secondary" onclick="closeModal()">Fermer</button></div>`);
 }
 

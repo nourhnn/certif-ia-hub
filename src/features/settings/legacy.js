@@ -41,7 +41,8 @@ function chooseHubAppearance(key){
   applyHubAppearance(key);
   try{localStorage.setItem('certifia-hub-appearance',key)}catch(e){}
   render();
-  $('hub-icon-'+key)?.focus();
+  const icon=$('hub-icon-'+key);
+  if(icon){icon.closest('details').open=true;icon.focus();}
   $('appearance-status').textContent='Variante sélectionnée : '+hubAppearance[key].label+'.';
 }
 
@@ -55,37 +56,163 @@ function openHubSettings(){
   $('settings-heading')?.focus();
 }
 
-function hubSettingsPanel(){
-  const selected=currentHubAppearance(),theme=currentHubTheme();
-  return `<h2 id="settings-heading" tabindex="-1">Réglages</h2>
-    <fieldset class="theme-field"><legend>Thème</legend>
-      <div class="theme-options">${[['light','Clair','sun'],['dark','Sombre','moon'],['auto','Automatique','display']].map(([key,label,icon])=>`<label class="theme-option"><input id="hub-theme-${key}" name="hub-theme" type="radio" value="${key}" ${theme===key?'checked':''} onchange="chooseHubTheme(this.value)"><span class="theme-option-content">${mobileIcon(icon,21)}<strong>${label}</strong></span></label>`).join('')}</div>
-      <p class="item-sub">Automatique suit le thème de ton appareil. Tes réglages sont enregistrés sur cet appareil.</p>
-    </fieldset>
-    <fieldset class="appearance-field"><legend>Icône et couleur du Hub</legend>
-      <div class="appearance-options">${Object.entries(hubAppearance).map(([key,item])=>`<label class="appearance-option" for="hub-icon-${key}">
-        <input id="hub-icon-${key}" name="hub-icon" type="radio" value="${key}" ${selected===key?'checked':''} onchange="chooseHubAppearance(this.value)">
-        <img src="${item.folder}pwa-192.png" width="64" height="64" alt=""><strong>${item.label}</strong>
-      </label>`).join('')}</div>
-      <p class="item-sub">Sur mobile, pour changer l’icône de l’écran d’accueil, supprime le raccourci du Hub, retourne sur le site dans ton navigateur, puis réinstalle l’application depuis le site web.</p>
-      <div class="sr-announcement" id="appearance-status" role="status"></div>
-    </fieldset>
-    <section class="settings-documents" aria-label="Tests de démonstration">
-      <h3>Données de test</h3>
-      <p class="item-sub">Laurent · Groupe Atlas · session du jour, J1 et J2 à compléter. Laurent · session passée, retour envoyé. Sophie · Atelier Cobalt, brouillon à reprendre.</p>
-      <button class="secondary" onclick="resetDemo()">Réinitialiser les données fictives</button>
-    </section>
-    <section class="settings-documents" aria-label="Informations et documents">
-      <h3>Informations et documents</h3>
-      <a class="settings-document" href="https://www.certif-ia.fr/legal/mentions-l%C3%A9gales" target="_blank" rel="noopener noreferrer"><span>${mobileIcon('docs',18)}</span><div><strong>Mentions légales</strong><small>Site officiel de Certif-IA</small></div>${mobileIcon('chevron',18)}</a>
-      <details class="settings-document settings-terms"><summary><span>${mobileIcon('docs',18)}</span><div><strong>Conditions d’utilisation</strong><small>Version de démonstration</small></div>${mobileIcon('chevron',18)}</summary>
-        <div class="settings-terms-body"><p>Ce Hub permet de tester les parcours AMO et formateur avec des données fictives. Utilisez des informations et des fichiers de démonstration.</p>
-        <p>Les réglages, les modifications et les fichiers importés sont conservés dans le navigateur de cet appareil. Les propositions et notifications sont simulées dans le Hub.</p></div>
-      </details>
-      <a class="settings-document" href="${hubCharterFile}" download="${hubCharterFilename}" onclick="saveHubCharter(event)"><span>${mobileIcon('docs',18)}</span><div><strong>Charte de collaboration Certif-IA</strong><small>Télécharger le PDF · Version 2026</small></div>${mobileIcon('download',18)}</a>
-    </section>`;
+function referenceSheetGrip(close){
+  return `<button type="button" class="reference-sheet-grip" aria-label="Fermer en glissant"
+    onclick="${close}" onpointerdown="this.dataset.start=event.clientY;this.setPointerCapture(event.pointerId)"
+    onpointerup="if(event.clientY-Number(this.dataset.start)>45){${close}}"></button>`;
 }
 
+function referenceSheetHeader(title,close,id=''){
+  return `<header class="reference-sheet-header"><button type="button" class="reference-sheet-close" onclick="${close}">Fermer</button>
+    <h2 ${id?`id="${id}" tabindex="-1"`:''}>${title}</h2><span></span></header>`;
+}
+
+function referenceInitials(name){
+  return name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();
+}
+
+function referenceSheetRow({title,subtitle='',icon='',trailing='',initials='',large=false,danger=false,action='',href='',download=''}){
+  const tag=href?'a':action?'button':'div';
+  const navigation=href?`href="${esc(href)}" ${download?`download="${esc(download)}"`:'target="_blank" rel="noopener noreferrer"'}`:'';
+  return `<${tag} class="reference-sheet-row" ${tag==='button'?'type="button"':''} ${navigation} ${action?`onclick="${action}"`:''}>
+    ${initials?`<span class="reference-avatar ${large?'reference-avatar-large':''}" aria-hidden="true">${esc(initials)}</span>`:icon?`<span class="reference-sheet-icon ${danger?'reference-sheet-danger':''}">${mobileIcon(icon,16)}</span>`:''}
+    <span class="reference-sheet-copy"><strong ${large?'class="reference-profile-name"':''}>${esc(title)}</strong>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span>
+    ${trailing?mobileIcon(trailing,15):''}
+  </${tag}>`;
+}
+
+function referenceSheetGroup(title,rows){
+  return `${title?`<h3 class="reference-sheet-label">${title}</h3>`:''}<div class="reference-sheet-group">${rows.join('')}</div>`;
+}
+
+function hubAmoMoreSheet(){
+  if(!state.mobileMore||state.role!=='amo')return '';
+  const choices=[
+    ['documents','docs','Livrables & bilans'],['formations','missions','Formations'],
+    ['trainers','trainers','Formateurs'],['clients','clients','Clients'],['reporting','reporting','Monthly AMO']
+  ];
+  return `<div class="mobile-sheet-overlay reference-sheet-overlay" role="presentation" onclick="if(event.target===this)closeMobileMore()">
+    <section class="mobile-more-sheet reference-sheet" role="dialog" aria-modal="true" aria-label="Plus">
+      ${referenceSheetGrip('closeMobileMore()')}
+      ${referenceSheetHeader('Plus','closeMobileMore()')}
+      <div class="reference-sheet-body">
+        ${referenceSheetGroup('',[referenceSheetRow({title:'Nour Hannachi',subtitle:'AMO · Espace interne',initials:'NH',large:true,trailing:'chevron',action:'openSettingsFromMore()'})])}
+        ${referenceSheetGroup('Pages',choices.map(([page,icon,title])=>referenceSheetRow({title,icon,trailing:'chevron',action:`go('${page}')` })))}
+        ${referenceSheetGroup('Réglages',[
+          referenceSheetRow({title:'Apparence et profil de démonstration',icon:'settings',trailing:'chevron',action:'openSettingsFromMore()'}),
+          referenceSheetRow({title:'Passer en espace Formateur',subtitle:'Démo uniquement : pas un contrôle d’accès',icon:'swap',action:'swapHubDemoRole()'})
+        ])}
+      </div>
+    </section>
+  </div>`;
+}
+
+function openSettingsFromMore(){
+  state.mobileMore=false;
+  openHubSettings();
+}
+
+function swapHubDemoRole(){
+  setRole(state.role==='amo'?'trainer-'+state.trainerId:'amo');
+}
+
+function hubSettingsPanel(){
+  const trainer=state.role==='formateur';
+  const person=trainer?trainerById(state.trainerId):null;
+  const theme=currentHubTheme();
+  const preview=hubMobilePreviewEmbedded();
+  const profileOrder=[1,4,5,2,3,6];
+  const order=id=>profileOrder.indexOf(id)<0?profileOrder.length:profileOrder.indexOf(id);
+  const profiles=[...trainers].sort((a,b)=>order(a.id)-order(b.id));
+  return `<div class="reference-settings">
+    ${referenceSheetGrip('closeModal()')}
+    ${referenceSheetHeader('Réglages','closeModal()','settings-heading')}
+    <div class="reference-sheet-body">
+      ${person?referenceSheetGroup('',[referenceSheetRow({title:person.name,subtitle:'Mon profil'+(person.email?' · '+person.email:''),initials:referenceInitials(person.name),large:true,trailing:'chevron',action:"go('trainer-profile')"})]):''}
+      <h3 class="reference-sheet-label">Apparence</h3>
+      <div class="reference-segment" role="group" aria-label="Apparence">${[['auto','Auto'],['light','Clair'],['dark','Sombre']].map(([key,label])=>`
+        <button id="hub-theme-${key}" type="button" aria-pressed="${theme===key}" onclick="setReferenceTheme('${key}')">${label}</button>`).join('')}</div>
+      ${referenceSheetGroup('Profil de démonstration',[
+        referenceSheetRow({title:'AMO / Espace interne',initials:'NH',trailing:trainer?'':'check',action:"setRole('amo')"}),
+        ...profiles.map(item=>referenceSheetRow({title:'Formateur · '+item.name,initials:referenceInitials(item.name),trailing:trainer&&item.id===state.trainerId?'check':'',action:`setRole('trainer-${Number(item.id)}')`}))
+      ])}
+      ${referenceSheetGroup('Informations et documents',[
+        referenceSheetRow({title:'Mentions légales',subtitle:'Site officiel de Certif-IA',icon:'docs',trailing:'link',href:'https://www.certif-ia.fr/legal/mentions-l%C3%A9gales'}),
+        referenceSheetRow({title:'Conditions d’utilisation',subtitle:'Version 1.0 · projet à valider · mode démonstration actif',icon:'edit',trailing:'chevron',action:"openModal('hub-terms')"}),
+        referenceSheetRow({title:'Charte de collaboration Certif-IA',subtitle:'Télécharger le PDF · Version 2026',icon:'docs',trailing:'download',href:hubCharterFile,download:hubCharterFilename,action:'saveHubCharter(event)'})
+      ])}
+      ${referenceSheetGroup('Affichage',[
+        referenceSheetRow({title:preview?'Revenir à l’affichage normal':'Aperçu mobile (iPhone)',icon:preview?'display':'mobile',action:'toggleHubMobilePreview()'}),
+        ...(trainer?[referenceSheetRow({title:'Passer en espace AMO',subtitle:'Démo uniquement : pas un contrôle d’accès',icon:'swap',action:'swapHubDemoRole()'})]:[]),
+        referenceSheetRow({title:'Réinitialiser la démo',icon:'reset',danger:true,action:'resetDemo()'})
+      ])}
+      <p class="reference-sheet-foot">La séparation AMO / Formateur de la maquette n’est pas une sécurité : une vraie authentification sera nécessaire.</p>
+      <details class="reference-icon-details"><summary>Icône du Hub</summary>
+        <div class="appearance-options">${Object.entries(hubAppearance).map(([key,item])=>`<label class="appearance-option" for="hub-icon-${key}">
+          <input id="hub-icon-${key}" name="hub-icon" type="radio" value="${key}" ${currentHubAppearance()===key?'checked':''} onchange="chooseHubAppearance(this.value)">
+          <img src="${item.folder}pwa-192.png" width="64" height="64" alt=""><strong>${item.label}</strong>
+        </label>`).join('')}</div><div class="sr-announcement" id="appearance-status" role="status"></div>
+      </details>
+    </div>
+  </div>`;
+}
+
+function setReferenceTheme(theme){
+  chooseHubTheme(theme);
+  document.querySelectorAll('.reference-segment button').forEach(button=>{
+    button.setAttribute('aria-pressed',String(button.id==='hub-theme-'+theme));
+  });
+}
+
+function hubMobilePreviewEmbedded(){
+  return window.parent!==window&&new URLSearchParams(location.search).has('hub-mobile-preview');
+}
+
+function toggleHubMobilePreview(){
+  if(hubMobilePreviewEmbedded()){
+    window.parent.closeHubMobilePreview();
+    return;
+  }
+  if($('hub-mobile-preview'))return;
+  closeModal();
+  const url=new URL(location.href);
+  url.searchParams.set('hub-mobile-preview','1');
+  const dialog=document.createElement('dialog');
+  dialog.id='hub-mobile-preview';
+  dialog.setAttribute('aria-label','Aperçu mobile');
+  dialog.innerHTML=`<button type="button" class="reference-preview-exit">Quitter l’aperçu</button>
+    <iframe title="Certif-IA Hub sur iPhone"></iframe>`;
+  dialog.querySelector('iframe').src=url.href;
+  dialog.querySelector('button').onclick=closeHubMobilePreview;
+  dialog.addEventListener('cancel',event=>{event.preventDefault();closeHubMobilePreview();});
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function closeHubMobilePreview(){
+  const preview=$('hub-mobile-preview');
+  if(!preview)return;
+  preview.close();
+  preview.remove();
+  location.reload();
+}
+
+function hubTermsPanel(){
+  return `<div class="reference-settings reference-terms">${referenceSheetGrip('openHubSettings()')}${referenceSheetHeader('Conditions d’utilisation','openHubSettings()')}
+  <div class="reference-sheet-body"><div class="cgu-demo"><b>${mobileIcon('warning',14)} Version de démonstration</b><p>Ce Hub permet de tester les parcours AMO et formateur avec des données fictives. Utilisez uniquement des informations et des fichiers de démonstration.</p><p>Les réglages, les modifications et les fichiers importés sont conservés dans le navigateur de cet appareil. Les propositions et notifications sont simulées dans le Hub : aucun message n’est envoyé.</p></div>
+<p class="s" style="margin:14px 0 4px">Version 1.0 · décembre 2026 · <b>projet à valider par Certif-IA</b> avant toute mise en production. Les éléments entre crochets sont à compléter.</p>
+<section class="reference-terms-section"><h3><span>1</span>Objet</h3><p>Certif-IA Hub est l’outil interne de Certif-IA pour organiser les formations : suivi des clients, staffing, calls de cadrage, livrables, planning et évaluations. Les présentes conditions fixent les règles d’accès et d’usage applicables à tous les utilisateurs : équipes Certif-IA (AMO, AMF, opérations) et formateurs.</p><p>Utiliser le Hub vaut acceptation de ces conditions et de la Charte de collaboration Certif-IA, qui prévaut en cas de contradiction sur la relation avec le formateur.</p></section>
+<section class="reference-terms-section"><h3><span>2</span>Accès et compte</h3><ul><li>L’accès est personnel, nominatif et non cessible. Il est ouvert par Certif-IA et peut être suspendu à tout moment.</li><li>Vous protégez vos identifiants et vous déconnectez sur un appareil partagé.</li><li>Chaque utilisateur n’accède qu’aux informations nécessaires à son rôle. Un formateur ne voit que ses propositions, ses missions et les documents qui lui sont communiqués.</li><li>Toute perte, tout vol ou tout accès suspect est signalé sans délai à [contact sécurité à compléter].</li></ul></section>
+<section class="reference-terms-section"><h3><span>3</span>Confidentialité</h3><ul><li>Les informations sur les clients (identité, contacts, audits, notes de cadrage, programmes, évaluations) et sur Certif-IA (tarifs, TJM, classements, observations internes) sont confidentielles.</li><li>Elles servent uniquement à préparer et réaliser les missions confiées. Il est interdit de les copier, exporter, transférer ou partager hors du Hub et des outils autorisés par Certif-IA.</li><li>Cette obligation continue après la fin de la collaboration, pendant [durée à compléter].</li></ul></section>
+<section class="reference-terms-section"><h3><span>4</span>Données personnelles</h3><p>Certif-IA, responsable du traitement, traite les données des utilisateurs, des clients et des participants pour gérer les formations, le staffing, la facturation et la qualité, sur la base du contrat et de son intérêt légitime.</p><ul><li>Ne saisissez que les données strictement utiles. N’y mettez ni données sensibles (santé, opinions, etc.) ni commentaires sans lien avec la mission.</li><li>Les disponibilités déclarées sont visibles par les équipes Certif-IA. Les agendas personnels ne sont jamais affichés : seuls les créneaux déclarés le sont.</li><li>Durées de conservation : [à compléter]. Hébergement : [à compléter].</li><li>Vous pouvez exercer vos droits d’accès, de rectification, d’effacement, de limitation et d’opposition auprès de [contact RGPD à compléter], et saisir la CNIL.</li></ul></section>
+<section class="reference-terms-section"><h3><span>5</span>Usages interdits</h3><ul><li>Déposer des fichiers malveillants, contournés ou sans droit d’usage.</li><li>Accéder ou tenter d’accéder à des données qui ne vous sont pas destinées, ou tester la sécurité du Hub sans autorisation écrite.</li><li>Saisir des informations fausses, notamment sur vos disponibilités, vos compétences ou vos livrables.</li><li>Utiliser les contenus du Hub pour démarcher directement les clients de Certif-IA en dehors du cadre prévu par la Charte.</li></ul></section>
+<section class="reference-terms-section"><h3><span>6</span>Documents et propriété intellectuelle</h3><p>Vous garantissez disposer des droits sur les documents que vous déposez. Les supports, programmes et bilans produits pour une mission sont soumis aux règles de la Charte de collaboration et du contrat applicable. Le Hub, sa marque et ses contenus restent la propriété de Certif-IA.</p></section>
+<section class="reference-terms-section"><h3><span>7</span>Intelligence artificielle</h3><p>Les fonctions d’IA du Hub (synthèses, suggestions de staffing) assistent l’utilisateur et ne décident jamais à sa place : chaque proposition, validation ou envoi reste une décision humaine. Les résultats peuvent être inexacts et doivent être vérifiés. Ne soumettez à ces fonctions que les données nécessaires.</p></section>
+<section class="reference-terms-section"><h3><span>8</span>Disponibilité et responsabilité</h3><p>Certif-IA fait ses meilleurs efforts pour assurer le fonctionnement du Hub, sans garantir une disponibilité continue. Les intégrations externes (agenda, CRM, stockage) dépendent de services tiers. Vous restez responsable des actions réalisées avec votre compte.</p></section>
+<section class="reference-terms-section"><h3><span>9</span>Manquements</h3><p>Un usage contraire à ces conditions ou à la Charte peut entraîner la suspension de l’accès, un carton dans le suivi interne et, selon la gravité, la fin de la collaboration, sans préjudice d’autres recours.</p></section>
+<section class="reference-terms-section"><h3><span>10</span>Évolution des conditions</h3><p>Ces conditions peuvent évoluer. Les utilisateurs sont informés de toute modification importante dans le Hub, et une nouvelle acceptation peut être demandée.</p></section>
+  <p class="reference-sheet-foot">Texte de travail : à faire relire par un juriste avant usage opérationnel.</p></div></div>`;
+}
 
 const hubCharterFile='assets/documents/charte-collaboration-certif-ia-2026.pdf';
 const hubThemeSettings=window.HubCore.createThemeSettings(

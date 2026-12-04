@@ -28,25 +28,6 @@
    <div class="mv3-card-bottom"><span>${taskLabel(a)}</span>
      <button type="button" class="mv3-link" onclick="${a.action}">${safe(a.button)} ${mobileIcon('chevron',15)}</button></div>
  </article>`;
- function amoMobileHome(){
-   const alerts = amoAlerts();
-   const upcoming = upcomingAmo().slice(0,2);
-   const today = currentToday();
-   return `<div class="mv3-root mv3-home">
-     <header class="mv3-heading"><span class="mv3-overline">ESPACE AMO · ${fmtDate(today,{day:'numeric',month:'long'})}</span>
-       <h1>Bonjour<span class="mv3-accent">.</span></h1>
-       <p>L'essentiel pour aujourd'hui</p></header>
-     <div class="mv3-section-heading"><h2>À traiter en priorité</h2><span class="mv3-count">${alerts.length}</span></div>
-     <div class="mv3-stack">${alerts.slice(0,3).map(actionCard).join('') || '<div class="mv3-card mv3-empty">Tout est à jour pour le moment.</div>'}</div>
-     ${alerts.length > 3 ? `<button class="mv3-see-all" onclick="go('mobile-tasks')">Voir les ${alerts.length - 3} autres actions ${mobileIcon('chevron',16)}</button>` : ''}
-     <div class="mv3-section-heading"><h2>À venir</h2><button class="mv3-section-link" onclick="go('planning')">Agenda ${mobileIcon('chevron',15)}</button></div>
-     <div class="mv3-stack">${upcoming.map(s=>`<button class="mv3-card mv3-list-row" onclick="openSession(${s.id})">
-       <span class="mv3-symbol">${mobileIcon('calendar',19)}</span><span class="mv3-copy">
-       <strong>${safe(clientOf(formOf(s)).name)}</strong>
-       <small>${safe(formOf(s).title)} · ${fmtDate(s.date,{day:'numeric',month:'short'})}</small></span>
-       ${mobileIcon('chevron',18)}</button>`).join('') || '<div class="mv3-card mv3-empty">Aucune session à venir.</div>'}</div>
-     </div>`;
- }
  function amoMobileTasks(){
    const all = amoAlerts();
    const filter = state.mobileV3TaskFilter || 'Tout';
@@ -63,37 +44,7 @@
      <div class="mv3-note">Les actions sont calculées à partir des données actuelles du Hub. Une tâche disparaît de cette vue lorsque son état métier est résolu.</div>
    </div>`;
  }
- function trainerMobileHome(){
-   const trainer = trainerById(state.trainerId);
-   const proposals = window.HubDomain.trainerProposals(db.proposals,state.trainerId).active;
-   const docs = trainerDocuments().filter(d => ['À fournir','Refusé'].includes(d.status));
-   const upcoming = trainerMissionsInCalendar(state.trainerId).filter(s => s.date >= currentToday()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,2);
-   return `<div class="mv3-root mv3-home">
-     <header class="mv3-heading"><span class="mv3-overline">ESPACE FORMATEUR</span>
-       <h1>Bonjour ${safe(trainer.name.split(' ')[0])}<span class="mv3-accent">.</span></h1>
-       <p>Ton espace, simplement</p></header>
-     <div class="mv3-section-heading"><h2>À traiter</h2><span class="mv3-count">${proposals.length + docs.length}</span></div>
-     <div class="mv3-stack">
-       ${proposals.slice(0,2).map(p => {const s = sessionById(p.sessionId);return `<button class="mv3-card mv3-list-row" onclick="dashboardGo('trainer-missions','proposals')">
-         <span class="mv3-symbol">${mobileIcon('missions',18)}</span><span class="mv3-copy"><strong>Répondre à une proposition</strong><small>${safe(clientOf(formOf(s)).name)} · ${fmtDate(s.date,{day:'numeric',month:'short'})}</small></span>
-         ${mobileIcon('chevron',17)}</button>`}).join('')}
-       ${docs.slice(0,2).map(d=>`<button class="mv3-card mv3-list-row" onclick="go('trainer-docs')">
-         <span class="mv3-symbol">${mobileIcon('docs',18)}</span><span class="mv3-copy"><strong>Livrable à compléter</strong><small>${safe(d.title)}</small></span>
-         ${mobileIcon('chevron',17)}</button>`).join('')}
-       ${!proposals.length && !docs.length ? '<div class="mv3-card mv3-empty">Tout est à jour pour le moment.</div>' : ''}
-     </div>
-     ${proposals.length + docs.length > 4 ? '<button class="mv3-see-all" onclick="go(\'trainer-missions\')">Voir mes missions</button>' : ''}
-     <div class="mv3-section-heading"><h2>À venir</h2><button class="mv3-section-link" onclick="go('trainer-calendar')">Agenda ${mobileIcon('chevron',15)}</button></div>
-     <div class="mv3-stack">${upcoming.map(s => `<button class="mv3-card mv3-list-row" onclick="openModal('mission-info',${s.id})">
-       <span class="mv3-symbol">${mobileIcon('calendar',18)}</span><span class="mv3-copy"><strong>${safe(clientOf(formOf(s)).name)}</strong>
-       <small>${safe(formOf(s).title)} · ${fmtDate(s.date,{day:'numeric',month:'short'})}</small></span>
-       ${mobileIcon('chevron',17)}</button>`).join('') || '<div class="mv3-card mv3-empty">Aucune mission à venir.</div>'}</div>
-     <details class="mv3-disclosure"><summary>Mes indicateurs ${mobileIcon('chevron',17)}</summary>
-       <div class="mv3-metrics"><div><strong>${proposals.length}</strong><small>Propositions</small></div>
-       <div><strong>${docs.length}</strong><small>Livrables</small></div>
-       <div><strong>${safe(trainerNps(trainer.id))}</strong><small>NPS /10</small></div></div>
-     </details></div>`;
- }
+
  function trainerMobileTasks(){
    const id=state.trainerId;
    const proposals=db.proposals.filter(p=>p.trainerId===id&&p.status==='Envoyée'&&
@@ -141,37 +92,20 @@
  };
  window.HubRender.pagePipeline.register('mobile',function(next){
    if(isMobile()){
-     if(state.role==='amo' && state.page==='home') return amoMobileHome();
      if(state.role==='amo' && state.page==='mobile-tasks') return amoMobileTasks();
-     if(state.role==='formateur' && state.page==='trainer-home') return trainerMobileHome();
      if(state.role==='formateur' && state.page==='trainer-tasks') return trainerMobileTasks();
    }
    if(state.role==='formateur' && state.page==='trainer-tasks') return trainerHome();
    return next();
  });
 
- window.HubExtensions.mobileTabItems.register(function(base,trainer){
-   return trainer ? [
-     ['trainer-home','home','Accueil'],
-     ['trainer-tasks','list','À faire'],
-     ['trainer-calendar','calendar','Agenda'],
-     ['trainer-scoping','call','Cadrage'],
-     ['more','more','Plus']
-   ] : [
-     ['home','home','Accueil'],
-     ['planning','calendar','Agenda'],
-     ['mobile-tasks','list','À faire'],
-     ['scoping-calls','call','Cadrage'],
-     ['more','more','Plus']
-   ];
- });
-
  window.HubExtensions.mobileMoreSheet.register(function(base){
    if(!state.mobileMore)return '';
+   if(state.role==='amo')return hubAmoMoreSheet();
    const trainer=state.role==='formateur';
    const choices=trainer
-     ?[['trainer-missions','missions','Missions','Propositions et interventions'],['trainer-docs','docs','Livrables','Mes documents et dépôts'],['trainer-profile','profile','Profil','Mon profil formateur']]
-     :[['staffing','staff','Staffing','Sessions et affectations'],['formations','missions','Formations','Dossiers et sessions'],['clients','clients','Clients','Annuaire et historique'],['trainers','trainers','Formateurs','Profils et compétences'],['documents','docs','Livrables','Documents et bilans'],['reporting','reporting','Reporting','Indicateurs et Monthly']];
+     ?[['trainer-tasks','list','À faire','Actions et échéances'],['trainer-profile','profile','Profil','Mon profil formateur']]
+     :[['mobile-tasks','list','À faire','Actions et échéances'],['formations','missions','Formations','Dossiers et sessions'],['clients','clients','Clients','Annuaire et historique'],['trainers','trainers','Formateurs','Profils et compétences'],['documents','docs','Livrables','Documents et bilans'],['reporting','reporting','Reporting','Indicateurs et Monthly']];
    return `<div class="mobile-sheet-overlay" role="presentation" onclick="if(event.target===this)closeMobileMore()">
      <section class="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Explorer le Hub">
        <div class="mobile-sheet-grip" aria-hidden="true"></div>
