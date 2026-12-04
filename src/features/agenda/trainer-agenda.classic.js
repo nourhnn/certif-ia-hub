@@ -354,7 +354,7 @@
   window.deleteUnavailablePeriod=deleteUnavailablePeriod;
   window.editAvailabilityRange=editAvailabilityRange;
   window.toggleAvailabilityDay=toggleAvailabilityDay;
-  window.trainerRecurringRanges=(id,date)=>availabilityRanges(weekdayPreference(db.agendaV2?.[id],date));
+  window.trainerRecurringRanges=(id,date,habitual=false)=>availabilityRanges(weekdayPreference(db.agendaV2?.[id],date,habitual));
   window.deleteAvailabilitySlot=deleteAvailabilitySlot;
   window.agendaConnectionLabel=agendaConnectionLabel;
   window.agendaV2SetTab=v2SetTab;

@@ -5,7 +5,7 @@ export function renderMobileDock(items:readonly NavItem[],activePage:string | un
 export function renderMobileHead(input:{trainer:boolean;title:string;back:boolean;target:string;logoFolder:string;actionsHtml:string;scopingBack?:boolean;referenceHead?:boolean}):string{
  const {trainer,title,back,target,logoFolder,actionsHtml,scopingBack,referenceHead}=input;
  const action=scopingBack?'scopingBackToList()':`go('${esc(target)}')`;
- return `<div class="mobile-app-head">${referenceHead?'':`<button class="mobile-brand-button${back?' mobile-back-button':''}" aria-label="${back?(target==='staffing'&&!scopingBack?'Retour au staffing':'Retour à la liste'):'Aller à l’accueil'}" onclick="${action}">${back?mobileIcon('back',22):`<img src="${esc(logoFolder)}favicon-48.png" width="33" height="33" alt=""/>`}</button>`}<div class="mobile-head-center"><span class="mobile-head-eyebrow">${referenceHead&&trainer?'CERTIF-IA HUB · FORMATEUR':trainer?'PORTAIL FORMATEUR':'CERTIF-IA HUB · AMO'}</span><strong>${esc(title)}</strong></div><div class="mobile-header-actions">${actionsHtml}</div></div>`;
+ return `<div class="mobile-app-head">${referenceHead&&!back?'':`<button class="mobile-brand-button${back?' mobile-back-button':''}" aria-label="${back?(target==='staffing'&&!scopingBack?'Retour au staffing':'Retour à la liste'):'Aller à l’accueil'}" onclick="${action}">${back?mobileIcon('back',22):`<img src="${esc(logoFolder)}favicon-48.png" width="33" height="33" alt=""/>`}</button>`}<div class="mobile-head-center"><span class="mobile-head-eyebrow">${referenceHead&&trainer?'CERTIF-IA HUB · FORMATEUR':trainer?'PORTAIL FORMATEUR':'CERTIF-IA HUB · AMO'}</span><strong>${esc(title)}</strong></div><div class="mobile-header-actions">${actionsHtml}</div></div>`;
 }
 export function desktopNav(trainer:boolean):NavItem[]{
  return trainer?[['trainer-home','home','Mon espace'],['trainer-missions','missions','Mes missions'],['trainer-calendar','calendar','Mon agenda'],['trainer-scoping','call','Call de cadrage'],['trainer-docs','docs','Mes livrables']]:[['home','home','Vue d’ensemble'],['planning','calendar','Planning global'],['staffing','staff','Staffing assisté'],['scoping-calls','call','Calls de cadrage'],['documents','docs','Livrables & bilans'],['formations','missions','Formations'],['trainers','trainers','Formateurs'],['clients','clients','Clients'],['reporting','reporting','Monthly AMO']];
@@ -23,7 +23,7 @@ export function decoratePageHeading(root: HTMLElement, page: string, trainer: bo
  const items = desktopNav(trainer);
  const key = activeNavigationPage(items, page);
  const icon = items.find(([route]) => route === key)?.[1];
- if (!heading || !icon || heading.closest('.claude-home,.claude-docs') || heading.querySelector('.ds-page-icon')) return;
+ if (!heading || !icon || heading.closest('.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal') || heading.querySelector('.ds-page-icon')) return;
  heading.insertAdjacentHTML('afterbegin', `<span class="ds-page-icon" aria-hidden="true">${mobileIcon(icon, 19)}</span>`);
 }
 
@@ -44,7 +44,7 @@ export interface ShellInput {trainer:boolean;trainerId:number;fromStaff?:boolean
 /** HTML fragments are produced by trusted internal renderers; keep legacy evaluation order for content and overlays. */
 export function renderAppShell(input:ShellInput):string{
  const {trainer,trainers}=input;
- const referenceShell=['home','trainer-home','trainer-calendar','documents','trainer-docs'].includes(input.page);
+ const referenceShell=['home','trainer-home','trainer-calendar','documents','trainer-docs','client-detail','trainer-detail','trainer-profile'].includes(input.page);
  const logo=referenceShell
   ?'<img src="assets/agenda-logo-light.png" class="agenda-shell-logo agenda-shell-logo-light" alt="Certif-IA"><img src="assets/agenda-logo-dark.png" class="agenda-shell-logo agenda-shell-logo-dark" alt="Certif-IA">'
   :'<img src="assets/certifia-logo.png" class="brand-logo" alt="Certif-IA">';

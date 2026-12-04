@@ -131,7 +131,7 @@
 }
 
 /* Dimensions and palette from the trainer agenda in the design reference. */
-:root:has(:is(.av2-root,.claude-home,.claude-docs)),.av2-dialog{
+:root:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)),.av2-dialog{
   --agenda-bg:#f8f7fb;
   --agenda-panel:#fff;
   --agenda-segment:#f2f0f8;
@@ -148,7 +148,7 @@
   --agenda-bar:rgba(250,249,253,.9);
   --agenda-shadow:0 1px 2px #211b330a,0 4px 16px #211b3309;
 }
-:root[data-hub-tone="dark"]:has(:is(.av2-root,.claude-home,.claude-docs)),:root[data-hub-tone="dark"] .av2-dialog{
+:root[data-hub-tone="dark"]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)),:root[data-hub-tone="dark"] .av2-dialog{
   --agenda-bg:#0e0d14;
   --agenda-panel:#1a1824;
   --agenda-segment:#24222f;
@@ -166,7 +166,7 @@
   --agenda-shadow:none;
 }
 
-:root[data-proposal][data-hub-tone] .shell:has(:is(.av2-root,.claude-home,.claude-docs)){background:var(--agenda-bg)}
+:root[data-proposal][data-hub-tone] .shell:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)){background:var(--agenda-bg)}
 :root[data-proposal][data-hub-tone] .main .av2-root,.av2-dialog{
   font:14px/1.5 Inter,-apple-system,system-ui,sans-serif;
   color:var(--agenda-text);
@@ -262,33 +262,33 @@
 .av2-dialog label:not([hidden]){display:grid;gap:6px;min-width:0}
 
 @media(max-width:640px){
-  :root[data-proposal][data-hub-tone] .main:has(:is(.av2-root,.claude-home,.claude-docs)){padding:18px 16px calc(120px + env(safe-area-inset-bottom))!important}
+  :root[data-proposal][data-hub-tone] .main:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)){padding:18px 16px calc(120px + env(safe-area-inset-bottom))!important}
   :root[data-proposal][data-hub-tone] .av2-root .av2-hero{margin-bottom:18px}
   :root[data-proposal][data-hub-tone] .main .av2-hero .headline{font-size:27px!important}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .topbar{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .topbar{
     height:calc(59px + env(safe-area-inset-top));padding-inline:14px 10px!important;
     background:var(--agenda-bar);border-color:var(--agenda-line);
   }
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-app-head{height:59px;gap:6px}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-head-center strong{font:600 16px/1.5 Inter,sans-serif;color:var(--agenda-text)}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-head-eyebrow{font:600 9.5px/1.5 Inter,sans-serif;letter-spacing:1px;color:var(--agenda-muted)}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-app-head{height:59px;gap:6px}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-head-center strong{font:600 16px/1.5 Inter,sans-serif;color:var(--agenda-text)}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-head-eyebrow{font:600 9.5px/1.5 Inter,sans-serif;letter-spacing:1px;color:var(--agenda-muted)}
   :root[data-proposal][data-hub-tone] .av2-root .av2-availability{padding-inline:18px}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-header-actions{gap:6px}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-header-actions :is(.mobile-bell,.hub-settings-button,.hub-search-trigger){
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-header-actions{gap:6px}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-header-actions :is(.mobile-bell,.hub-settings-button,.hub-search-trigger){
     width:38px;height:38px;flex-basis:38px;
   }
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-dock{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-dock{
     height:auto;padding:7px 4px calc(10px + env(safe-area-inset-bottom));background:var(--agenda-bar);
     border-color:var(--agenda-line);box-shadow:none;backdrop-filter:blur(18px);
   }
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-dock-item{min-height:44px;gap:3px;padding:2px 0;color:var(--agenda-muted)}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-dock-item.is-active{color:var(--agenda-accent)}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-dock-icon{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-dock-item{min-height:44px;gap:3px;padding:2px 0;color:var(--agenda-muted)}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-dock-item.is-active{color:var(--agenda-accent)}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-dock-icon{
     width:23px;height:23px;background:none;color:inherit;
   }
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-dock-icon svg{width:23px;height:23px}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-dock-label{font:550 10px/1.5 Inter,sans-serif}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .mobile-dock-count{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-dock-icon svg{width:23px;height:23px}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-dock-label{font:550 10px/1.5 Inter,sans-serif}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .mobile-dock-count{
     position:absolute;top:-4px;right:calc(50% - 22px);display:grid;place-items:center;
     padding:0 4px;min-width:16px;height:16px;border-radius:20px;
     background:var(--agenda-accent);color:#fff;font-size:10px;font-weight:600;box-shadow:0 0 0 2px var(--agenda-bar);
@@ -306,19 +306,19 @@
   padding:4px 8px;white-space:nowrap;font:600 10px/1.5 Inter,sans-serif;
 }
 @media(min-width:901px){
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .topbar{background:var(--agenda-panel);border-color:var(--agenda-line)}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .sidebar .logo-sub{margin:6px 8px 0;color:var(--agenda-muted);font:400 10.5px/1.5 Inter,sans-serif}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .sidebar>.nav-label{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .topbar{background:var(--agenda-panel);border-color:var(--agenda-line)}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .sidebar .logo-sub{margin:6px 8px 0;color:var(--agenda-muted);font:400 10.5px/1.5 Inter,sans-serif}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .sidebar>.nav-label{
     margin:30px 12px 9px;color:var(--agenda-muted);font:600 9.5px/1.5 Inter,sans-serif;letter-spacing:1.4px;
   }
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .sidebar .nav{gap:3px}
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .sidebar .nav button{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .sidebar .nav{gap:3px}
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .sidebar .nav button{
     padding:9px 11px;border-radius:9px;font:450 12.5px/1.5 Inter,sans-serif;min-height:0;
   }
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .sidebar .nav button.active{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .sidebar .nav button.active{
     background:var(--agenda-panel);color:var(--pd-accent);font-weight:600;box-shadow:var(--agenda-shadow);
   }
-  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs)) .sidebar .role-select{
+  :root[data-proposal][data-hub-tone]:has(:is(.av2-root,.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal)) .sidebar .role-select{
     border:1px solid var(--agenda-line);border-radius:10px;background:var(--agenda-panel);padding:9px 10px;
     font:600 12.5px/1.5 Inter,sans-serif;
   }

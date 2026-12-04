@@ -120,6 +120,7 @@ try{
   await candidates.filter({hasText:'Libre vérifié'}).getByText('Est déjà intervenu chez ce client',{exact:true}).waitFor();
   await candidates.filter({hasText:'Libre vérifié'}).getByText(/Objectif mensuel : 3/).waitFor();
   await page.evaluate(id=>{state.trainerDetailTab='agenda';openTrainer(id);},data.trainerId);
+  await page.getByText('Créneaux, missions et préférences',{exact:true}).click();
   await page.getByText('Interventions souhaitées / mois',{exact:true}).waitFor();
   assert.equal(await page.getByText('Hybride',{exact:true}).count(),1);
 

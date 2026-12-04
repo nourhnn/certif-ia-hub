@@ -52,66 +52,107 @@ function clientsPage(){
       action:`openClient('${c.id}')`,avatarHtml:`<span class="client-avatar directory-company-avatar" aria-hidden="true">${esc(c.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase())}</span>`};
   }))}</div><div class="cia-desktop-only">${state.clientView==='cards'?`<div class="trainer-grid">${rows.map(clientDirectoryCard).join('')}</div>`:`<div class="table-wrap"><table class="tbl"><thead><tr><th>Client</th><th>Secteur</th><th>Ville</th><th>Formations</th><th>Formateurs associés</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td>${esc(clientDetails[c.id].industry)}</td><td>${esc(clientDetails[c.id].city||'—')}</td><td>${formations.filter(f=>f.clientId===c.id).length}</td><td>${assignedTrainersOfClient(c.id).length}</td><td><button class="ghost" onclick="openClient('${c.id}')">Voir ↗</button></td></tr>`).join('')}</tbody></table></div>`}</div>`} `;
 }
-function clientDetail(){
-  const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id];
-  const fs=formations.filter(f=>f.clientId===c.id);
-  const sessions=db.sessions.filter(s=>fs.some(f=>f.id===s.formationId)).sort((a,b)=>a.date.localeCompare(b.date));
+function clientFicheTabs(c){
+  const count=(db.clientFicheNotes?.[c.id]||[]).length;
+  return [['formations','Formations'],['contacts','Interlocuteurs'],['documents','Documents'],['notes',count?`Notes (${count})`:'Notes'],['company','Entreprise']];
+}
+function clientFicheData(c){
+  const formationsForClient=formations.filter(formation=>formation.clientId===c.id);
+  const ids=new Set(formationsForClient.map(formation=>formation.id));
+  const sessions=db.sessions.filter(session=>ids.has(session.formationId)&&session.status!=='Annulée')
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  return {formations:formationsForClient,ids,sessions};
+}
+function clientFicheSection(c,tab){
+  const details=clientDetails[c.id]||{};
+  const {ids,sessions}=clientFicheData(c);
+  if(tab==='contacts'){
+    return `<h2 class="reference-fiche-sr">Interlocuteurs</h2><div class="reference-fiche-group"><div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow">${esc(details.contact||'Aucun interlocuteur renseigné.')}</div></div></div>`;
+  }
+  if(tab==='documents'){
+    const docs=db.deliverables.filter(doc=>ids.has(doc.formationId)&&doc.versions?.length);
+    return `<h2 class="reference-fiche-sr">Documents</h2>${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<button class="reference-fiche-row" onclick="openModal('document-preview','${esc(doc.id)}')"><span class="reference-fiche-ico">${mobileIcon('docs',15)}</span><span class="grow"><strong>${esc(doc.versions.at(-1).filename||doc.title)}</strong><small>${esc(doc.title)}</small></span>${badge(doc.status)}</button>`).join('')}</div>`:'<p class="empty">Aucun document.</p>'}`;
+  }
+  if(tab==='company')return `<h2 class="reference-fiche-label">Informations sur l’entreprise</h2>${clientCompanyFacts(details)}`;
+  if(tab==='notes'){
+    const notes=db.clientFicheNotes?.[c.id]||[];
+    const observations=db.internalReviews.filter(record=>record.kind==='observation'&&ids.has(record.formationId));
+    const rows=[
+      ...notes.map(note=>({text:note.text,date:note.date,subtitle:'AMO'})),
+      ...observations.map(record=>({text:record.reason,date:record.createdAt.slice(0,10),subtitle:trainerById(record.trainerId)?.name||'Formateur'}))
+    ].sort((a,b)=>b.date.localeCompare(a.date));
+    return `<div class="reference-fiche-note-head"><span>Notes internes : jamais visibles côté formateur.</span><button class="primary tiny" onclick="openClientFicheNote()">Nouvelle note</button></div>
+      <form class="reference-fiche-note-form" hidden onsubmit="event.preventDefault();saveClientFicheNote(this)"><label>Note<textarea name="note" class="field" rows="4" maxlength="4000" required></textarea></label><button class="primary tiny" type="submit">Enregistrer</button></form>
+      ${rows.length?`<div class="reference-fiche-group">${rows.map(note=>`<article class="reference-fiche-row"><span class="grow"><strong class="reference-note-text">${esc(note.text)}</strong><small>${fmtDate(note.date)} · ${esc(note.subtitle)}</small></span></article>`).join('')}</div>`:'<p class="empty">Aucune note.</p>'}`;
+  }
   const today=parisToday();
-  const upcoming=sessions.filter(session=>session.date>=today&&!['Annulée','Réalisée'].includes(session.status));
-  const history=sessions.filter(session=>!upcoming.includes(session)).reverse();
-  const trainers=assignedTrainersOfClient(c.id);
-  const links=window.HubComponents.renderProfileLinks([
-    {label:'Site web',icon:'display',href:window.HubDomain.safeDepositLink(d.website||'')||''},
-    {label:'LinkedIn',icon:'profile',href:window.HubDomain.safeDepositLink(d.linkedin||'')||''},
-    {label:'Itinéraire',icon:'pin',href:d.address?mapsUrl(d.address,d.city):''},
-  ]);
-  const tabs=[['formations','Formations'],['contacts','Interlocuteurs'],['documents','Documents'],['notes','Notes'],['company','Entreprise']];
+  const next=sessions.filter(session=>session.date>=today&&session.status!=='Réalisée');
+  const past=sessions.filter(session=>!next.includes(session)).reverse();
+  return `<h2 class="reference-fiche-sr">Formations</h2>${clientSessionGroup('À venir',next,'upcoming')}${clientSessionGroup('Passées',past,'past')}${sessions.length?'':'<p class="empty">Ce client n’a pas encore de formation.</p>'}`;
+}
+function clientDetail(){
+  if(state.role!=='amo')return '<p class="empty">Accès réservé à l’équipe interne.</p>';
+  const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id]||{};
+  const count=clientFicheData(c).formations.length;
+  const tabs=clientFicheTabs(c);
   const tab=state.clientFicheId===c.id&&tabs.some(([key])=>key===state.clientFicheTab)?state.clientFicheTab:'formations';
-  const formationIds=new Set(fs.map(f=>f.id));
-  const documents=db.deliverables.filter(doc=>formationIds.has(doc.formationId));
-  const observations=db.internalReviews.filter(record=>record.kind==='observation'&&formationIds.has(record.formationId));
-  const sections={
-    contacts:()=>`${cardTitle('Interlocuteurs')}<p>${esc(d.contact||'Aucun interlocuteur renseigné.')}</p>`,
-    documents:()=>`${cardTitle('Documents')}${documents.map(doc=>docLine(doc)).join('')||'<p class="empty">Aucun document.</p>'}`,
-    notes:()=>`${cardTitle('Notes internes')}${observations.map(record=>`<article class="line-item"><div class="grow">
-      <strong>${esc(trainerById(record.trainerId)?.name||'Formateur')}</strong>
-      <p class="review-reason">${esc(record.reason)}</p><small>${fmtDate(record.createdAt.slice(0,10))}</small>
-    </div></article>`).join('')||'<p class="empty">Aucune observation associée aux formations de ce client.</p>'}`,
-    company:()=>`${cardTitle('Informations sur l’entreprise')}${d.description?`<p lang="en">${esc(d.description)}</p>`:''}${clientCompanyFacts(d)}`,
-    formations:()=>`${cardTitle('Formations')}${clientSessionGroup('À venir',upcoming,'upcoming')}${clientSessionGroup('Historique',history,'past')}
-      <details class="fiche-sheet-more"><summary>Dossiers de formation et équipe mobilisée</summary>
-      ${fs.map(f=>`<button class="line-item clickable-row" onclick="openFormation('${f.id}')"><span class="grow"><strong>${esc(f.title)}</strong><span class="item-sub">${formationDates(f.id)}</span></span>${badge(f.status)}</button>`).join('')||'<p class="empty">Aucune formation.</p>'}
-      ${trainers.map(t=>`<button class="line-item clickable-row" onclick="openTrainer(${t.id})">${trainerAvatar(t,36)}<span class="grow"><strong>${trainerName(t)}</strong><span class="item-sub">${esc(t.city)}</span></span></button>`).join('')||'<p class="empty">Aucun formateur affecté.</p>'}</details>`,
-
-  };
-  return `<button class="ghost fiche-back" onclick="go('clients')">← Annuaire clients</button>
-    <article class="card fiche-sheet client-fiche-sheet">
-      <header class="fiche-sheet-header"><div class="fiche-sheet-identity">
-        <span class="client-avatar fiche-company-avatar" aria-hidden="true">${esc(c.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase())}</span>
-        <div><h1 class="headline">${esc(c.name)}</h1><p>${esc([d.industry,d.city].filter(Boolean).join(' · '))}</p>
-          <div class="fiche-sheet-meta"><span class="tag">${fs.length} formation(s)</span>${Number.isFinite(d.employees)?`<span class="tag">${d.employees} employés</span>`:''}</div></div>
-      </div>${links}</header>
-      <div class="ops-tabs ops-profile-tabs client-fiche-tabs fiche-sheet-tabs" role="group" aria-label="Sections de la fiche client">
-        ${tabs.map(([key,label])=>`<button type="button" data-client-tab="${key}" aria-pressed="${tab===key}" onclick="selectClientFicheTab(this.dataset.clientTab)">${label}</button>`).join('')}
-      </div>
-      <div class="client-dashboard fiche-sheet-body"><section data-client-section="${esc(tab)}">${sections[tab]()}</section></div>
-    </article>`;
+  const actions=[
+    referenceFicheAction('Appel','phone',d.phone?'':"selectClientFicheTab('contacts')",d.phone?'tel:'+String(d.phone).replace(/[^+0-9]/g,''):''),
+    referenceFicheAction('E-mail','mail',d.email?'':"selectClientFicheTab('contacts')",d.email?'mailto:'+d.email:''),
+    referenceFicheAction('Note','edit','openClientFicheNote()'),
+    referenceFicheAction('Plus','ellipsis',"openModal('client-fiche-more')")
+  ];
+  const avatar=`<span class="reference-fiche-avatar reference-fiche-company">${esc(referenceInitials(c.name))}</span>`;
+  const meta=referenceFichePill(count+(count===1?' formation':' formations'))+(Number.isFinite(d.employees)?referenceFichePill(d.employees+' employés'):'');
+  return `<button class="reference-fiche-back" onclick="go('clients')">${mobileIcon('back',15)} Retour à l’annuaire clients</button>
+    ${referenceFicheCard('client',avatar,c.name,[d.industry,d.city].filter(Boolean).join(' · '),meta,actions,tabs,tab,clientFicheSection(c,tab))}`;
 }
-
+function clientFicheMorePanel(){
+  const c=clientById(state.selectedClient)||clients[0],details=clientDetails[c.id]||{};
+  const website=window.HubDomain.safeDepositLink(details.website||'');
+  return `<div class="reference-settings">${referenceSheetGrip('closeModal()')}${referenceSheetHeader('Plus','closeModal()')}
+    <div class="reference-sheet-body">${referenceSheetGroup('',[
+      referenceSheetRow({title:'Voir les interlocuteurs',icon:'trainers',action:"closeModal();selectClientFicheTab('contacts')"}),
+      referenceSheetRow({title:'Informations sur l’entreprise',icon:'clients',action:"closeModal();selectClientFicheTab('company')"}),
+      ...(website?[referenceSheetRow({title:'Site web',icon:'link',href:website})]:[]),
+      referenceSheetRow({title:'Ouvrir dans HubSpot',icon:'link',action:"flash('HubSpot n’est pas connecté')"})
+    ])}</div></div>`;
+}
 function clientSessionGroup(label,sessions,period){
-  return `<section class="fiche-session-group" data-client-period="${period}"><h3>${label} · ${sessions.length}</h3>
-    <div class="fiche-session-list">${sessions.map(session=>{
-      const trainers=activeAssignments(session.id).map(a=>trainerById(a.trainerId)?.name).filter(Boolean);
-      return `<button class="line-item clickable-row" onclick="openSession(${session.id})">
-        <span class="datebox"><strong>${fmtDate(session.date,{day:'numeric'})}</strong><small>${fmtDate(session.date,{month:'short'})}</small></span>
-        <span class="grow"><strong>${esc(formOf(session).title)}</strong><span class="item-sub">${esc([trainers.join(', '),session.city].filter(Boolean).join(' · '))}</span></span>
-        ${badge(session.status)}<span class="row-chevron" aria-hidden="true">›</span></button>`;
-    }).join('')||'<p class="empty">Aucune session.</p>'}</div></section>`;
+  if(!sessions.length)return '';
+  return `<section class="reference-fiche-period" data-client-period="${period}"><h3 class="reference-fiche-label">${label} · ${sessions.length}</h3>
+    <div class="reference-fiche-group">${sessions.map(session=>{
+      const assigned=activeAssignments(session.id).map(a=>trainerById(a.trainerId)?.name).filter(Boolean);
+      const status=session.status==='Réalisée'?'Réalisée':assigned.length?'Confirmé':db.proposals.some(p=>p.sessionId===session.id&&p.status==='Envoyée')?'Proposition envoyée':'À staffer';
+      return `<button class="reference-fiche-row" onclick="openSession(${session.id})"><span class="reference-fiche-date"><strong>${session.date.slice(8)}</strong><small>${fmtDate(session.date,{month:'short'}).replace('.','')}</small></span>
+       <span class="grow"><strong>${esc(formOf(session).title)}</strong><small>${esc([assigned.join(', ')||'Aucun formateur',session.city].filter(Boolean).join(' · '))}</small></span>
+       ${referenceFichePill(status,assigned.length?'reference-fiche-ok':'reference-fiche-warn')}</button>`;
+    }).join('')}</div></section>`;
 }
-
 function selectClientFicheTab(tab){
-  state.clientFicheId=state.selectedClient||clients[0].id;
+  if(state.role!=='amo'||state.page!=='client-detail')return;
+  const c=clientById(state.selectedClient)||clients[0],root=document.querySelector('.reference-fiche-client');
+  if(!root||!clientFicheTabs(c).some(([key])=>key===tab))return;
+  state.clientFicheId=c.id;
   state.clientFicheTab=tab;
-  render();
-  document.querySelector('.client-fiche-tabs [aria-pressed="true"]')?.focus({preventScroll:true});
+  patchFicheTab(root,tab,clientFicheSection(c,tab));
+}
+function openClientFicheNote(){
+  selectClientFicheTab('notes');
+  const form=document.querySelector('.reference-fiche-note-form');
+  if(!form)return;
+  form.hidden=false;
+  form.elements.note.focus({preventScroll:true});
+}
+function saveClientFicheNote(form){
+  if(state.role!=='amo'||state.page!=='client-detail')return;
+  const c=clientById(state.selectedClient),text=form.elements.note.value.trim();
+  if(!c||!text||text.length>4000)return;
+  const notes=db.clientFicheNotes||={};
+  (notes[c.id]||=[]).unshift({text,date:parisToday()});
+  save();
+  const tab=document.querySelector('[data-fiche-tab="notes"]');
+  if(tab)tab.textContent='Notes ('+notes[c.id].length+')';
+  selectClientFicheTab('notes');
+  flash('Note enregistrée.');
 }

@@ -16,6 +16,7 @@ function modalView(){
    'hub-search':()=>hubSearchPanel(),
    'hub-settings':()=>hubSettingsPanel(),
    'hub-terms':()=>hubTermsPanel(),
+   'client-fiche-more':()=>clientFicheMorePanel(),
    'google-calendar':()=>modalBox('Connexion Google Agenda','La connexion à un compte Google sera disponible quand la synchronisation aura été configurée.',`<div class="modal-actions"><button class="primary" onclick="closeModal()">Fermer</button></div>`),
    'trainer-feedback':m=>trainerFeedbackModal(m.id),
    'create-extra-deliverable':m=>extraDeliverablePanel(m.id),

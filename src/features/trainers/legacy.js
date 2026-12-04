@@ -51,28 +51,108 @@ function trainersPage(){
 }
 
 function selectTrainerForStaff(id){if(state.role==='amo')openModal('trainer-staffing',id)}
-function trainerDetail(){
- if(state.role==='formateur')return '<div class="empty">Accès réservé à l’équipe interne.</div>';
- const t=trainerById(state.selectedTrainer)||trainers[0],x=trainerProfileField(t.id),aa=db.assignments.filter(a=>a.trainerId===t.id),tab=state.trainerDetailTab||'overview';
- const links=window.HubComponents.renderProfileLinks([
-   {label:'E-mail',icon:'mail',href:t.email?'mailto:'+t.email:''},
-   {label:'Appeler',icon:'phone',href:'tel:'+String(t.phone||x.phone||'').replace(/[^+0-9]/g,'')},
-   {label:'LinkedIn',icon:'profile',href:window.HubDomain.safeDepositLink(t.linkedin||x.linkedin||'')||''},
- ]);
+function referenceFicheAction(label,icon,action='',href=''){
+  const markup=`<span>${mobileIcon(icon,18)}</span>${label}`;
+  if(href)return `<a href="${esc(href)}">${markup}</a>`;
+  return `<button type="button" ${action?`onclick="${action}"`:'disabled'}>${markup}</button>`;
+}
+
+function referenceFicheCard(kind,avatar,title,subtitle,meta,actions,tabs,active,panel){
+  const client=kind==='client';
+  return `<article class="reference-fiche reference-fiche-${kind}">
+   <header class="reference-fiche-hero">${avatar}<div class="reference-fiche-identity"><h1>${esc(title)}</h1>
+   <div class="reference-fiche-sub">${esc(subtitle)}</div><div class="reference-fiche-meta">${meta}</div></div>
+   <div class="reference-fiche-quick" role="group" aria-label="Actions ${client?'client':'formateur'}">${actions.join('')}</div></header>
+   <div class="reference-fiche-tabs" role="group" aria-label="Sections de la fiche${client?' client':''}">
+   ${tabs.map(([key,label])=>`<button type="button" data-fiche-tab="${key}" aria-pressed="${key===active}" aria-controls="reference-fiche-panel"
+    onclick="${client?'selectClientFicheTab':'selectTrainerFicheTab'}('${key}')">${esc(label)}</button>`).join('')}</div>
+   <div class="reference-fiche-body"><section id="reference-fiche-panel" ${client?`data-client-section="${esc(active)}"`:''}>${panel}</section></div></article>`;
+}
+
+function patchFicheTab(root,key,content){
+  const panel=root.querySelector('#reference-fiche-panel');
+  const bar=root.querySelector('.reference-fiche-tabs');
+  const tab=[...bar.querySelectorAll('button')].find(button=>button.dataset.ficheTab===key);
+  if(!panel||!tab)return;
+  const scrollY=window.scrollY;
+  const previousHeight=panel.offsetHeight;
+  panel.style.minHeight=scrollY?previousHeight+'px':'';
+  panel.innerHTML=content;
+  if(panel.hasAttribute('data-client-section'))panel.dataset.clientSection=key;
+  if(scrollY)window.scrollTo({top:scrollY,behavior:'instant'});
+  bar.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button===tab)));
+  const bounds=bar.getBoundingClientRect(),target=tab.getBoundingClientRect();
+  if(target.left<bounds.left||target.right>bounds.right){
+    bar.scrollBy({left:target.left<bounds.left?target.left-bounds.left-16:target.right-bounds.right+16,behavior:'instant'});
+  }
+  tab.focus({preventScroll:true});
+}
+
+function referenceFichePill(label,tone=''){
+  return `<span class="reference-fiche-pill ${tone}">${esc(label)}</span>`;
+}
+
+function referenceTrainerAvatar(t){
+  return `<span class="reference-fiche-avatar">${photoContent(t)}</span>`;
+}
+
+function trainerFicheTabs(t){
+ const count=db.internalReviews.filter(record=>record.trainerId===t.id&&record.kind==='observation').length;
+ return [['overview','Profil'],['missions','Missions'],['performance','Performances'],['agenda','Disponibilités'],
+  ['internal','Interne'],['notes',count?`Notes (${count})`:'Notes'],['client-presentation','Présentation client'],['career','Expertises']];
+}
+
+function trainerFicheAvailability(t){
+ const weekly=state.trainerFicheAvailabilityScope!=='week';
+ const monday=toISO(weekStart(parisToday()));
+ const days=Array.from({length:7},(_,i)=>shiftDate(monday,i));
+ const dates=db.availability.filter(slot=>slot.trainerId===t.id);
+ const notes=dates.filter(slot=>slot.periodId);
+ const periods=[...new Map(notes.map(slot=>[slot.periodId,slot])).values()].map(slot=>{
+   const range=notes.filter(day=>day.periodId===slot.periodId).map(day=>day.date).sort();
+   return `<div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('calendar',15)}</span><span class="grow">
+    <strong>${esc(slot.periodKind||'Indisponibilité')}</strong><small>${fmtDate(range[0])}${range.length>1?' – '+fmtDate(range.at(-1)):''}</small></span></div>`;
+ }).join('');
+ const rows=days.map(day=>{
+   const slots=window.trainerRecurringRanges?.(t.id,day,weekly)||[];
+   const overrides=weekly?[]:dates.filter(slot=>slot.date===day);
+   const fullDay=overrides.some(slot=>slot.status==='Occupé'&&!slot.start&&!slot.end);
+   const declared=overrides.filter(slot=>slot.status==='Disponible');
+   const ranges=fullDay?[]:[...new Set([...slots,...declared].map(slot=>slot.start&&slot.end?slot.start+' – '+slot.end:'Journée entière'))];
+   const available=ranges.length>0;
+   return `<div class="reference-fiche-availability-row"><div class="grow"><strong>${fmtDate(day,weekly?{weekday:'long'}:{weekday:'long',day:'numeric',month:'short'})}</strong>
+    <small>${available?esc(ranges.join(', ')):'Indisponible'}</small></div>
+    ${referenceFichePill(available?'Disponible':'Indisponible',available?'reference-fiche-ok':'')}</div>`;
+ }).join('');
+ return `<div class="reference-segment reference-fiche-segment" role="group" aria-label="Période de disponibilité">
+   <button type="button" aria-pressed="${weekly}" onclick="setTrainerFicheAvailability('habitual')">Chaque semaine</button>
+   <button type="button" aria-pressed="${!weekly}" onclick="setTrainerFicheAvailability('week')">Cette semaine</button></div>
+   <h2 class="reference-fiche-label">${weekly?'Créneaux récurrents · sans date':'Semaine du '+fmtDate(monday)+' au '+fmtDate(days.at(-1))}</h2>${rows}
+   <h2 class="reference-fiche-label">Périodes d’indisponibilité</h2>${periods?`<div class="reference-fiche-group">${periods}</div>`:'<p class="reference-fiche-sub">Aucune période déclarée.</p>'}
+   <details class="reference-fiche-more"><summary>Créneaux, missions et préférences</summary>${trainerOperationalAvailability(t)}</details>`;
+}
+
+function setTrainerFicheAvailability(scope){
+ if(state.role!=='amo'||state.page!=='trainer-detail'||state.trainerDetailTab!=='agenda')return;
+ state.trainerFicheAvailabilityScope=scope;
+ selectTrainerFicheTab('agenda');
+ document.querySelector('.reference-fiche-segment [aria-pressed="true"]')?.focus({preventScroll:true});
+}
+
+function trainerFicheContent(t,tab){
+ const x=trainerProfileField(t.id),aa=db.assignments.filter(a=>a.trainerId===t.id);
  const observations=db.internalReviews.filter(record=>record.trainerId===t.id&&record.kind==='observation').reverse();
- const tabs=[['overview','Profil'],['missions','Missions'],['performance','Performances'],['agenda','Disponibilités'],['internal','Gestion interne'],['notes',observations.length?`Notes (${observations.length})`:'Notes'],['client-presentation','Présentation client'],['career','Expertises']];
  let content='';
  if(tab==='overview')content=`<div class="cards fiche-metrics">
    ${metric('NPS',trainerNps(t.id),'sur 10')}${metric('Note de formation',trainerSatisfaction(t.id),'sur 5')}${metric('Missions',completedTrainerMissionCount(t.id),'réalisées')}
  </div><div class="fiche-profile-columns">
-   <section class="ops-profile-section"><h2>Présentation</h2><p>${esc(db.profiles?.[t.id]?.bio||'Biographie non renseignée.')}</p>
+   <section class="ops-profile-section"><h2>Présentation client</h2><p>${esc(db.profiles?.[t.id]?.bio||'Biographie non renseignée.')}</p>
    <h2>Expertises et LLM</h2><div class="tags">${[...new Set([...t.skills,...x.llm])].map(skill=>`<span class="tag">${esc(skill)}</span>`).join('')}</div></section>
    <section class="ops-profile-section"><h2>Coordonnées</h2><dl class="fiche-facts">
-   <div><dt>Téléphone</dt><dd>${safeContact(t.phone||x.phone,'phone')}</dd></div>
+   <div><dt>Mobile</dt><dd>${safeContact(t.phone||x.phone,'phone')}</dd></div>
    <div><dt>E-mail</dt><dd>${safeContact(t.email,'email')}</dd></div>
    <div><dt>Ville</dt><dd>${esc(t.city)}</dd></div>
    <div><dt>Mobilité</dt><dd>${esc(db.profiles?.[t.id]?.mobility||'Non renseignée')}</dd></div>
-   <div><dt>TJM TTC</dt><dd>${esc(money(t.rate))}</dd></div>
    </dl></section>
  </div>`;
  else if(tab==='client-presentation')content=clientPresentationPanel(t);
@@ -83,18 +163,35 @@ function trainerDetail(){
  else if(tab==='notes')content=`<section class="ops-profile-section"><header class="fiche-notes-header">
    <h2>Notes internes</h2><button class="primary tiny" onclick="openModal('trainer-observation',${t.id})">Nouvelle observation</button></header>
    <div class="stack">${observations.map(internalReviewEntry).join('')||'<p class="empty">Aucune observation enregistrée.</p>'}</div></section>`;
- else content=trainerOperationalAvailability(t);
- return `<button class="ghost fiche-back" onclick="go('${state.trainerFromStaff?'staffing':'trainers'}')">← ${state.trainerFromStaff?'Retour au staffing':'Retour à l’annuaire'}</button>
- <article class="card profile-fiche ops-profile fiche-sheet ${trainerCardClass(t)}">
- <header class="fiche-sheet-header"><div class="fiche-sheet-identity">${trainerAvatar(t,84)}
- <div><h1>${esc(t.name)}</h1><p>${esc([x.domain,t.city].filter(Boolean).join(' · '))}</p>
- <div class="fiche-sheet-meta">${availabilityBadge(t)}${trainerRatingBadge(t.rating)}${trainerReviewButtons(t)}</div></div></div>
- <div class="fiche-sheet-actions">${links}<div class="profile-quick-links" role="group" aria-label="Actions formateur">
- <button type="button" onclick="selectTrainerForStaff(${t.id})"><span>${mobileIcon('missions',18)}</span>Proposer une mission</button>
- <button type="button" onclick="openModal('trainer-observation',${t.id})"><span>${mobileIcon('docs',18)}</span>Note</button>
- </div></div></header>
- <div class="ops-tabs ops-profile-tabs fiche-sheet-tabs" role="group" aria-label="Sections de la fiche">${tabs.map(([key,label])=>`<button aria-pressed="${key===tab}" onclick="changeTab('trainerDetailTab','${key}')">${label}</button>`).join('')}</div>
- <div class="fiche-sheet-body">${content}</div></article>`;
+ else content=trainerFicheAvailability(t);
+ return content;
+}
 
+function selectTrainerFicheTab(tab){
+ if(state.role!=='amo'||state.page!=='trainer-detail')return;
+ const t=trainerById(state.selectedTrainer),root=document.querySelector('.reference-fiche-trainer');
+ if(!t||!root||!trainerFicheTabs(t).some(([key])=>key===tab))return;
+ state.trainerDetailTab=tab;
+ patchFicheTab(root,tab,trainerFicheContent(t,tab));
+}
+
+function trainerDetail(){
+ if(state.role!=='amo')return '<div class="empty">Accès réservé à l’équipe interne.</div>';
+ const t=trainerById(state.selectedTrainer)||trainers[0],x=trainerProfileField(t.id);
+ const tabs=trainerFicheTabs(t);
+ const tab=tabs.some(([key])=>key===state.trainerDetailTab)?state.trainerDetailTab:'overview';
+ const telephone=String(t.phone||db.profiles?.[t.id]?.phone||x.phone||'').replace(/[^+0-9]/g,'');
+ const actions=[
+   referenceFicheAction('Appel','phone','',telephone?'tel:'+telephone:''),
+   referenceFicheAction('E-mail','mail','',t.email?'mailto:'+t.email:''),
+   referenceFicheAction('Note','edit',`openModal('trainer-observation',${t.id})`),
+   referenceFicheAction('Staffing','staff',`selectTrainerForStaff(${t.id})`)
+ ];
+ const availability=t.available==='yes'?referenceFichePill('Disponible déclaré','reference-fiche-ok'):
+   t.available==='no'?referenceFichePill('Occupé déclaré','reference-fiche-warn'):referenceFichePill('Disponibilité inconnue');
+ const meta=availability+(t.rating?referenceFichePill(t.rating,'reference-fiche-violet'):'')+trainerReviewButtons(t);
+ const back=state.trainerFromStaff?'staffing':'trainers';
+ return `<button class="reference-fiche-back" onclick="go('${back}')">${mobileIcon('back',15)} Retour à ${back==='staffing'?'l’assistance staffing':'l’annuaire'}</button>
+ ${referenceFicheCard('trainer',referenceTrainerAvatar(t),t.name,[x.domain,t.city].filter(Boolean).join(' · '),meta,actions,tabs,tab,trainerFicheContent(t,tab))}`;
 }
 function reliabilityCard(t){let score=reliabilityScore(t);return `<div class="card" style="margin-top:16px"><div class="card-head"><div><h3 class="section-title">Fiabilité · grille proposée</h3><p class="section-caption">Satisfaction 40 %, ponctualité 30 %, incidents vérifiés 20 %, retours de missions 10 %</p></div>${badge('À valider métier')}</div>${score.parts.map(([label,value,weight])=>`<div class="line-item"><div class="grow"><strong>${esc(label)}</strong> <small>(${weight} %)</small></div><strong>${value==null?'Données insuffisantes':value+'/100'}</strong></div>`).join('')}<div class="line-item bonus-review"><div class="grow"><strong>${mobileIcon('bonus',16)} Bonus AMO</strong><div class="item-sub">${score.bonuses} bonus · 5 points par bonus, score plafonné à 100</div></div><strong>+${score.bonusPoints}</strong></div><p class="footnote">${score.total===null?'Fiabilité non évaluée.':(score.complete?'Base calculée':'Base illustrative')+' : '+score.base+'/100 · Score avec bonus : '+score.total+'/100.'} Les données manquantes ne sont jamais considérées comme zéro.</p></div>`;}

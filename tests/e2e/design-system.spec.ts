@@ -245,6 +245,7 @@ test('mobile home shows the week before priority actions in both roles', async (
 test('client fiche switches sections in place', async ({ page }) => {
   await page.goto('/#/interne/client-detail/C1');
   const sections = page.getByRole('group', { name: 'Sections de la fiche client' });
+  await sections.evaluate(node => node.setAttribute('data-recette', 'stable'));
   await expect(sections.getByRole('button', { name: 'Formations' })).toHaveAttribute('aria-pressed', 'true');
   await sections.getByRole('button', { name: 'Documents' }).click();
   await expect(sections.getByRole('button', { name: 'Documents' })).toBeFocused();
@@ -252,7 +253,25 @@ test('client fiche switches sections in place', async ({ page }) => {
   await sections.getByRole('button', { name: 'Entreprise' }).click();
   await expect(page.getByRole('heading', { name: 'Informations sur l’entreprise' })).toBeVisible();
   await sections.getByRole('button', { name: 'Formations' }).click();
-  await expect(page.getByRole('group', { name: 'Filtrer les formations du client' })).toBeVisible();
+  await expect(page.locator('[data-client-section="formations"]')).toBeVisible();
+  await expect(sections.getByRole('button', { name: 'Formations' })).toBeFocused();
+  await expect(sections).toHaveAttribute('data-recette', 'stable');
+});
+
+test('trainer fiche preserves its tab bar and vertical position', async ({ page }) => {
+  await page.goto('/#/interne/trainer-detail/4');
+  const tabs = page.locator('.reference-fiche-tabs');
+  await tabs.evaluate(bar => {
+    bar.setAttribute('data-recette', 'stable');
+    const panel = document.getElementById('reference-fiche-panel');
+    if (panel) panel.style.minHeight = '1000px';
+    window.scrollTo({ top: 180, behavior: 'instant' });
+  });
+  const position = await page.evaluate(() => window.scrollY);
+  await tabs.getByRole('button', { name: 'Missions', exact: true }).click();
+  await expect(tabs).toHaveAttribute('data-recette', 'stable');
+  await expect(tabs.getByRole('button', { name: 'Missions', exact: true })).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(position);
 });
 
 test('AMO mobile planning shows the full week and scoping retains its four summary facts', async ({ page }, testInfo) => {
