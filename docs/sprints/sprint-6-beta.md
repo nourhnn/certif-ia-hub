@@ -25,3 +25,10 @@ Ces preuves couvrent les politiques exécutées dans la base. L’ouverture bêt
 | Typeform | Réponses d’un formulaire approuvé rattachées à une affectation | Données manquantes conservées, NPS statistique distinct de la note /5 |
 
 Les accès des plugins ne constituent pas des autorisations pour l’application. Utiliser des identités applicatives dédiées et stocker leurs secrets dans l’environnement serveur bêta. Les contrats et les règles de synchronisation existent dans [le registre des intégrations](../integrations/integration-contracts.md). Le raccordement réel nécessite les identifiants de sources approuvées et les droits correspondants. Aucun import réel n’a été exécuté.
+
+
+## Référentiel professionnel Notion
+
+Le test de la preview privée a lu les 16 profils du référentiel dédié avec le jeton de la branche bêta. Les identifiants source sont valides et distincts.
+
+La projection Supabase garde l’identifiant du profil, le nom professionnel, le prénom usuel, l’activité, la ville, les expertises et les outils IA. Les coordonnées, tarifs, notes internes et indicateurs historiques restent hors de cette projection. Les tests PostgreSQL locaux confirment qu’un AMO actif peut lire le référentiel, qu’un formateur actif ne voit que sa propre fiche et qu’un compte sans habilitation active n’a aucun accès. La migration doit être appliquée au projet bêta avant le premier import.
