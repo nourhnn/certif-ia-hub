@@ -23,6 +23,5 @@ Ces preuves couvrent les politiques exécutées dans la base. L’ouverture bêt
 | Drive | Métadonnées de documents d’un dossier client approuvé | Rattachement à la session et contrôle de téléchargement |
 | Notion | Profils professionnels publiables d’une base approuvée | Correspondance stable formateur, liste explicite des propriétés |
 | Typeform | Réponses d’un formulaire approuvé rattachées à une affectation | Données manquantes conservées, NPS statistique distinct de la note /5 |
-| Slack (P1) | Notification interne dans un canal de test approuvé | Information minimale et identifiant d’idempotence |
 
 Les accès des plugins ne constituent pas des autorisations pour l’application. Utiliser des identités applicatives dédiées et stocker leurs secrets dans l’environnement serveur bêta. Les contrats et les règles de synchronisation existent dans [le registre des intégrations](../integrations/integration-contracts.md). Le raccordement réel nécessite les identifiants de sources approuvées et les droits correspondants. Aucun import réel n’a été exécuté.
