@@ -20,7 +20,7 @@
       "maxDuration": 30
     }
   },
-  "buildCommand": "npm run build",
+  "buildCommand": "node scripts/quality/notion-beta-access.mjs && npm run build",
   "outputDirectory": "dist",
   "framework": "vite"
 }
