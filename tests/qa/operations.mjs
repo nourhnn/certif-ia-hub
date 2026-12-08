@@ -447,7 +447,7 @@ try {
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.getByRole('heading',{level:1}).waitFor();
       await capture('fiche-formateur');
-      await button(page.locator('#main-content'),'Mon profil').click();
+      await page.goto(url+'#/formateur/trainer-profile');
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.getByRole('heading',{name:'Mon profil.',exact:true}).waitFor();
       await capture('profil-formateur');
