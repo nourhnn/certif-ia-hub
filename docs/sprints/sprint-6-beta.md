@@ -10,7 +10,9 @@ La route `GET /api/beta/membership` vérifie le jeton auprès de Supabase Auth, 
 
 La migration a été vérifiée sous PostgreSQL 14 local avec les interfaces Auth/Storage simulées. Le test couvre un AMO, deux formateurs, une habilitation inactive et l’accès anonyme. La lecture croisée, les écritures client et l’accès au bucket sont refusés.
 
-Le seul projet Supabase visible est inactif. La lecture de son schéma échoue. La migration est une proposition locale à appliquer, après revue, sur un projet bêta identifié et approuvé. Le modèle métier, les projections par affectation, l’interface de connexion, les commandes serveur et les tests Auth/RLS/Storage sur Supabase restent à finaliser.
+La migration a été appliquée au projet bêta approuvé. La version `20261208095825` correspond au registre Supabase. L’opération est additive et conserve la table préexistante. Les contrôles distants confirment la RLS des habilitations, le compartiment privé et sa politique restrictive. Un test transactionnel vérifie la lecture limitée à sa propre habilitation active pour un AMO et deux formateurs, l’exclusion d’une habilitation inactive, le refus anonyme et l’interdiction d’écriture client. Le test Storage vérifie le refus de lecture et de dépôt avec les rôles client. Les données de ces deux tests ont été annulées. Aucun compte Auth ni habilitation n’a été conservé.
+
+Ces preuves couvrent les politiques exécutées dans la base. L’ouverture bêta exige encore le modèle métier, les projections par affectation, l’interface de connexion, les commandes serveur ainsi que des essais avec de vraies sessions et des liens temporaires.
 
 ## Sources à autoriser pour le Hub
 
