@@ -1,0 +1,26 @@
+# Sprint 6 — Bêta privée
+
+Base approuvée par Nour, PR #24 en brouillon, commit `640c10cff26fed124a4fcbda5c50e80ff73597ca`. La CI de base échoue sur les recettes Operations et AMO. L’audit de recette du sprint 5 décrit les essais de démonstration et la page Notion consigne les derniers essais ciblés.
+
+## Migration préparée
+
+La migration crée les habilitations individuelles liées à `auth.users`. L’association entre un formateur et son identifiant métier est unique. Une habilitation est inactive à sa création. La Data API ne permet de lire que sa propre habilitation active et refuse les mutations depuis les rôles client. Le bucket est privé et interdit aux rôles client, même en présence d’une politique permissive plus large. L’accès aux fichiers reste fermé jusqu’à la mise en place des autorisations serveur et des liens temporaires.
+
+La route `GET /api/beta/membership` vérifie le jeton auprès de Supabase Auth, puis lit l’habilitation avec les droits du compte appelant. Elle renvoie uniquement le rôle et, pour le formateur, son identifiant métier. Configurer `HUB_SUPABASE_URL` et `HUB_SUPABASE_PUBLISHABLE_KEY` dans l’environnement serveur bêta. Les erreurs sont génériques et les réponses sont exclues du cache. L’interface de démonstration n’utilise pas cette route.
+
+La migration a été vérifiée sous PostgreSQL 14 local avec les interfaces Auth/Storage simulées. Le test couvre un AMO, deux formateurs, une habilitation inactive et l’accès anonyme. La lecture croisée, les écritures client et l’accès au bucket sont refusés.
+
+Le seul projet Supabase visible est inactif. La lecture de son schéma échoue. La migration est une proposition locale à appliquer, après revue, sur un projet bêta identifié et approuvé. Le modèle métier, les projections par affectation, l’interface de connexion, les commandes serveur et les tests Auth/RLS/Storage sur Supabase restent à finaliser.
+
+## Sources à autoriser pour le Hub
+
+| Source | Périmètre de la première synchronisation | Point de contrôle |
+| --- | --- | --- |
+| HubSpot | Client et une formation avec session | Propriétés et associations de référence, statut commercial distinct des décisions Hub |
+| Google Agenda | Libre/occupé sur un calendrier et une période approuvés | Absence de titre et de description, fraîcheur mesurable |
+| Drive | Métadonnées de documents d’un dossier client approuvé | Rattachement à la session et contrôle de téléchargement |
+| Notion | Profils professionnels publiables d’une base approuvée | Correspondance stable formateur, liste explicite des propriétés |
+| Typeform | Réponses d’un formulaire approuvé rattachées à une affectation | Données manquantes conservées, NPS statistique distinct de la note /5 |
+| Slack (P1) | Notification interne dans un canal de test approuvé | Information minimale et identifiant d’idempotence |
+
+Les accès des plugins ne constituent pas des autorisations pour l’application. Utiliser des identités applicatives dédiées et stocker leurs secrets dans l’environnement serveur bêta. Les contrats et les règles de synchronisation existent dans [le registre des intégrations](../integrations/integration-contracts.md). Le raccordement réel nécessite les identifiants de sources approuvées et les droits correspondants. Aucun import réel n’a été exécuté.

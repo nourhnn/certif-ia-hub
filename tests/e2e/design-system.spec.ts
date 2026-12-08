@@ -193,7 +193,7 @@ test('search groups permitted results after switching roles', async ({ page }) =
 
 test('AMO observations persist with a private follow-up', async ({ page }) => {
   await page.goto('/#/interne/trainer-detail/1');
-  await page.getByRole('button', { name: 'Gestion interne' }).click();
+  await page.getByRole('button', { name: /^Notes(?: \(\d+\))?$/ }).click();
   await page.getByRole('button', { name: 'Nouvelle observation' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nouvelle observation' });
   const observation = dialog.getByLabel('Observation', { exact: true });
@@ -211,7 +211,7 @@ test('AMO observations persist with a private follow-up', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Enregistrer l’observation' }).click();
   await expect(dialog).toHaveCount(0);
   await page.reload();
-  await page.getByRole('button', { name: 'Gestion interne' }).click();
+  await page.getByRole('button', { name: /^Notes(?: \(\d+\))?$/ }).click();
   await expect(page.getByText('Observation AMO de recette locale.')).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Télécharger · observation-recette.pdf' }).click();
@@ -296,17 +296,18 @@ test('AMO mobile planning shows the full week and scoping retains its four summa
 test('trainer and client fiches share the identity, tabs and content layout', async ({ page }) => {
   for (const [route, tab] of [['trainer-detail/1', 'Profil'], ['client-detail/C1', 'Formations']]) {
     await page.goto('/#/interne/' + route);
-    const fiche = page.locator('.fiche-sheet');
-    await expect(fiche.locator('.fiche-sheet-header h1')).toBeVisible();
-    await expect(fiche.locator('.fiche-sheet-tabs').getByRole('button', { name: tab, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(fiche.locator('.fiche-sheet-body')).toBeVisible();
+    const fiche = page.locator('.reference-fiche');
+    await expect(fiche.locator('.reference-fiche-identity h1')).toBeVisible();
+    await expect(fiche.locator('.reference-fiche-tabs').getByRole('button', { name: tab, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(fiche.locator('.reference-fiche-body')).toBeVisible();
     expect(await fiche.evaluate(node => node.getBoundingClientRect().right <= innerWidth)).toBe(true);
   }
-  await expect(page.locator('.fiche-session-group')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: /^À venir ·/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Passées ·/ })).toBeVisible();
   await page.goto('/#/interne/client-detail/C2');
-  await expect(page.locator('.fiche-sheet-header h1')).toHaveText('Studio Nova');
+  await expect(page.locator('.reference-fiche-identity h1')).toHaveText('Studio Nova');
   await page.reload();
-  await expect(page.locator('.fiche-sheet-header h1')).toHaveText('Studio Nova');
+  await expect(page.locator('.reference-fiche-identity h1')).toHaveText('Studio Nova');
 });
 
 test('mobile directories open client and trainer fiches from alphabetical contact lists', async ({ page }, testInfo) => {
@@ -316,7 +317,7 @@ test('mobile directories open client and trainer fiches from alphabetical contac
     const directory = page.locator('.directory-index');
     await expect(directory.locator('.directory-letter').first()).toBeVisible();
     await directory.getByRole('button', { name: new RegExp(name) }).click();
-    await expect(page.locator('.fiche-sheet-header h1')).toHaveText(name);
+    await expect(page.locator('.reference-fiche-identity h1')).toHaveText(name);
   }
 });
 
@@ -347,10 +348,10 @@ test('mobile sheets dismiss using the grip and restore focus', async ({ page }, 
   await opener.focus();
   await opener.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Réglages' });
-  const grip = await dialog.locator('.dialog-grip').boundingBox();
-  expect(grip).not.toBeNull();
-  const x = grip!.x + grip!.width / 2;
-  const y = grip!.y + grip!.height / 2;
+  const grip = await dialog.getByRole('button', { name: 'Fermer en glissant' }).boundingBox();
+  if (!grip) throw new Error('Poignée de fermeture invisible');
+  const x = grip.x + grip.width / 2;
+  const y = grip.y + grip.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 100, { steps: 4 });

@@ -42,15 +42,16 @@ async function run(name, test, viewport={width:390,height:844}) {
 }
 
 async function chooseRole(page, target) {
-  await button(page,'Réglages').first().click();
-  const settings=page.getByRole('dialog',{name:'Réglages',exact:true});
-  if(target==='amo'){
-    await button(settings,'AMO / Espace interne').click();
-    await page.waitForURL('**/#/interne/home');
-    return;
+  const role = target === 'amo' ? target : 'trainer-' + target;
+  const mobileSwitch = page.getByLabel('Changer de profil démo');
+  if (await mobileSwitch.isVisible()) {
+    await mobileSwitch.selectOption(role);
+  } else {
+    await button(page,'Réglages').filter({visible:true}).first().click();
+    const settings = page.getByRole('dialog',{name:'Réglages',exact:true});
+    await settings.locator(`button[onclick="setRole('${role}')"]`).click();
   }
-  await settings.locator(`button[onclick="setRole('trainer-${target}')"]`).click();
-  await page.waitForURL('**/#/formateur/trainer-home');
+  await page.waitForURL(target === 'amo' ? '**/#/interne/home' : '**/#/formateur/trainer-home');
 }
 
 async function prepare(page) {
@@ -360,7 +361,7 @@ try {
       if(await exception.isVisible())await exception.fill('Dérogation de recette pour déposer avant la validation du cadrage.');
       await dialog(page).getByLabel('Note accompagnant le dépôt').fill('Programme de démonstration déposé pour recette.');
       await button(dialog(page),'Déposer le fichier').click();
-      await dialog(page).getByText('programme-qa.pdf',{exact:true}).waitFor();
+      await dialog(page).locator('dd').getByText('programme-qa.pdf',{exact:true}).waitFor();
       const savedException=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).data.deliverables.find(doc=>doc.id==='D6').programException,storage);
       assert.equal(savedException.actor,'amo');
       const counts = await page.evaluate(()=>{
@@ -382,7 +383,7 @@ try {
       await page.getByText('LLM et outils maîtrisés',{exact:true}).waitFor();
       await button(page,'Performances').click();
       await page.getByText('Satisfaction 40 %, ponctualité 30 %, incidents vérifiés 20 %, retours de missions 10 %',{exact:true}).waitFor();
-      await button(page,'Gestion interne').click();
+      await button(page,'Interne').click();
       await page.locator('#review-kind').selectOption('carton');
       await page.locator('#review-level').selectOption('jaune');
       await page.getByLabel('Justificatif / contexte').fill('Note de démonstration privée pour le test.');
@@ -392,7 +393,7 @@ try {
       await page.getByLabel('Nouvelle action corrective').fill('Vérification corrective de démonstration.');
       await button(page,'Ajouter au suivi').click();
       await page.getByText('Actions correctives · 1',{exact:true}).waitFor();
-      await button(page,'Proposer une mission').click();
+      await button(page.getByRole('group',{name:'Actions formateur'}),'Staffing').click();
       await dialog(page).getByRole('heading',{name:'Proposer une mission'}).waitFor();
       await button(dialog(page),'Voir la proposition').first().click();
       await page.locator('#staff-proposal-P1').waitFor();
@@ -402,18 +403,19 @@ try {
       await button(candidate,/Vérifier le planning de/).click();
       await page.waitForURL('**/#/interne/trainer-detail/*');
       await page.getByRole('heading',{name:candidateName.trim(),exact:true}).waitFor();
+      await button(page.getByRole('group',{name:'Sections de la fiche'}),'Disponibilités').click();
+      await page.getByText('Créneaux, missions et préférences',{exact:true}).click();
       await page.getByRole('heading',{name:'Disponibilités déclarées',exact:true}).waitFor();
-      await button(page,/Retour au staffing/).click();
+      await button(page.locator('.mobile-app-head'),'Retour au staffing').click();
       await page.waitForURL('**/#/interne/staffing');
       await button(candidate,candidateName.trim()).click();
-      await button(page,'Proposer une mission').click();
+      await button(page.getByRole('group',{name:'Actions formateur'}),'Staffing').click();
       await button(dialog(page),'Préparer').first().click();
       await dialog(page).getByRole('heading',{name:'Préparer une proposition'}).waitFor();
       await page.keyboard.press('Escape');
       await chooseRole(page,1);
-      await button(page.locator('.mobile-app-head'),'Profil et options').click();
-      await button(page.locator('.mobile-more-sheet'),/^Profil/).click();
-      await page.getByText('Ponctualité documentaire',{exact:true}).waitFor();
+      await page.goto(url+'#/formateur/trainer-profile');
+      await page.getByText('Ponctualité des livrables',{exact:true}).waitFor();
       assert.doesNotMatch(await page.locator('#app').innerHTML(),/Note de démonstration privée|Carton jaune|Vérification corrective de démonstration/);
       await button(page,'Modifier mon profil').click();
       await page.getByLabel('Préférences de déplacement',{exact:true}).fill('Paris et visio');

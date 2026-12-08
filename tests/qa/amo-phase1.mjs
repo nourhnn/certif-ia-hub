@@ -33,8 +33,8 @@ try {
   const baseline = await page.evaluate(() => structuredClone(db));
   const statuses = await page.evaluate(() => formations.map(f => f.status));
   await clean(page);
-  await text(page, 'Aucune intervention prioritaire').waitFor();
-  assert.equal(await page.locator('.amo-alert-row').count(), 0);
+  await text(page, 'Rien d’urgent').waitFor();
+  assert.equal(await page.locator('.amo-alerts button').count(), 0);
   assert.doesNotMatch(await main(page).innerText(), /Documents à suivre/);
 
   const data = await page.evaluate(() => {
@@ -67,7 +67,7 @@ try {
     render();
     return {first:first.title, second:second.id, past:past.title, closed:closed.title, pending:pending.title};
   });
-  await page.locator('.amo-more-alerts summary').click();
+  await page.locator('.amo-alerts details:not([open]) summary').click();
   for (const title of ['Livrable obligatoire manquant à J-7','Formation imminente sans staffing confirmé',
     'Call de cadrage non planifié','Call en attente de confirmation','Dossier de formation incomplet','Affectation à revalider']) {
     await text(page, title).first().waitFor();
@@ -76,24 +76,34 @@ try {
   await button(page,'Ouvrir les livrables').click();
   await page.getByRole('dialog').getByText('Dossier de livrables',{exact:true}).waitFor();
   await page.getByRole('dialog').getByRole('button',{name:'Fermer',exact:true}).last().click();
-  await page.locator('.amo-more-alerts summary').click();
+  const moreAlerts = page.locator('.amo-alerts details:not([open]) summary');
+  if (await moreAlerts.isVisible()) await moreAlerts.click();
   await text(page,'Call en attente de confirmation').locator('../..').getByRole('button').click();
   await page.waitForURL('**/scoping-calls');
   assert.equal(await page.evaluate(() => state.scopingSelected),data.second);
   await route(page,'interne/documents');
-  const filter = main(page).getByRole('combobox',{name:'Filtrer'});
+  const advanced = main(page).locator('.delivery-tools');
+  const openAdvanced = async () => {
+    if (await advanced.getAttribute('open') === null) await advanced.locator(':scope > summary').click();
+  };
+  const filter = advanced.getByRole('combobox',{name:'Filtrer'});
+  const selectFilter = async (value) => {
+    await openAdvanced();
+    await filter.selectOption(value);
+  };
+  await openAdvanced();
   assert.equal(await filter.inputValue(),'open');
   const rows = main(page).locator('.v19-matrix tbody tr');
   const has = (title) => rows.filter({hasText:title}).count();
   assert.equal(await has(data.past),1);
   assert.equal(await has(data.closed),0);
   assert.equal(await has(data.pending),1);
-  await filter.selectOption('pending');
+  await selectFilter('pending');
   assert.equal(await has(data.pending),1);
   assert.equal(await has(data.past),0);
-  await filter.selectOption('completed');
+  await selectFilter('completed');
   assert.equal(await has(data.closed),1);
-  await filter.selectOption('all');
+  await selectFilter('all');
   assert.equal(await has(data.past),1);
   assert.equal(await has(data.closed),1);
   await page.evaluate(() => {
@@ -101,7 +111,7 @@ try {
     d.versions[0].filename = 'programme.docx';
     render();
   });
-  await filter.selectOption('open');
+  await selectFilter('open');
   assert.equal(await has(data.closed),1);
   await page.evaluate(() => {
     const d = db.deliverables.find(d => d.id === 'QA-904-PROGRAMME');
@@ -161,7 +171,7 @@ try {
   await button(page,'Présentation client').click();
   await preview.getByText('Anime des formations professionnelles.',{exact:true}).waitFor();
   await route(page,'formateur/trainer-profile');
-  assert.match(await main(page).innerText(),/Gains estimés/);
+  await main(page).getByRole('heading', {name:'Mes indicateurs',exact:true}).waitFor();
   assert.doesNotMatch(await main(page).innerText(),/Présentation client/);
   await page.evaluate(key => localStorage.removeItem(key),storage);
   assert.deepEqual(errors,[]);
