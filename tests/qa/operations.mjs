@@ -414,7 +414,7 @@ try {
       await dialog(page).getByRole('heading',{name:'Préparer une proposition'}).waitFor();
       await page.keyboard.press('Escape');
       await chooseRole(page,1);
-      await page.goto(url+'#/formateur/trainer-profile');
+      await button(page.locator('#main-content'),'Mon profil').click();
       await page.getByText('Ponctualité des livrables',{exact:true}).waitFor();
       assert.doesNotMatch(await page.locator('#app').innerHTML(),/Note de démonstration privée|Carton jaune|Vérification corrective de démonstration/);
       await button(page,'Modifier mon profil').click();
@@ -447,7 +447,7 @@ try {
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.getByRole('heading',{level:1}).waitFor();
       await capture('fiche-formateur');
-      await page.goto(url+'#/formateur/trainer-profile');
+      await button(page.locator('#main-content'),'Mon profil').click();
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
       await page.getByRole('heading',{name:'Mon profil.',exact:true}).waitFor();
       await capture('profil-formateur');

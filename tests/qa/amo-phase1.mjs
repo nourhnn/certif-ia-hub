@@ -195,7 +195,7 @@ try {
         await main(screen).locator('h1').first().waitFor();
         if (name === 'home') {
           if(width<=640){
-            await main(screen).getByRole('button',{name:'Agenda',exact:true}).click();
+            await screen.locator('.mobile-dock').getByRole('button',{name:'Planning',exact:true}).click();
           }else{
             const day = screen.locator('#main-content [data-preview-day]').first();
             await day.click();
