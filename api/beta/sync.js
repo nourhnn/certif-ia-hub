@@ -43,7 +43,7 @@ module.exports = async function handler(request, response) {
       default:
         return response.status(422).json({ error: 'Action inconnue.' });
     }
-  } catch {
-    return response.status(503).json({ error: 'Import indisponible.' });
+  } catch (error) {
+    return response.status(503).json({ error: 'Import indisponible.', code: error?.code ?? null, detail: error?.detail ?? null });
   }
 };

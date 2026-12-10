@@ -11,7 +11,11 @@ function adminClient(env = process.env, fetchImpl = fetch) {
       headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', ...(init.headers || {}) },
       signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) throw Object.assign(new Error('Supabase ' + response.status), { code: 'unavailable', status: response.status });
+    if (!response.ok) {
+      // PostgREST error codes and messages describe the schema, never row content.
+      const detail = await response.json().catch(() => null);
+      throw Object.assign(new Error('Supabase ' + response.status), { code: 'unavailable', status: response.status, detail: detail ? { code: detail.code ?? null, message: String(detail.message ?? '').slice(0, 200) } : null });
+    }
     return response.status === 204 ? null : response.json();
   }
   return {
@@ -33,8 +37,9 @@ async function journal(db, source, scope, requestedBy, run) {
     await db.update('hub_sync_runs', `id=eq.${entry.id}`, { status: 'succeeded', finished_at: new Date().toISOString(), counts });
     return { runId: entry.id, status: 'succeeded', counts };
   } catch (error) {
-    await db.update('hub_sync_runs', `id=eq.${entry.id}`, { status: 'failed', finished_at: new Date().toISOString(), error_code: String(error?.code || 'unavailable') }).catch(() => undefined);
-    return { runId: entry.id, status: 'failed', errorCode: String(error?.code || 'unavailable') };
+    const errorCode = [error?.code || 'unavailable', error?.status, error?.detail?.code].filter(Boolean).join(':');
+    await db.update('hub_sync_runs', `id=eq.${entry.id}`, { status: 'failed', finished_at: new Date().toISOString(), error_code: errorCode }).catch(() => undefined);
+    return { runId: entry.id, status: 'failed', errorCode, detail: error?.detail ?? null };
   }
 }
 
