@@ -22,7 +22,7 @@ module.exports = async function handler(request, response) {
     };
     const amo = caller.role === 'amo';
     // Every read uses the caller's token: RLS and column grants decide what comes back.
-    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows] = await Promise.all([
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows] = await Promise.all([
       read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
       read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
       amo
@@ -35,6 +35,7 @@ module.exports = async function handler(request, response) {
       read('hub_deliverables?select=id,formation_id,session_id,trainer_id,kind,title,status,due_date&order=created_at.asc'),
       read('hub_deliverable_versions?select=id,deliverable_id,number,filename,mime_type,status,submitted_at,decision_comment,note&order=number.asc'),
       amo ? read('hub_client_contacts?select=id,client_id,full_name,job_title,email,phone,deal_contact&order=deal_contact.desc,full_name.asc') : Promise.resolve([]),
+      amo ? read('hub_client_profiles?select=*') : Promise.resolve([]),
     ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
@@ -91,6 +92,13 @@ module.exports = async function handler(request, response) {
       contacts: contactRows.map(row => ({
         id: row.id, clientId: row.client_id, name: row.full_name, role: row.job_title ?? null,
         email: row.email ?? null, phone: row.phone ?? null, dealContact: row.deal_contact === true,
+      })),
+      clientProfiles: profileRows.map(row => ({
+        clientId: row.client_id, domain: row.domain ?? null, website: row.website ?? null, linkedin: row.linkedin ?? null,
+        industry: row.industry ?? null, companyType: row.company_type ?? null, foundedYear: row.founded_year ?? null, description: row.description ?? null,
+        employeesCompany: row.employees_company ?? null, employeesDeclared: row.employees_declared ?? null,
+        address: row.hq_address ?? null, postalCode: row.hq_postal_code ?? null, city: row.hq_city ?? null, region: row.hq_region ?? null, country: row.hq_country ?? null,
+        owner: row.owner_name ?? null, lastActivityAt: row.last_activity_at ?? null, lastContactedAt: row.last_contacted_at ?? null, hubspotUrl: row.hubspot_url ?? null,
       })),
     });
   } catch {

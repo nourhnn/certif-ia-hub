@@ -9,6 +9,12 @@ export interface RealFormation { id: string; clientId: string; title: string; st
 export interface RealContact { id: string; clientId: string; name: string; role: string | null; email: string | null; phone: string | null; dealContact: boolean }
 export interface RealDeliverableVersion { id: string; number: number; filename: string; mimeType: string; status: string; submittedAt: string; comment: string | null; note: string | null }
 export interface RealDeliverable { id: string; formationId: string; sessionId: number; trainerId: number; kind: string; title: string; status: string; dueDate: string | null; versions: RealDeliverableVersion[] }
+export interface RealClientProfile {
+  clientId: string; domain: string | null; website: string | null; linkedin: string | null; industry: string | null; companyType: string | null;
+  foundedYear: number | null; description: string | null; employeesCompany: number | null; employeesDeclared: number | null;
+  address: string | null; postalCode: string | null; city: string | null; region: string | null; country: string | null;
+  owner: string | null; lastActivityAt: string | null; lastContactedAt: string | null; hubspotUrl: string | null;
+}
 export interface RealDocument { id: string; formationId: string; sessionId: number | null; kind: string; title: string; mimeType: string; modifiedAt: string | null; trainerVisible: boolean }
 export interface RealSession { id: number; formationId: string; date: string; start: string | null; end: string | null; city: string | null; address: string | null; people: number | null; required: number; status: string; topic: string | null }
 export interface RealSnapshot {
@@ -26,6 +32,7 @@ export interface RealSnapshot {
   documents: RealDocument[];
   /** AMO only; absent for trainers. */
   contacts?: RealContact[];
+  clientProfiles?: RealClientProfile[];
 }
 
 const sources: readonly ExternalSource[] = ['hubspot', 'notion', 'drive', 'google-calendar', 'typeform'];

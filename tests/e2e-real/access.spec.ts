@@ -45,6 +45,11 @@ async function mockBackend(page: Page, calls: string[] = []) {
     if (!account) return route.fulfill({ status: 401, json: { error: 'unauthorized' } });
     if (!account.membership) return route.fulfill({ status: 403, json: { error: 'forbidden' } });
     if (route.request().url().endsWith('/membership')) return route.fulfill({ status: 200, json: account.membership });
+    if (route.request().url().includes('/client-notes')) {
+      return account.membership.role === 'amo'
+        ? route.fulfill({ status: 200, json: { notes: [{ id: '1', at: '2026-12-01T10:00:00Z', text: 'Note fictive\nsur deux lignes' }] } })
+        : route.fulfill({ status: 403, json: { error: 'Réservé aux AMO.' } });
+    }
     const membership = account.membership;
     const visible = membership.role === 'amo' ? profiles : profiles.filter(profile => profile.id === membership.trainerId);
     // Mirrors RLS: the AMO sees everything, trainer 901 is assigned to session 501, trainer 902 to nothing.
@@ -60,6 +65,7 @@ async function mockBackend(page: Page, calls: string[] = []) {
       proposals: [],
       deliverables: sees ? [{ id: DELIVERABLE, formationId: 'hs-deal-10', sessionId: 501, trainerId: 901, kind: 'PROGRAMME', title: 'Programme fictif', status: deliverableStatus, dueDate: '2026-12-29', versions: deliverableStatus === 'À fournir' ? [] : [{ id: '00000000-0000-4000-8000-0000000000e1', number: 1, filename: 'programme.pdf', mimeType: 'application/pdf', status: deliverableStatus, submittedAt: '2026-12-10T05:00:00Z', comment: null, note: null }] }] : [],
       availability: [],
+      clientProfiles: membership.role === 'amo' ? [{ clientId: 'hs-company-1', domain: 'exemple.test', website: 'https://exemple.test/', linkedin: null, industry: 'MANAGEMENT_CONSULTING', companyType: null, foundedYear: 2004, description: 'Cabinet fictif.', employeesCompany: 26, employeesDeclared: 36, address: '1 rue Fictive', postalCode: '31000', city: 'Toulouse', region: 'Occitanie', country: 'France', owner: 'AMO Fictif', lastActivityAt: '2026-12-10T10:36:45Z', lastContactedAt: null, hubspotUrl: 'https://app.hubspot.com/contacts/1/record/0-2/1' }] : undefined,
       contacts: membership.role === 'amo' ? [{ id: 'hs-contact-1', clientId: 'hs-company-1', name: 'Contact Fictif', role: 'Associé', email: 'contact@example.test', phone: '+33100000000', dealContact: true }, { id: 'hs-contact-2', clientId: 'hs-company-1', name: 'Second Fictif', role: null, email: null, phone: null, dealContact: false }] : undefined,
       documents: membership.role === 'amo' ? [{ id: 'drive-x', formationId: 'hs-deal-10', sessionId: null, kind: 'AUDIT', title: 'Audit fictif', mimeType: 'application/pdf', modifiedAt: null, trainerVisible: false }] : [],
     } });
@@ -272,4 +278,21 @@ test('a user action that is not saved on the server is announced', async ({ page
   await page.locator('body').click();
   await page.evaluate('save()');
   await expect(page.getByRole('status').filter({ hasText: 'Non enregistré' })).toBeVisible();
+});
+
+test('the AMO client sheet shows the HubSpot profile, both headcounts and live notes', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/client-detail/hs-company-1');
+  await expect(page.locator('#main-content')).toContainText('Conseil en management · Toulouse');
+  await page.getByRole('button', { name: 'Entreprise' }).or(page.getByRole('tab', { name: 'Entreprise' })).first().click();
+  const sheet = page.locator('#main-content');
+  await expect(sheet).toContainText('26 fiche entreprise');
+  await expect(sheet).toContainText('36 déclarés dans la transaction');
+  await expect(sheet).toContainText('1 rue Fictive, 31000 Toulouse');
+  await expect(sheet).toContainText('AMO Fictif');
+  await expect(sheet.locator('.client-fact-missing').first()).toHaveText('Non renseigné');
+  await expect(page.getByRole('link', { name: 'Ouvrir dans HubSpot ↗' })).toHaveAttribute('href', 'https://app.hubspot.com/contacts/1/record/0-2/1');
+  await page.getByRole('button', { name: 'Notes' }).or(page.getByRole('tab', { name: 'Notes' })).first().click();
+  await expect(sheet.locator('.client-note-text')).toHaveText('Note fictive\nsur deux lignes');
 });

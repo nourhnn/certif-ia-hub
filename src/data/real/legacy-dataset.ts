@@ -11,6 +11,28 @@ function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?';
 }
 
+const industries: Record<string, string> = {
+  ACCOUNTING: 'Comptabilité', MANAGEMENT_CONSULTING: 'Conseil en management', LEGAL_SERVICES: 'Services juridiques', LAW_PRACTICE: 'Cabinet d’avocats',
+  FINANCIAL_SERVICES: 'Services financiers', BANKING: 'Banque', INSURANCE: 'Assurance', REAL_ESTATE: 'Immobilier', CONSTRUCTION: 'Construction',
+  HOSPITAL_HEALTH_CARE: 'Santé', MEDICAL_PRACTICE: 'Pratique médicale', PHARMACEUTICALS: 'Pharmacie', EDUCATION_MANAGEMENT: 'Éducation',
+  PROFESSIONAL_TRAINING_COACHING: 'Formation professionnelle', E_LEARNING: 'E-learning', INFORMATION_TECHNOLOGY_AND_SERVICES: 'Informatique et services',
+  COMPUTER_SOFTWARE: 'Édition de logiciels', MARKETING_AND_ADVERTISING: 'Marketing et publicité', HUMAN_RESOURCES: 'Ressources humaines',
+  STAFFING_AND_RECRUITING: 'Recrutement', RETAIL: 'Commerce de détail', WHOLESALE: 'Commerce de gros', LOGISTICS_AND_SUPPLY_CHAIN: 'Logistique',
+  TRANSPORTATION_TRUCKING_RAILROAD: 'Transport', AUTOMOTIVE: 'Automobile', HOSPITALITY: 'Hôtellerie', RESTAURANTS: 'Restauration',
+  FOOD_BEVERAGES: 'Agroalimentaire', NONPROFIT_ORGANIZATION_MANAGEMENT: 'Associatif', GOVERNMENT_ADMINISTRATION: 'Administration publique',
+  ARCHITECTURE_PLANNING: 'Architecture', CIVIL_ENGINEERING: 'Ingénierie civile', MECHANICAL_OR_INDUSTRIAL_ENGINEERING: 'Ingénierie industrielle',
+  TELECOMMUNICATIONS: 'Télécommunications', UTILITIES: 'Services publics (énergie, eau)', RENEWABLES_ENVIRONMENT: 'Énergies renouvelables',
+};
+/** HubSpot industry code → French label; an unknown code is shown readable, never hidden. */
+export function industryLabel(code: string | null): string {
+  if (!code) return '';
+  return industries[code] ?? code.toLowerCase().split('_').join(' ').replace(/^./, letter => letter.toUpperCase());
+}
+function companyTypeLabel(code: string | null): string {
+  const types: Record<string, string> = { PROSPECT: 'Prospect', PARTNER: 'Partenaire', RESELLER: 'Revendeur', VENDOR: 'Fournisseur', OTHER: 'Autre' };
+  return code ? types[code] ?? code : '';
+}
+
 export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
   const trainers = snapshot.trainers.map(profile => {
     const [color, accent] = palette[profile.id % palette.length] ?? ['#e8defd', '#6233a9'];
@@ -79,7 +101,15 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
       const primary = contacts.find(contact => contact.dealContact) ?? contacts[0];
       const phone = (primary?.phone ? primary : contacts.find(contact => contact.phone))?.phone ?? '';
       const email = (primary?.email ? primary : contacts.find(contact => contact.email))?.email ?? '';
-      return [client.id, { industry: '', employees: null, city: '', address: formation?.location ?? '', website: '', contact: primary?.name ?? '', phone, email, contacts, hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '' }];
+      const profile = (snapshot.clientProfiles ?? []).find(item => item.clientId === client.id);
+      return [client.id, {
+        industry: industryLabel(profile?.industry ?? null), employees: profile?.employeesCompany ?? null, employeesDeclared: profile?.employeesDeclared ?? null,
+        domain: profile?.domain ?? '', website: profile?.website ?? '', linkedin: profile?.linkedin ?? '', type: companyTypeLabel(profile?.companyType ?? null),
+        foundedYear: profile?.foundedYear ?? null, description: profile?.description ?? '',
+        address: profile?.address ?? '', postalCode: profile?.postalCode ?? '', city: profile?.city ?? '', region: profile?.region ?? '', country: profile?.country ?? '',
+        owner: profile?.owner ?? '', lastActivityAt: profile?.lastActivityAt ?? null, lastContactedAt: profile?.lastContactedAt ?? null, hubspotUrl: profile?.hubspotUrl ?? '',
+        trainingAddress: formation?.location ?? '', contact: primary?.name ?? '', phone, email, contacts, hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '',
+      }];
     })),
     realDocuments: snapshot.documents.map(document => ({ ...document })),
     missionRatings: {},
