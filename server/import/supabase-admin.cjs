@@ -16,7 +16,9 @@ function adminClient(env = process.env, fetchImpl = fetch) {
       const detail = await response.json().catch(() => null);
       throw Object.assign(new Error('Supabase ' + response.status), { code: 'unavailable', status: response.status, detail: detail ? { code: detail.code ?? null, message: String(detail.message ?? '').slice(0, 200) } : null });
     }
-    return response.status === 204 ? null : response.json();
+    // `return=minimal` answers 201/204 with an empty body.
+    const body = await response.text();
+    return body ? JSON.parse(body) : null;
   }
   return {
     select: (table, query) => call(`${table}?${query}`),

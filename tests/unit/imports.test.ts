@@ -40,3 +40,11 @@ describe('Drive document kinds', () => {
     expect(documentKind('note.txt', 'Divers')).toBe('AUTRE');
   });
 });
+
+describe('server-side Supabase writer', () => {
+  const { adminClient } = require('../../server/import/supabase-admin.cjs') as { adminClient: (env: Record<string, string>, fetchImpl: typeof fetch) => { upsert: (t: string, rows: unknown[]) => Promise<unknown> } };
+  it('accepts the empty body of a minimal upsert response', async () => {
+    const db = adminClient({ HUB_SUPABASE_URL: 'https://db.test', HUB_SUPABASE_SECRET_KEY: 'k' }, (async () => new Response(null, { status: 201 })) as unknown as typeof fetch);
+    await expect(db.upsert('hub_clients', [{ id: 'hs-company-1' }])).resolves.toBeNull();
+  });
+});
