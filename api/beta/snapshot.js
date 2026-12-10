@@ -22,7 +22,7 @@ module.exports = async function handler(request, response) {
     };
     const amo = caller.role === 'amo';
     // Every read uses the caller's token: RLS and column grants decide what comes back.
-    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs] = await Promise.all([
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, contactRows] = await Promise.all([
       read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
       read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
       amo
@@ -32,6 +32,7 @@ module.exports = async function handler(request, response) {
       read('hub_assignments?select=id,session_id,trainer_id,status'),
       read('hub_documents?select=id,formation_id,session_id,kind,title,mime_type,modified_at,trainer_visible'),
       amo ? read('hub_sync_runs?select=source,status,finished_at&status=eq.succeeded&order=finished_at.desc&limit=50') : Promise.resolve([]),
+      amo ? read('hub_client_contacts?select=id,client_id,full_name,job_title,email,phone,deal_contact&order=deal_contact.desc,full_name.asc') : Promise.resolve([]),
     ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
@@ -78,6 +79,10 @@ module.exports = async function handler(request, response) {
         title: row.title, mimeType: row.mime_type, modifiedAt: row.modified_at ?? null, trainerVisible: row.trainer_visible === true,
       })),
       availability: [],
+      contacts: contactRows.map(row => ({
+        id: row.id, clientId: row.client_id, name: row.full_name, role: row.job_title ?? null,
+        email: row.email ?? null, phone: row.phone ?? null, dealContact: row.deal_contact === true,
+      })),
     });
   } catch {
     return response.status(503).json({ error: messages.unavailable });

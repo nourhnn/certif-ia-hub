@@ -48,3 +48,12 @@ describe('server-side Supabase writer', () => {
     await expect(db.upsert('hub_clients', [{ id: 'hs-company-1' }])).resolves.toBeNull();
   });
 });
+
+describe('HubSpot contact mapping', () => {
+  const { mapContact } = require('../../server/import/hubspot.cjs') as { mapContact: (contact: unknown, clientId: string, deal: Set<string>, at: string) => Record<string, unknown> | null };
+  it('keeps identity, role and professional coordinates only, and flags the deal contact', () => {
+    const row = mapContact({ id: '7', properties: { firstname: 'Prénom', lastname: 'Fictif', email: 'Prenom@Example.TEST', phone: '', mobilephone: '+33600000000', jobtitle: 'Associé', notes: 'ignored' } }, 'hs-company-1', new Set(['7']), at);
+    expect(row).toEqual({ id: 'hs-contact-7', client_id: 'hs-company-1', full_name: 'Prénom Fictif', job_title: 'Associé', email: 'prenom@example.test', phone: '+33600000000', deal_contact: true, source_observed_at: at });
+    expect(mapContact({ id: '8', properties: {} }, 'hs-company-1', new Set(), at)).toBeNull();
+  });
+});

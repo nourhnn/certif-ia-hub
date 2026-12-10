@@ -59,20 +59,42 @@ async function importDeals({ dealIds, db, token, fetchImpl = fetch, now = () => 
   const aliasRows = await db.select('hub_trainer_aliases', 'select=value,trainer_id&kind=eq.hubspot_name');
   const aliases = new Map(aliasRows.map(row => [row.value, row.trainer_id]));
   const observedAt = now();
-  const clients = new Map(), formations = [], unresolved = [], missing = [];
+  const clients = new Map(), formations = [], unresolved = [], missing = [], contacts = new Map();
   for (const dealId of dealIds) {
-    const deal = await get(`/crm/v3/objects/deals/${dealId}?properties=${dealProperties.join(',')}&associations=companies`);
+    const deal = await get(`/crm/v3/objects/deals/${dealId}?properties=${dealProperties.join(',')}&associations=companies,contacts`);
     if (!deal) { missing.push(String(dealId)); continue; }
     const companyId = deal.associations?.companies?.results?.[0]?.id;
-    const company = companyId ? await get(`/crm/v3/objects/companies/${companyId}?properties=name`) : null;
+    const company = companyId ? await get(`/crm/v3/objects/companies/${companyId}?properties=name&associations=contacts`) : null;
     const mapped = mapDeal(deal, company, aliases, observedAt);
+    const dealContactIds = new Set((deal.associations?.contacts?.results || []).map(item => String(item.id)));
+    const contactIds = new Set([...dealContactIds, ...(company?.associations?.contacts?.results || []).map(item => String(item.id))]);
+    for (const contactId of [...contactIds].slice(0, 25)) {
+      if (!/^\d+$/.test(contactId)) continue;
+      const contact = await get(`/crm/v3/objects/contacts/${contactId}?properties=firstname,lastname,email,phone,mobilephone,jobtitle`);
+      const row = mapContact(contact, mapped.client.id, dealContactIds, observedAt);
+      if (row) contacts.set(row.id, { ...row, deal_contact: row.deal_contact || contacts.get(row.id)?.deal_contact === true });
+    }
     clients.set(mapped.client.id, mapped.client);
     formations.push(mapped.formation);
     if (mapped.unresolvedTrainer) unresolved.push({ dealId: String(dealId), label: mapped.unresolvedTrainer });
   }
   await db.upsert('hub_clients', [...clients.values()]);
   await db.upsert('hub_formations', formations);
-  return { clients: clients.size, formations: formations.length, missingDeals: missing, unresolvedTrainers: unresolved };
+  await db.upsert('hub_client_contacts', [...contacts.values()]);
+  return { clients: clients.size, formations: formations.length, contacts: contacts.size, missingDeals: missing, unresolvedTrainers: unresolved };
 }
 
-module.exports = { importDeals, mapDeal, normalizeLabel };
+/** Contact → interlocutor row. Only identity, role and professional coordinates; nothing else is read. */
+function mapContact(contact, clientId, dealContactIds, observedAt) {
+  if (!contact || !/^\d+$/.test(String(contact.id))) return null;
+  const p = contact.properties || {};
+  const fullName = [text(p.firstname), text(p.lastname)].filter(Boolean).join(' ') || text(p.email);
+  if (!fullName) return null;
+  return {
+    id: `hs-contact-${contact.id}`, client_id: clientId, full_name: fullName, job_title: text(p.jobtitle),
+    email: text(p.email)?.toLowerCase() ?? null, phone: text(p.phone) ?? text(p.mobilephone),
+    deal_contact: dealContactIds.has(String(contact.id)), source_observed_at: observedAt,
+  };
+}
+
+module.exports = { importDeals, mapDeal, mapContact, normalizeLabel };

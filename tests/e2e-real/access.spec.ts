@@ -52,6 +52,7 @@ async function mockBackend(page: Page, calls: string[] = []) {
       clients: membership.role === 'amo' ? [{ id: 'hs-company-1', name: 'CLIENT FICTIF' }] : [],
       formations: membership.role === 'amo' ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
       sessions: [], assignments: [], proposals: [], deliverables: [], availability: [],
+      contacts: membership.role === 'amo' ? [{ id: 'hs-contact-1', clientId: 'hs-company-1', name: 'Contact Fictif', role: 'Associé', email: 'contact@example.test', phone: '+33100000000', dealContact: true }, { id: 'hs-contact-2', clientId: 'hs-company-1', name: 'Second Fictif', role: null, email: null, phone: null, dealContact: false }] : undefined,
       documents: membership.role === 'amo' ? [{ id: 'drive-x', formationId: 'hs-deal-10', sessionId: null, kind: 'AUDIT', title: 'Audit fictif', mimeType: 'application/pdf', modifiedAt: null, trainerVisible: false }] : [],
     } });
   });
@@ -154,6 +155,12 @@ test('the AMO finds the real client and formation; a trainer without assignment 
   await expect(page.locator('#main-content')).toContainText('CLIENT FICTIF');
   await page.goto('/#/interne/client-detail/hs-company-1');
   await expect(page.locator('#main-content')).toContainText('FORMATION FICTIVE');
+  await page.getByRole('button', { name: 'Interlocuteurs' }).or(page.getByRole('tab', { name: 'Interlocuteurs' })).first().click();
+  await expect(page.locator('#main-content')).toContainText('Contact Fictif');
+  await expect(page.locator('#main-content a[href="mailto:contact@example.test"]')).toHaveCount(1);
+  await expect(page.locator('#main-content a[href="tel:+33100000000"]')).toHaveCount(1);
+  await expect(page.locator('#main-content')).toContainText('Contact de la transaction');
+  await expect(page.locator('#main-content')).toContainText('Second Fictif');
   await page.goto('/#/interne/formations');
   await expect(page.locator('#main-content')).toContainText('FORMATION FICTIVE');
   await page.goto('/#/interne/formation-detail/hs-deal-10');

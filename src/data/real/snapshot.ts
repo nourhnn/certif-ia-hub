@@ -6,6 +6,7 @@ export interface SourceStatus { state: SourceState; lastSuccessAt: string | null
 export interface RealTrainerProfile { id: number; name: string; preferredName: string | null; city: string | null; activity: 'Actif' | 'En pause' | 'Inactif'; skills: string[]; models: string[] }
 export interface RealClient { id: string; name: string }
 export interface RealFormation { id: string; clientId: string; title: string; status: string; sessionIds: number[]; location?: string | null; hours?: string | null; participants?: number | null; plannedTrainerId?: number | null; driveFolderLinked?: boolean | null }
+export interface RealContact { id: string; clientId: string; name: string; role: string | null; email: string | null; phone: string | null; dealContact: boolean }
 export interface RealDocument { id: string; formationId: string; sessionId: number | null; kind: string; title: string; mimeType: string; modifiedAt: string | null; trainerVisible: boolean }
 export interface RealSession { id: number; formationId: string; date: string; start: string | null; end: string | null; city: string | null; address: string | null; people: number | null; required: number; status: string; topic: string | null }
 export interface RealSnapshot {
@@ -21,6 +22,8 @@ export interface RealSnapshot {
   deliverables: unknown[];
   availability: unknown[];
   documents: RealDocument[];
+  /** AMO only; absent for trainers. */
+  contacts?: RealContact[];
 }
 
 const sources: readonly ExternalSource[] = ['hubspot', 'notion', 'drive', 'google-calendar', 'typeform'];

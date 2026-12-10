@@ -61,7 +61,8 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     // Only what the sources provide; empty strings render as « Non renseigné ».
     clientDetails: Object.fromEntries(snapshot.clients.map(client => {
       const formation = snapshot.formations.find(item => item.clientId === client.id);
-      return [client.id, { industry: '', employees: null, city: '', address: formation?.location ?? '', website: '', contact: '', hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '' }];
+      const contacts = (snapshot.contacts ?? []).filter(contact => contact.clientId === client.id).map(contact => ({ ...contact }));
+      return [client.id, { industry: '', employees: null, city: '', address: formation?.location ?? '', website: '', contact: contacts[0]?.name ?? '', contacts, hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '' }];
     })),
     realDocuments: snapshot.documents.map(document => ({ ...document })),
     missionRatings: {},

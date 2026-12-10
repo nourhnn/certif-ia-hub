@@ -66,6 +66,10 @@ function clientFicheData(c){
 function clientFicheSection(c,tab){
   const details=clientDetails[c.id]||{};
   const {ids,sessions,formations:clientFormations}=clientFicheData(c);
+  if(tab==='contacts'&&Array.isArray(details.contacts)){
+    // Real interlocutors (AMO): name, role and direct links; missing coordinates stay explicit.
+    return `<h2 class="reference-fiche-sr">Interlocuteurs</h2>${details.contacts.length?`<div class="reference-fiche-group">${details.contacts.map(person=>`<div class="reference-fiche-row reference-contact-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow"><strong>${esc(person.name)}</strong><small>${esc([person.role,person.dealContact?'Contact de la transaction':''].filter(Boolean).join(' · ')||'Fonction non renseignée')}</small><div class="reference-contact-links">${safeContact(person.email,'email')}${safeContact(person.phone,'phone')}</div></div></div>`).join('')}</div>`:'<p class="empty">Aucun interlocuteur associé dans HubSpot.</p>'}`;
+  }
   if(tab==='contacts'){
     return `<h2 class="reference-fiche-sr">Interlocuteurs</h2><div class="reference-fiche-group"><div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow">${esc(details.contact||'Aucun interlocuteur renseigné.')}</div></div></div>`;
   }
