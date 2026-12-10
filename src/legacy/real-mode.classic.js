@@ -5,11 +5,11 @@
  */
 (function () {
   if (window.HubRuntime.mode !== 'real') return;
-  const app = document.getElementById('app');
+  // Watch the whole body: the app root can be replaced after sign-in, and dialogs and toasts live outside it.
   let scheduled = false;
   const rewrite = () => { scheduled = false; window.HubCore.rewriteRealWording(document.body); };
   new MutationObserver(() => { if (!scheduled) { scheduled = true; requestAnimationFrame(rewrite); } })
-    .observe(app || document.body, { childList: true, subtree: true, characterData: true });
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
   rewrite();
 
   let lastInteraction = 0, lastNotice = 0;
