@@ -1,0 +1,65 @@
+-- Isolation checks for the operational projection. Fictional identities only. Fails on the first error.
+\set ON_ERROR_STOP on
+insert into auth.users values
+ ('00000000-0000-4000-8000-0000000000a1','amo@example.test',now()),
+ ('00000000-0000-4000-8000-0000000000f1','alpha@example.test',now()),
+ ('00000000-0000-4000-8000-0000000000f2','beta@example.test',now()),
+ ('00000000-0000-4000-8000-0000000000f3','inactive@example.test',now());
+insert into public.hub_trainer_profiles values
+ (901,'00000000-0000-4000-8000-000000000901','Alpha Fictif',null,'Actif','Toulouse','{}','{}',now()),
+ (902,'00000000-0000-4000-8000-000000000902','Beta Fictive',null,'Actif',null,'{}','{}',now());
+insert into public.hub_memberships values
+ ('00000000-0000-4000-8000-0000000000a1','amo',null,true),
+ ('00000000-0000-4000-8000-0000000000f1','formateur',901,true),
+ ('00000000-0000-4000-8000-0000000000f2','formateur',902,true),
+ ('00000000-0000-4000-8000-0000000000f3','formateur',903,false);
+insert into public.hub_clients values ('hs-company-1','Client A','1',now()),('hs-company-2','Client B','2',now());
+insert into public.hub_formations (id,client_id,hubspot_deal_id,title,planned_trainer_label,planned_trainer_id,drive_folder_id,source_observed_at)
+ values ('hs-deal-10','hs-company-1','10','Formation A','Alpha F.',901,'folderA',now()),('hs-deal-20','hs-company-2','20','Formation B',null,null,null,now());
+insert into public.hub_sessions (source_key,formation_id,date,start_time,end_time,source_observed_at) overriding system value
+ values ('k1','hs-deal-10','2027-01-05','09:30','17:30',now()),('k2','hs-deal-20','2027-01-06',null,null,now());
+insert into public.hub_assignments values ('A1',(select id from public.hub_sessions where source_key='k1'),901,'Confirmée','agenda'),
+ ('A2',(select id from public.hub_sessions where source_key='k2'),902,'Annulée','agenda');
+insert into public.hub_documents values
+ ('drive-shared','hs-deal-10',null,'PROGRAMME','Programme','application/pdf','shared',now(),true,now()),
+ ('drive-private','hs-deal-10',null,'AUDIT','Audit','application/pdf','private',now(),false,now());
+
+create function pg_temp.as_user(uid text) returns void language plpgsql as $$
+begin perform set_config('request.jwt.claim.sub', coalesce(uid,''), false); end $$;
+create function pg_temp.expect(label text, actual bigint, expected bigint) returns void language plpgsql as $$
+begin if actual is distinct from expected then raise exception 'FAIL %: % (expected %)', label, actual, expected; end if; raise notice 'ok %', label; end $$;
+
+-- AMO sees everything, including internal fields through the AMO view.
+select pg_temp.as_user('00000000-0000-4000-8000-0000000000a1'); set role authenticated;
+select pg_temp.expect('amo clients',(select count(*) from public.hub_clients),2);
+select pg_temp.expect('amo sessions',(select count(*) from public.hub_sessions),2);
+select pg_temp.expect('amo documents',(select count(*) from public.hub_documents),2);
+select pg_temp.expect('amo internal fields',(select count(*) from public.hub_formations_amo where drive_folder_id='folderA'),1);
+reset role;
+
+-- Trainer 901: only their confirmed mission, its client, and the shared document.
+select pg_temp.as_user('00000000-0000-4000-8000-0000000000f1'); set role authenticated;
+select pg_temp.expect('alpha sessions',(select count(*) from public.hub_sessions),1);
+select pg_temp.expect('alpha formations',(select count(*) from public.hub_formations where id='hs-deal-10'),1);
+select pg_temp.expect('alpha other formation',(select count(*) from public.hub_formations where id='hs-deal-20'),0);
+select pg_temp.expect('alpha clients',(select count(*) from public.hub_clients),1);
+select pg_temp.expect('alpha documents',(select count(*) from public.hub_documents),1);
+select pg_temp.expect('alpha amo view',(select count(*) from public.hub_formations_amo),0);
+select pg_temp.expect('alpha aliases',(select count(*) from public.hub_trainer_aliases),0);
+do $$ begin perform drive_folder_id from public.hub_formations; raise exception 'FAIL alpha read internal column'; exception when insufficient_privilege then raise notice 'ok alpha internal column refused'; end $$;
+do $$ begin insert into public.hub_documents values ('drive-x','hs-deal-10',null,'AUTRE','x','x','x',null,true,now()); raise exception 'FAIL alpha write'; exception when insufficient_privilege then raise notice 'ok alpha write refused'; end $$;
+reset role;
+
+-- Trainer 902: cancelled assignment grants nothing.
+select pg_temp.as_user('00000000-0000-4000-8000-0000000000f2'); set role authenticated;
+select pg_temp.expect('beta sessions',(select count(*) from public.hub_sessions),0);
+select pg_temp.expect('beta documents',(select count(*) from public.hub_documents),0);
+reset role;
+
+-- Inactive membership and anonymous: nothing.
+select pg_temp.as_user('00000000-0000-4000-8000-0000000000f3'); set role authenticated;
+select pg_temp.expect('inactive sessions',(select count(*) from public.hub_sessions),0);
+reset role;
+select pg_temp.as_user(null); set role anon;
+do $$ begin perform 1 from public.hub_sessions; raise exception 'FAIL anon read'; exception when insufficient_privilege then raise notice 'ok anon refused'; end $$;
+reset role;
