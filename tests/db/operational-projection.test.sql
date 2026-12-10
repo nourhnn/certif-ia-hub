@@ -34,6 +34,7 @@ select pg_temp.as_user('00000000-0000-4000-8000-0000000000a1'); set role authent
 select pg_temp.expect('amo clients',(select count(*) from public.hub_clients),2);
 select pg_temp.expect('amo sessions',(select count(*) from public.hub_sessions),2);
 select pg_temp.expect('amo documents',(select count(*) from public.hub_documents),2);
+do $$ begin update public.hub_formations_amo set title='x'; raise exception 'FAIL amo write through view'; exception when insufficient_privilege then raise notice 'ok amo view write refused'; end $$;
 select pg_temp.expect('amo internal fields',(select count(*) from public.hub_formations_amo where drive_folder_id='folderA'),1);
 reset role;
 
@@ -47,6 +48,7 @@ select pg_temp.expect('alpha documents',(select count(*) from public.hub_documen
 select pg_temp.expect('alpha amo view',(select count(*) from public.hub_formations_amo),0);
 select pg_temp.expect('alpha aliases',(select count(*) from public.hub_trainer_aliases),0);
 do $$ begin perform drive_folder_id from public.hub_formations; raise exception 'FAIL alpha read internal column'; exception when insufficient_privilege then raise notice 'ok alpha internal column refused'; end $$;
+do $$ begin insert into public.hub_formations_amo (id,client_id,hubspot_deal_id,title,source_observed_at) values ('hs-deal-99','hs-company-1','99','x',now()); raise exception 'FAIL alpha write through AMO view'; exception when insufficient_privilege then raise notice 'ok alpha view write refused'; end $$;
 do $$ begin insert into public.hub_documents values ('drive-x','hs-deal-10',null,'AUTRE','x','x','x',null,true,now()); raise exception 'FAIL alpha write'; exception when insufficient_privilege then raise notice 'ok alpha write refused'; end $$;
 reset role;
 
