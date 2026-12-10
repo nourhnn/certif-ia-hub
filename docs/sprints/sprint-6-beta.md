@@ -65,3 +65,10 @@ Import pilote lancé depuis la session AMO réelle de Nour via `POST /api/beta/s
 | Rejeu | HubSpot et Drive relancés | mêmes comptes, aucun doublon | idempotent |
 
 Les échecs des premiers essais (runs 1, 2, 3, 5, 7) sont restés dans le journal : erreur de lecture d’une réponse vide, rattachement fait avant la création de la formation. Aucune date de session ni aucun montant n’est importé depuis HubSpot. Sessions et affectations viendront de l’agenda Certif-ia, une fois son partage obtenu.
+
+## Affichage des données réelles et mise à jour PWA · 10 décembre
+
+- `GET /api/beta/snapshot` lit la projection avec le jeton de l’appelant. Côté AMO, la vue AMO donne accès aux champs internes. Côté formateur, la RLS et les droits par colonne filtrent la lecture. Une source n’apparaît « à jour » qu’après un import réussi.
+- Preview, session AMO réelle : fiche client **EXAE CONSEIL** → **IA BOOSTER**, statut « Sessions en attente (agenda) ». Le bandeau ne signale plus que l’Agenda et Typeform. Le staffing indique « Aucune session importée » au lieu de « équipe complète ».
+- **Incident constaté puis corrigé** : après un déploiement, la page tournait encore sur l’ancien build, servi par le cache du service worker, avec les nouvelles données. Résultat : une page blanche sur la fiche client. En mode réel, un service worker en attente prend désormais la main et la page se recharge une seule fois (`1043cef`). Vérifié sur la preview : déploiement de `185232c`, rechargement automatique, nouveau texte affiché, plus aucun service worker en attente. La démo garde son comportement actuel.
+- Contrôles locaux : unitaires 171/171, e2e démo 71/71, e2e mode réel 20/20 (fiche client, formation et principaux écrans AMO sans erreur ; aucun client ni formation pour un formateur non affecté), recettes métier 3/3.
