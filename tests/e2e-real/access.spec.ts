@@ -253,3 +253,23 @@ test('the AMO must give a reason to refuse and sees the server answer', async ({
   await expect(page.getByRole('status').filter({ hasText: 'Livrable refusé' })).toBeVisible();
   expect(decisions.map(item => item.comment ?? '')).toEqual(['', 'Ajouter le déroulé de la journée']);
 });
+
+test('real mode shows no demo wording on the main AMO and trainer screens', async ({ page }) => {
+  deliverableStatus = 'À fournir';
+  await mockBackend(page);
+  await signIn(page, 'amo@example.test');
+  for (const route of ['home', 'trainers', 'staffing', 'documents', 'reporting', 'scoping-calls', 'formations', 'clients', 'planning']) {
+    await page.goto('/#/interne/' + route);
+    await page.waitForTimeout(150);
+    await expect(page.locator('#app')).not.toContainText(/\(démo\)|données fictives|de démonstration|Profil de démonstration/i);
+  }
+});
+
+test('a user action that is not saved on the server is announced', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'amo@example.test');
+  await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
+  await page.locator('body').click();
+  await page.evaluate('save()');
+  await expect(page.getByRole('status').filter({ hasText: 'Non enregistré' })).toBeVisible();
+});

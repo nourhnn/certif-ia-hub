@@ -39,6 +39,7 @@ import * as trainerMetrics from '../domain/trainer-metrics';
 import * as sessions from '../domain/sessions';
 import * as staffing from '../domain/staffing';
 import * as documents from '../domain/documents';
+import { applyRealWording, rewriteRealWording } from '../core/real-wording';
 import type { buildLegacyDataset } from '../data/real/legacy-dataset';
 import type { RealSnapshot } from '../data/real/snapshot';
 
@@ -55,7 +56,8 @@ export interface RealRuntime {
 const memoryStorage = Object.freeze({
   ...storage,
   loadData: <T>(_store: unknown, _key: string, initial: T): T => storage.clone(initial),
-  saveData: (): void => undefined,
+  // Real data is never written to the browser; tell the page an action was not persisted.
+  saveData: (): void => { globalThis.dispatchEvent?.(new Event('hub-unsaved')); },
   persistStrict: (): void => { throw new Error('Real data is not stored in the browser.'); },
 });
 
@@ -80,6 +82,8 @@ export function installClassicBridge(target: Window, runtime?: RealRuntime): voi
       staffDecisionKinds,
       createThemeSettings,
       renderPreservingSearchSelection,
+      applyRealWording,
+      rewriteRealWording,
     }),
     HubMigrations: migrations,
     HubComponents: Object.freeze({
