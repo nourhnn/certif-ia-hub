@@ -57,3 +57,43 @@ describe('HubSpot contact mapping', () => {
     expect(mapContact({ id: '8', properties: {} }, 'hs-company-1', new Set(), at)).toBeNull();
   });
 });
+
+describe('Notion trainer profiles sync', () => {
+  const { mapNotionPage, importTrainerProfiles } = require('../../server/import/notion.cjs') as {
+    mapNotionPage: (page: unknown, at: string) => { row?: Record<string, unknown>; invalid?: string; skipped?: boolean };
+    importTrainerProfiles: (input: { db: unknown; token: string; fetchImpl: typeof fetch; now: () => string }) => Promise<Record<string, unknown>>;
+  };
+  const page = (id: number, pageId: string, extra: Record<string, unknown> = {}) => ({
+    object: 'page', id: pageId, archived: false, in_trash: false,
+    properties: {
+      'ID source': { number: id }, Formateur: { title: [{ plain_text: 'Profil ' + id }] }, 'Prénom usuel': { rich_text: [] },
+      'Activité': { select: { name: 'Actif' } }, Ville: { rich_text: [{ plain_text: 'Lyon' }] },
+      Expertises: { multi_select: [{ name: 'RH' }] }, LLM: { multi_select: [{ name: 'Claude' }] },
+      'Missions source': { number: 12 }, 'Note source': { number: 4.8 }, ...extra,
+    },
+  });
+  const pageA = '11111111111111111111111111111111', pageB = '22222222-2222-2222-2222-222222222222';
+
+  it('maps the projected fields only and never the historical indicators', () => {
+    const { row } = mapNotionPage(page(1, pageA), at);
+    expect(row).toEqual({ trainer_id: 1, notion_page_id: '11111111-1111-1111-1111-111111111111', display_name: 'Profil 1', preferred_name: null, activity: 'Actif', city: 'Lyon', skills: ['RH'], models: ['Claude'], source_observed_at: at });
+    expect(mapNotionPage(page(0, pageA), at).invalid).toBeTruthy();
+    expect(mapNotionPage({ ...page(2, pageA), archived: true }, at).skipped).toBe(true);
+  });
+
+  it('updates known profiles, reports conflicts and absences, and pages through Notion', async () => {
+    const upserts: unknown[][] = [];
+    const db = {
+      select: async () => [{ trainer_id: 1, notion_page_id: '11111111-1111-1111-1111-111111111111' }, { trainer_id: 2, notion_page_id: '99999999-9999-9999-9999-999999999999' }, { trainer_id: 3, notion_page_id: '33333333-3333-3333-3333-333333333333' }],
+      upsert: async (_table: string, rows: unknown[]) => { upserts.push(rows); },
+    };
+    const responses = [
+      { results: [page(1, pageA)], has_more: true, next_cursor: 'c1' },
+      { results: [page(2, pageB), page(4, '44444444444444444444444444444444')], has_more: false, next_cursor: null },
+    ];
+    const fetchImpl = (async () => new Response(JSON.stringify(responses.shift()), { status: 200 })) as unknown as typeof fetch;
+    const result = await importTrainerProfiles({ db, token: 't', fetchImpl, now: () => at });
+    expect(result).toMatchObject({ read: 3, upserted: 2, created: 1, absentFromSource: [3], conflicts: [{ trainerId: 2 }] });
+    expect((upserts[0] as { trainer_id: number }[]).map(row => row.trainer_id)).toEqual([1, 4]);
+  });
+});
