@@ -157,8 +157,9 @@ test('the AMO finds the real client and formation; a trainer without assignment 
   await expect(page.locator('#main-content')).toContainText('FORMATION FICTIVE');
   await page.getByRole('button', { name: 'Interlocuteurs' }).or(page.getByRole('tab', { name: 'Interlocuteurs' })).first().click();
   await expect(page.locator('#main-content')).toContainText('Contact Fictif');
-  await expect(page.locator('#main-content a[href="mailto:contact@example.test"]')).toHaveCount(1);
-  await expect(page.locator('#main-content a[href="tel:+33100000000"]')).toHaveCount(1);
+  await expect(page.locator('#main-content a[href="mailto:contact@example.test"]')).toHaveCount(2);
+  await expect(page.locator('.reference-contact-links a[href="tel:+33100000000"]')).toHaveText('+33 1 00 00 00 00');
+  await expect(page.getByRole('link', { name: /Appel/ })).toHaveAttribute('href', 'tel:+33100000000');
   await expect(page.locator('#main-content')).toContainText('Contact de la transaction');
   await expect(page.locator('#main-content')).toContainText('Second Fictif');
   await page.goto('/#/interne/formations');

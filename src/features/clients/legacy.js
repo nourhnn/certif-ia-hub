@@ -56,6 +56,8 @@ function clientFicheTabs(c){
   const count=(db.clientFicheNotes?.[c.id]||[]).length;
   return [['formations','Formations'],['contacts','Interlocuteurs'],['documents','Documents'],['notes',count?`Notes (${count})`:'Notes'],['company','Entreprise']];
 }
+/** +33616830706 → +33 6 16 83 07 06; other formats are shown as written. */
+function readablePhone(value){const digits=String(value||'').replace(/[^+0-9]/g,'');const french=digits.match(/^(?:\+33|0033|0)([1-9])(\d{2})(\d{2})(\d{2})(\d{2})$/);return french?`+33 ${french.slice(1).join(' ')}`:String(value||'');}
 function clientFicheData(c){
   const formationsForClient=formations.filter(formation=>formation.clientId===c.id);
   const ids=new Set(formationsForClient.map(formation=>formation.id));
@@ -68,7 +70,7 @@ function clientFicheSection(c,tab){
   const {ids,sessions,formations:clientFormations}=clientFicheData(c);
   if(tab==='contacts'&&Array.isArray(details.contacts)){
     // Real interlocutors (AMO): name, role and direct links; missing coordinates stay explicit.
-    return `<h2 class="reference-fiche-sr">Interlocuteurs</h2>${details.contacts.length?`<div class="reference-fiche-group">${details.contacts.map(person=>`<div class="reference-fiche-row reference-contact-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow"><strong>${esc(person.name)}</strong><small>${esc([person.role,person.dealContact?'Contact de la transaction':''].filter(Boolean).join(' · ')||'Fonction non renseignée')}</small><div class="reference-contact-links">${safeContact(person.email,'email')}${safeContact(person.phone,'phone')}</div></div></div>`).join('')}</div>`:'<p class="empty">Aucun interlocuteur associé dans HubSpot.</p>'}`;
+    return `<h2 class="reference-fiche-sr">Interlocuteurs</h2>${details.contacts.length?`<div class="reference-fiche-group">${details.contacts.map(person=>`<div class="reference-fiche-row reference-contact-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow"><strong>${esc(person.name)}</strong><small>${esc([person.role,person.dealContact?'Contact de la transaction':''].filter(Boolean).join(' · ')||'Fonction non renseignée')}</small><div class="reference-contact-links">${safeContact(person.email,'email')}${person.phone?`<a class="text-link" href="tel:${esc(String(person.phone).replace(/[^+0-9]/g,''))}">${esc(readablePhone(person.phone))}</a>`:safeContact('', 'phone')}</div></div></div>`).join('')}</div>`:'<p class="empty">Aucun interlocuteur associé dans HubSpot.</p>'}`;
   }
   if(tab==='contacts'){
     return `<h2 class="reference-fiche-sr">Interlocuteurs</h2><div class="reference-fiche-group"><div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow">${esc(details.contact||'Aucun interlocuteur renseigné.')}</div></div></div>`;

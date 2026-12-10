@@ -62,7 +62,11 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     clientDetails: Object.fromEntries(snapshot.clients.map(client => {
       const formation = snapshot.formations.find(item => item.clientId === client.id);
       const contacts = (snapshot.contacts ?? []).filter(contact => contact.clientId === client.id).map(contact => ({ ...contact }));
-      return [client.id, { industry: '', employees: null, city: '', address: formation?.location ?? '', website: '', contact: contacts[0]?.name ?? '', contacts, hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '' }];
+      // Header shortcuts call or write to the deal contact first, then to the first reachable interlocutor.
+      const primary = contacts.find(contact => contact.dealContact) ?? contacts[0];
+      const phone = (primary?.phone ? primary : contacts.find(contact => contact.phone))?.phone ?? '';
+      const email = (primary?.email ? primary : contacts.find(contact => contact.email))?.email ?? '';
+      return [client.id, { industry: '', employees: null, city: '', address: formation?.location ?? '', website: '', contact: primary?.name ?? '', phone, email, contacts, hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '' }];
     })),
     realDocuments: snapshot.documents.map(document => ({ ...document })),
     missionRatings: {},
