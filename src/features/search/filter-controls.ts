@@ -1,3 +1,4 @@
+import { isRealMode } from '../../core/runtime-mode';
 import { escapeHtml } from '../../utils/html';
 
 interface FilterState {
@@ -13,7 +14,7 @@ export function renderFilterControls(
   const items = options.map(([key, label]) =>
     `<option value="${escapeHtml(key)}" ${state.filter === key ? 'selected' : ''}>${escapeHtml(label)}</option>`,
   );
-  return `<div class="toolbar"><div class="filters"><input class="field search" aria-label="Rechercher" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(state.search)}" oninput="onSearch(this.value)"><select class="field" aria-label="Filtrer" onchange="onFilter(this.value)">${items.join('')}</select></div><span class="badge purple">Données fictives</span></div>`;
+  return `<div class="toolbar"><div class="filters"><input class="field search" aria-label="Rechercher" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(state.search)}" oninput="onSearch(this.value)"><select class="field" aria-label="Filtrer" onchange="onFilter(this.value)">${items.join('')}</select></div>${isRealMode()?'':'<span class="badge purple">Données fictives</span>'}</div>`;
 }
 
 export function renderPreservingSearchSelection(doc: Document, render: () => void): void {

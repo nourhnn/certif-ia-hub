@@ -180,7 +180,7 @@ function saveClientPresentation(form) {
   const previous = db.clientPresentations;
   db.clientPresentations = {...previous, [trainer.id]: record};
   try {
-    localStorage.setItem(DEMO_KEY, JSON.stringify({version:1, data:db}));
+    window.HubStorage.persistStrict(localStorage, DEMO_KEY, db);
   } catch {
     db.clientPresentations = previous;
     return flash('Le navigateur n’a pas pu enregistrer la présentation.');

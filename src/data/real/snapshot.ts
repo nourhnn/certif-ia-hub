@@ -1,0 +1,41 @@
+import type { ExternalSource } from '../../domain/types';
+
+/** Server → browser contract of the real-data beta (`GET /api/beta/snapshot`). Already filtered by role. */
+export type SourceState = 'pending' | 'ok' | 'stale' | 'error';
+export interface SourceStatus { state: SourceState; lastSuccessAt: string | null; detail?: string }
+export interface RealTrainerProfile { id: number; name: string; preferredName: string | null; city: string | null; activity: 'Actif' | 'En pause' | 'Inactif'; skills: string[]; models: string[] }
+export interface RealClient { id: string; name: string }
+export interface RealFormation { id: string; clientId: string; title: string; status: string; sessionIds: number[] }
+export interface RealSession { id: number; formationId: string; date: string; start: string | null; end: string | null; city: string | null; address: string | null; people: number | null; required: number; status: string; topic: string | null }
+export interface RealSnapshot {
+  version: 1;
+  generatedAt: string;
+  sources: Record<ExternalSource, SourceStatus>;
+  trainers: RealTrainerProfile[];
+  clients: RealClient[];
+  formations: RealFormation[];
+  sessions: RealSession[];
+  assignments: { id: string; sessionId: number; trainerId: number; status: string }[];
+  proposals: unknown[];
+  deliverables: unknown[];
+  availability: unknown[];
+}
+
+const sources: readonly ExternalSource[] = ['hubspot', 'notion', 'drive', 'google-calendar', 'typeform'];
+function isRecord(value: unknown): value is Record<string, unknown> { return !!value && typeof value === 'object' && !Array.isArray(value); }
+
+/** Rejects anything that does not match the contract instead of rendering partial data as if complete. */
+export function parseRealSnapshot(value: unknown): RealSnapshot {
+  if (!isRecord(value) || value.version !== 1 || typeof value.generatedAt !== 'string' || !isRecord(value.sources)) throw new Error('Invalid snapshot');
+  for (const source of sources) {
+    const status = value.sources[source];
+    if (!isRecord(status) || !['pending', 'ok', 'stale', 'error'].includes(String(status.state))) throw new Error('Invalid source status');
+  }
+  for (const key of ['trainers', 'clients', 'formations', 'sessions', 'assignments', 'proposals', 'deliverables', 'availability']) {
+    if (!Array.isArray(value[key])) throw new Error('Invalid collection ' + key);
+  }
+  for (const trainer of value.trainers as unknown[]) {
+    if (!isRecord(trainer) || !Number.isSafeInteger(trainer.id) || typeof trainer.name !== 'string' || !Array.isArray(trainer.skills) || !Array.isArray(trainer.models)) throw new Error('Invalid trainer');
+  }
+  return value as unknown as RealSnapshot;
+}

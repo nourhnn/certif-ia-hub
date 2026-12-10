@@ -32,3 +32,20 @@ Les accès des plugins ne constituent pas des autorisations pour l’application
 Le test de la preview privée a lu les 16 profils du référentiel dédié avec le jeton de la branche bêta. Les identifiants source sont valides et distincts.
 
 La projection Supabase garde l’identifiant du profil, le nom professionnel, le prénom usuel, l’activité, la ville, les expertises et les outils IA. Les coordonnées, tarifs, notes internes et indicateurs historiques restent hors de cette projection. Les tests PostgreSQL locaux confirment qu’un AMO actif peut lire le référentiel, qu’un formateur actif ne voit que sa propre fiche et qu’un compte sans habilitation active n’a aucun accès. La migration `20261208173258` est appliquée au projet bêta. Le premier import ponctuel a écrit 16 profils. Une deuxième exécution sur le même lot a écrit zéro ligne. La recette transactionnelle distante a confirmé la lecture AMO et l’isolation de deux profils Formateur. L’interface de connexion, l’affichage et la synchronisation automatique restent à intégrer.
+
+## Mode données réelles · 10 décembre
+
+Le mode est fixé à la compilation : `VITE_HUB_MODE=real` produit la bêta, toute autre valeur la démo. Les deux ne partagent jamais un build. La bêta lit `VITE_HUB_SUPABASE_URL` et `VITE_HUB_SUPABASE_PUBLISHABLE_KEY` (valeurs publiques). Si elles manquent, un écran bloquant s’affiche, sans retour silencieux vers la démo.
+
+- **Connexion.** Code à usage unique reçu par e-mail via Supabase Auth, avec `create_user: false` : seul un compte invité reçoit un code. Le message est identique pour une adresse inconnue. Le jeton est rafraîchi avant expiration. Une session révoquée renvoie à l’écran de connexion.
+- **Identité.** Le rôle et l’identifiant formateur viennent de `GET /api/beta/membership`. Le navigateur ne peut pas changer de rôle : le sélecteur de profil et la réinitialisation démo disparaissent, et une URL de l’autre espace redirige vers l’accueil du rôle connecté.
+- **Données.** `GET /api/beta/snapshot` lit avec le jeton de l’appelant, la RLS décide donc du périmètre : un AMO voit le référentiel, un formateur sa seule fiche. Les données réelles restent en mémoire. Elles ne sont écrites ni dans le stockage du navigateur ni dans le cache du service worker, qui ignore `/api/`.
+- **Déconnexion.** Révocation globale côté Supabase, purge des clés `certifia-hub-auth` et `certifia-hub-real-*`, puis retour à l’écran de connexion.
+- **Sources partielles.** Un bandeau liste les sources non synchronisées. Un montant inconnu s’affiche « Non renseigné », jamais « 0 € ».
+- **Preuves locales.** `npm run build:real-test` puis `npm run test:e2e:real` : 8 scénarios × desktop Chromium et iPhone WebKit (anonyme, code refusé, compte sans habilitation, AMO, deux formateurs isolés, lien direct, déconnexion, rafraîchissement et révocation). Supabase et l’API sont simulés dans ces tests. Les politiques serveur ont été vérifiées séparément sur la base.
+
+Reste à faire : les libellés « démo » du legacy, les projections HubSpot / Drive / Agenda, les commandes serveur d’écriture du parcours pilote, les liens de téléchargement temporaires, et l’essai sur la preview avec de vrais comptes.
+
+## Cas pilote Exae · constat du 10 décembre
+
+L’agenda partagé Certif-ia (`contact@certif-ia.fr`) porte les sessions réelles : EXAE le 08/12/2026 et le 05/01/2027, de 9h30 à 17h30 au 13 rue d’Helios, avec Stan invité. HubSpot affiche encore le 24/11 et le 11/12. Nour confirme les dates de l’agenda. La source de vérité des dates de session reste à arbitrer avant l’import.

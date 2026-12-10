@@ -28,7 +28,7 @@ function trainersPage(){
     <div class="group">${availabilityBadge(t)}${trainerRatingBadge(t.rating)}</div>
     <div class="hub-v2-kpis"><span class="hub-v2-kpi"><small>NPS /10</small><strong>${trainerNps(t.id)}</strong></span>
      <span class="hub-v2-kpi"><small>Satisfaction /5</small><strong>${trainerSatisfaction(t.id)}</strong></span></div>
-    <div class="trainer-stats"><div><small>Missions réalisées (démo)</small><strong>${esc(t.missions ?? '—')}</strong></div>
+    <div class="trainer-stats"><div><small>Missions réalisées${window.HubRuntime.mode==='real'?'':' (démo)'}</small><strong>${esc(t.missions ?? '—')}</strong></div>
      <div><small>TJM TTC</small><strong>${money(t.rate)}</strong></div></div>
     <div class="split-btns"><button class="secondary tiny" onclick="openTrainer(${t.id})">Voir la fiche</button>
      <button class="primary tiny" onclick="selectTrainerForStaff(${t.id})">Staffer</button></div></article>`;

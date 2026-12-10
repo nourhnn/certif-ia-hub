@@ -1,0 +1,30 @@
+/* Sign-in gate of the real-data beta. Shown before the Hub loads, so it relies on base tokens only. */
+.auth-gate { min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); background: var(--bg); color: var(--ink); }
+.auth-card { width: min(100%, 400px); display: grid; gap: 10px; }
+.auth-logo { height: 28px; width: auto; margin-bottom: 18px; }
+.auth-logo-dark { display: none; }
+.auth-eyebrow { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--purple); }
+.auth-card h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
+.auth-lead, .auth-foot { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.auth-lead strong { color: var(--ink); font-weight: 600; }
+.auth-notice { margin: 4px 0 0; font-size: 13px; color: var(--ink); }
+.auth-form { display: grid; gap: 8px; margin: 18px 0 8px; }
+.auth-form label { font-size: 13px; font-weight: 500; }
+.auth-form .field { width: 100%; min-height: 48px; font-size: 16px; }
+.auth-code { letter-spacing: .4em; font-variant-numeric: tabular-nums; }
+.auth-submit { min-height: 48px; margin-top: 6px; font-size: 15px; transition: transform 140ms ease-out, opacity 140ms ease-out; }
+.auth-submit[aria-busy="true"] { opacity: .7; }
+.auth-back { min-height: 44px; }
+.auth-error { margin: 0; color: var(--red); font-size: 13px; }
+.auth-message { margin: 0; color: var(--muted); font-size: 13px; }
+.auth-foot { font-size: 12px; }
+@media (hover: hover) and (pointer: fine) { .auth-submit:active { transform: scale(.98); } }
+@media (prefers-color-scheme: dark) {
+  .auth-gate { --bg: #0e0d14; --ink: #f2f0f8; --muted: #9f9ab2; --purple: #a48aff; }
+  .auth-gate .field { background: #1a1824; color: #f2f0f8; border-color: #2b2838; }
+  .auth-logo-light { display: none; }
+  .auth-logo-dark { display: block; }
+}
+@media (prefers-color-scheme: dark) { .auth-gate .auth-submit { color: #100b22; } }
+/* Real-data mode: partial sources are stated at the top of every screen. */
+.real-sources-banner { margin: 0 0 18px; padding: 10px 12px; border-left: 2px solid var(--pd-amber, var(--orange)); background: var(--pd-subtle, var(--bg)); color: var(--ink); font-size: 12.5px; line-height: 1.5; border-radius: 0 8px 8px 0; }

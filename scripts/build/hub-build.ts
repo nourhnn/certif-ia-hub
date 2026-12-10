@@ -5,11 +5,14 @@ import { Script } from 'node:vm';
 import type { Plugin } from 'vite';
 
 export function hubBuild(classicScripts: readonly string[]): Plugin {
+  let out = resolve('dist');
   return {
     name: 'hub-build',
     apply: 'build',
+    configResolved(config) {
+      out = resolve(config.root, config.build.outDir);
+    },
     closeBundle() {
-      const out = resolve('dist');
       for (const source of classicScripts) {
         const destination = resolve(out, source);
         mkdirSync(dirname(destination), { recursive: true });

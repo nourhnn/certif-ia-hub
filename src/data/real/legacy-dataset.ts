@@ -1,0 +1,67 @@
+import type { RealSnapshot } from './snapshot';
+import { realDataPrefix } from '../../features/auth/session-store';
+
+/**
+ * Adapts the real snapshot to the dataset shape the classic scripts read from `window.HubDemoData`.
+ * Rule: nothing is invented. Unknown values stay null/empty and the UI shows « Non renseigné ».
+ * No fictitious mission, rating, history or reliability weight is carried over from the demo.
+ */
+const palette: readonly [string, string][] = [['#e8defd', '#6233a9'], ['#ffebe2', '#ad5831'], ['#e0f2ec', '#167e69'], ['#e8edf9', '#4268ac'], ['#ffe9ef', '#b24c76'], ['#f0eee0', '#8a7b30']];
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?';
+}
+
+export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
+  const trainers = snapshot.trainers.map(profile => {
+    const [color, accent] = palette[profile.id % palette.length] ?? ['#e8defd', '#6233a9'];
+    return {
+      id: profile.id,
+      name: profile.name,
+      initials: initials(profile.name),
+      city: profile.city ?? '',
+      skills: [...profile.skills],
+      rating: '',
+      rate: null as number | null,
+      available: 'unknown' as const,
+      color,
+      accent,
+      email: '',
+      history: [] as string[],
+      verified: [] as string[],
+    };
+  });
+  const trainerDetails = Object.fromEntries(snapshot.trainers.map(profile => [profile.id, {
+    linkedin: '', domain: '', experience: [], knowledge: [...profile.skills], strengths: [], improvements: [],
+    nps: null, activity: profile.activity, llm: [...profile.models], redCard: false,
+  }]));
+  const seedSessions = snapshot.sessions.map(session => ({ ...session, start: session.start ?? '', end: session.end ?? '', city: session.city ?? '', people: session.people ?? null }));
+  const statusLabel = { pending: 'En attente de raccordement', ok: 'Synchronisé', stale: 'Données à rafraîchir', error: 'Erreur de synchronisation' } as const;
+  const sourceNames = { hubspot: 'HubSpot', notion: 'Notion', drive: 'Google Drive', 'google-calendar': 'Google Agenda', typeform: 'Typeform' } as const;
+  return {
+    // Per-user key under the purged prefix: never shared with the demo key or another account.
+    DEMO_KEY: `${realDataPrefix}-${userKey}`,
+    trainers,
+    clients: snapshot.clients.map(client => ({ ...client })),
+    formations: snapshot.formations.map(formation => ({ ...formation, owner: '', sessionIds: [...formation.sessionIds] })),
+    seedSessions,
+    initialData: {
+      sessions: seedSessions,
+      proposals: [...snapshot.proposals],
+      assignments: snapshot.assignments.map(assignment => ({ ...assignment })),
+      deliverables: [...snapshot.deliverables],
+      availability: [...snapshot.availability],
+      activity: [],
+      sync: (Object.keys(sourceNames) as (keyof typeof sourceNames)[]).map(source => ({
+        name: sourceNames[source],
+        status: statusLabel[snapshot.sources[source].state],
+        lastSuccessAt: snapshot.sources[source].lastSuccessAt,
+      })),
+    },
+    trainerDetails,
+    clientDetails: {},
+    missionRatings: {},
+    proposedReliabilityWeights: null,
+    historyScenarios: [],
+    feedbackDemoSources: {},
+  };
+}
