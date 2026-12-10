@@ -4,6 +4,7 @@ const { adminClient, journal } = require('../../server/import/supabase-admin.cjs
 const { importDeals, normalizeLabel } = require('../../server/import/hubspot.cjs');
 const { importFormationDocuments } = require('../../server/import/drive.cjs');
 const { importTrainerProfiles } = require('../../server/import/notion.cjs');
+const { importFormationSessions } = require('../../server/import/calendar.cjs');
 
 /**
  * AMO-triggered imports and AMO-validated links. Every run is journaled. Responses carry counts and
@@ -11,6 +12,7 @@ const { importTrainerProfiles } = require('../../server/import/notion.cjs');
  *   { action: 'import-hubspot', dealIds: [...] }
  *   { action: 'import-drive', formationId }
  *   { action: 'import-notion' }
+ *   { action: 'import-calendar', formationId, eventIds? }
  *   { action: 'link-trainer-alias', kind: 'hubspot_name' | 'email', value, trainerId }
  *   { action: 'link-drive-folder', formationId, folderId }
  */
@@ -30,6 +32,9 @@ module.exports = async function handler(request, response) {
       case 'import-drive':
         return response.status(200).json(await journal(db, 'drive', { formationId: body.formationId }, caller.userId,
           async () => importFormationDocuments({ formationId: body.formationId, db, accessToken: await googleAccessToken(request) })));
+      case 'import-calendar':
+        return response.status(200).json(await journal(db, 'google-calendar', { formationId: body.formationId }, caller.userId,
+          async () => importFormationSessions({ formationId: body.formationId, eventIds: body.eventIds, db, accessToken: await googleAccessToken(request) })));
       case 'import-notion':
         return response.status(200).json(await journal(db, 'notion', { dataSource: 'Formateurs du Hub' }, caller.userId,
           () => importTrainerProfiles({ db, token: process.env.HUB_BETA_NOTION_TOKEN })));
