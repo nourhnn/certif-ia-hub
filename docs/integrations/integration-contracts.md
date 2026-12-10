@@ -85,3 +85,25 @@ Les futures écritures s’expriment par commandes métier. Exemples proposés :
 - Relever les identifiants Typeform, les règles de rattachement mission et les conditions de publication des évaluations.
 - Valider les opérateurs habilités aux arbitrages de synchronisation et la politique de conservation et effacement.
 - Confirmer les libellés de KPI. La moyenne de recommandation est sur 10. Le NPS statistique correspond au pourcentage de notes 9–10 moins le pourcentage de notes 0–6, entre −100 et +100. La satisfaction formation reste sur 5.
+
+## Constats HubSpot · 10 décembre 2026
+
+Lecture effectuée avec l’accès personnel de Nour. Elle ne prouve pas que le Hub sait lire HubSpot.
+
+- Le portail ne contient aucun objet personnalisé « formation » ou « session ». La transaction porte la formation : `nom_de_la_formation_2`, `nom_du_formateur_2`, `lieu_de_la_formation`, `heure_de_formation`, `nombre_de_personne__session`, `nombre_de_sessions_vendues`.
+- Les dates de session sont des champs plats `date_de_formation`, puis `date_de_formation_2` à `date_de_formation_6`. Il n’existe qu’un champ formateur par transaction.
+- Clé de session retenue : `hubspot:deal:<dealId>:slot:<n>`, n de 1 à 6 dans l’ordre des champs. Une date vide ne crée pas de session.
+- Cas pilote Exae (transaction 521686884598) : `date_de_formation` = 2026-11-24, `date_de_formation_2` = 2026-12-11, `nombre_de_sessions_vendues` = 1. Le support de cadrage Drive cite les deux dates, et le call de cadrage a eu lieu le 01/12. Le nombre réel de sessions reste à trancher par Nour avant d’importer.
+
+## Contrat d’import Typeform
+
+Implémentation : `src/data/integrations/typeform.ts`, agrégation `src/domain/evaluations.ts`, tests `tests/unit/typeform.test.ts` (réponses fictives).
+
+- **Lecture.** `GET /forms/{formId}/responses`, `completed=true`, `page_size` ≤ 1000, curseur `before` égal au jeton de la dernière réponse, `since` égal au dernier succès moins une marge de recouvrement. Une page courte termine l’import. Le rejeu d’une page ne crée aucun doublon : la clé est l’identifiant de réponse.
+- **Rattachement.** Champs cachés du lien d’évaluation : clé de session HubSpot (obligatoire), identifiant formateur (facultatif). Une réponse sans session reconnue reste non rattachée. Elle est remontée à l’AMO et jamais attribuée par déduction.
+- **Valeurs.** La recommandation est sur 0–10 et la note de formation sur 5. Une valeur hors échelle invalide la réponse, sans faire échouer la page. Une réponse absente reste absente, un zéro reste zéro.
+- **Agrégats.** Par session : moyenne de recommandation /10 (l’actuel « NPS /10 »), NPS statistique sur −100..100 (calculé à part), moyenne de satisfaction /5, nombre de réponses valides.
+- **Publication.** L’état reste « source en attente » tant qu’aucun import réel n’a été vérifié. Il faut ensuite un minimum de réponses (provisoirement 1) et l’approbation d’un AMO.
+- **Erreurs.** 401 → `unauthorized`, 403/404 → `forbidden`, 429 → `rate-limited` avec Retry-After, autres → `unavailable`.
+
+À relever sur le vrai formulaire quand l’accès sera ouvert : l’identifiant du formulaire d’évaluation (distinct du formulaire d’audit trouvé dans Drive), les `ref` des questions de recommandation et de note /5, leur type et leur échelle exacte, les champs cachés existants, la présence ou non de la session dans le lien envoyé aux stagiaires, et les questions à ne jamais importer.
