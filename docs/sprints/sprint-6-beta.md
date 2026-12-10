@@ -49,3 +49,19 @@ Reste à faire : les libellés « démo » du legacy, les projections HubSpot / 
 ## Cas pilote Exae · constat du 10 décembre
 
 L’agenda partagé Certif-ia (`contact@certif-ia.fr`) porte les sessions réelles : EXAE le 08/12/2026 et le 05/01/2027, de 9h30 à 17h30 au 13 rue d’Helios, avec Stan invité. HubSpot affiche encore le 24/11 et le 11/12. Nour confirme les dates de l’agenda. La source de vérité des dates de session reste à arbitrer avant l’import.
+
+## Projection opérationnelle et import pilote Exae · 10 décembre
+
+Migrations `20261210030000` (projection) et `20261210034500` (vue AMO en lecture seule), appliquées au projet bêta et inscrites au registre. Le premier passage avait laissé les droits d’écriture que Supabase accorde par défaut sur la vue AMO. La faille a été repérée par la vérification qui suit l’application, puis corrigée. Le socle de test local reproduit désormais ces droits par défaut : `tests/db/run.sh` exécute 19 contrôles, et la suite échoue sans le correctif.
+
+Import pilote lancé depuis la session AMO réelle de Nour via `POST /api/beta/sync`, journalisé dans `hub_sync_runs` :
+
+| Élément | Source | Valeur projetée | Contrôle |
+|---|---|---|---|
+| Client | HubSpot, société associée 448053319879 | EXAE CONSEIL | conforme |
+| Formation | Transaction 521686884598 | IA BOOSTER · 13 Rue d’Helios, 31240 L’Union · 9h - 17h · 12 participants · 1 session vendue | conforme à HubSpot. Les horaires de l’agenda (9h30–17h30) primeront pour les sessions |
+| Formateur prévu | « Stan Benguigui » (HubSpot) | Stanislas Benguigui, profil n°2, alias validé par Nour | résolu |
+| Documents | Drive 4. CLIENTS › Exae | 2 audits, 1 cadrage, 1 programme. Bilans et Support sont vides | conforme au dossier, 0 document visible par le formateur |
+| Rejeu | HubSpot et Drive relancés | mêmes comptes, aucun doublon | idempotent |
+
+Les échecs des premiers essais (runs 1, 2, 3, 5, 7) sont restés dans le journal : erreur de lecture d’une réponse vide, rattachement fait avant la création de la formation. Aucune date de session ni aucun montant n’est importé depuis HubSpot. Sessions et affectations viendront de l’agenda Certif-ia, une fois son partage obtenu.
