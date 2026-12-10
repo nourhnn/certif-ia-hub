@@ -60,7 +60,7 @@ function calendarLister(accessToken, fetchImpl = fetch) {
     do {
       const params = new URLSearchParams({
         q: query, timeMin, timeMax, singleEvents: 'true', showDeleted: 'true', maxResults: '250',
-        fields: 'nextPageToken,items(id,status,summary,location,start,end,attendees(email,organizer,resource,responseStatus))',
+        fields: 'accessRole,nextPageToken,items(id,status,summary,location,start,end,attendees(email,organizer,resource,responseStatus))',
       });
       if (pageToken) params.set('pageToken', pageToken);
       const response = await fetchImpl(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(sessionsCalendar)}/events?` + params,
@@ -70,6 +70,7 @@ function calendarLister(accessToken, fetchImpl = fetch) {
       if (!response.ok) throw Object.assign(new Error('Calendar ' + response.status), { code: 'unavailable' });
       const body = await response.json();
       items.push(...(body.items || []));
+      items.accessRole = body.accessRole ?? null;
       pageToken = body.nextPageToken || '';
     } while (pageToken);
     return items;
@@ -134,6 +135,7 @@ async function importFormationSessions({ formationId, eventIds, db, accessToken,
 
   return {
     // Diagnostics without content: a calendar shared as free/busy only returns events without titles.
+    accessRole: events.accessRole ?? null,
     eventsSeen: events.length,
     eventsWithoutTitle: events.filter(event => !event.summary).length,
     sessions: sessions.length,
