@@ -782,7 +782,10 @@ function operationsStaffingPage() {
   const selected = open.find(s => s.id === state.selectedSession) || open[0];
   const tabs = [['todo','À staffer',open.length],['proposals','Propositions en cours',pending.length],['confirmed','Confirmées',assignments.filter(a=>a.status==='Confirmée').length]];
   const replacement=state.staffTab==='todo'&&selected&&db.assignments.some(a=>a.sessionId===selected.id&&a.status==='Remplacée')?replacementRecommendation(selected):null;
-  let content = '<p class="empty">Toutes les sessions ont une équipe complète.</p>';
+  // With real data, an empty list can mean "nothing imported yet": never claim the team is complete.
+  let content = window.HubRuntime.mode==='real'&&!db.sessions.length
+    ? '<p class="empty">Aucune session importée pour le moment. Les sessions arrivent de l’agenda Certif-ia.</p>'
+    : '<p class="empty">Toutes les sessions ont une équipe complète.</p>';
   if (state.staffTab === 'proposals') {
     const target = archived.some(p=>p.id===state.staffNoticeProposal);
     content = `<section class="ops-stack" data-ops-results aria-label="Propositions actives">${pending.map(staffProposalCard).join('')||'<p class="empty">Aucune proposition active.</p>'}</section>
@@ -851,7 +854,7 @@ function operationsStaffingPage() {
         <div data-ops-results>${shown.map(({t,score,experience,nps,assessment})=>staffingCandidateCard(t,selected,score,experience,nps,assessment)).join('')||`<p class="empty">${candidates.length?'Aucun profil ne correspond aux filtres sélectionnés.':'Aucun formateur dans le référentiel.'}</p>`}</div>
       </section></div>`;
   }
-  return `<section class="ops-staffing">${intro('Staffing <em>assisté.</em>','Sélection des candidats, propositions et affectations de démonstration.')}
+  return `<section class="ops-staffing">${intro('Staffing <em>assisté.</em>',window.HubRuntime.mode==='real'?'Sélection des candidats, propositions et affectations. Validation humaine avant tout envoi.':'Sélection des candidats, propositions et affectations de démonstration.')}
     <div class="ops-tabs" role="group" aria-label="Étape du staffing">${tabs.map(([key,label,count])=>`<button aria-pressed="${state.staffTab===key}" id="ops-stage-${key}" onclick="state.staffNoticeProposal=null;changeStaffComparison('staffTab','${key}',this.id)">${label}<small>${count}</small></button>`).join('')}</div>
     ${replacement?`<div class="info"><strong>Remplacement recommandé · ${trainerName(replacement)}</strong><button class="secondary tiny" onclick="prepareReplacement(${replacement.id},${selected.id})">Préparer une nouvelle proposition</button></div>`:''}${content}</section>`;
 }
