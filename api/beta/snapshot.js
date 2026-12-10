@@ -22,7 +22,7 @@ module.exports = async function handler(request, response) {
     };
     const amo = caller.role === 'amo';
     // Every read uses the caller's token: RLS and column grants decide what comes back.
-    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows] = await Promise.all([
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows, scopingRows] = await Promise.all([
       read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
       read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
       amo
@@ -36,6 +36,7 @@ module.exports = async function handler(request, response) {
       read('hub_deliverable_versions?select=id,deliverable_id,number,filename,mime_type,status,submitted_at,decision_comment,note&order=number.asc'),
       amo ? read('hub_client_contacts?select=id,client_id,full_name,job_title,email,phone,deal_contact&order=deal_contact.desc,full_name.asc') : Promise.resolve([]),
       amo ? read('hub_client_profiles?select=*') : Promise.resolve([]),
+      amo ? read('hub_scoping_calls?select=formation_id,status,done_on,outside_hub') : Promise.resolve([]),
     ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
@@ -93,6 +94,7 @@ module.exports = async function handler(request, response) {
         id: row.id, clientId: row.client_id, name: row.full_name, role: row.job_title ?? null,
         email: row.email ?? null, phone: row.phone ?? null, dealContact: row.deal_contact === true,
       })),
+      scopingCalls: scopingRows.map(row => ({ formationId: row.formation_id, status: row.status, doneOn: row.done_on, outsideHub: row.outside_hub === true })),
       clientProfiles: profileRows.map(row => ({
         clientId: row.client_id, domain: row.domain ?? null, website: row.website ?? null, linkedin: row.linkedin ?? null,
         industry: row.industry ?? null, companyType: row.company_type ?? null, foundedYear: row.founded_year ?? null, description: row.description ?? null,

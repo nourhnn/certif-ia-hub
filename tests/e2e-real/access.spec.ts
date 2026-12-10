@@ -45,6 +45,10 @@ async function mockBackend(page: Page, calls: string[] = []) {
     if (!account) return route.fulfill({ status: 401, json: { error: 'unauthorized' } });
     if (!account.membership) return route.fulfill({ status: 403, json: { error: 'forbidden' } });
     if (route.request().url().endsWith('/membership')) return route.fulfill({ status: 200, json: account.membership });
+    if (route.request().url().endsWith('/scoping')) {
+      calls.push('SCOPING ' + route.request().postData());
+      return route.fulfill({ status: 200, json: { status: 'done' } });
+    }
     if (route.request().url().includes('/client-notes')) {
       return account.membership.role === 'amo'
         ? route.fulfill({ status: 200, json: { notes: [{ id: '1', at: '2026-12-01T10:00:00Z', text: 'Note fictive\nsur deux lignes' }] } })
@@ -59,7 +63,7 @@ async function mockBackend(page: Page, calls: string[] = []) {
       sources: { hubspot: pending, notion: { state: 'ok', lastSuccessAt: '2026-12-08T17:00:00Z' }, drive: pending, 'google-calendar': pending, typeform: pending },
       trainers: visible,
       clients: sees ? [{ id: 'hs-company-1', name: 'CLIENT FICTIF' }] : [],
-      formations: sees ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
+      formations: sees ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test, 31000 Toulouse', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
       sessions: !sees ? [] : [{ id: 501, formationId: 'hs-deal-10', date: '2027-01-05', start: '09:30', end: '17:30', city: null, address: '1 rue Test', people: null, required: 1, status: 'Planifiée', topic: null }],
       assignments: sees ? [{ id: 'A1', sessionId: 501, trainerId: 901, status: 'Confirmée' }] : [],
       proposals: [],
@@ -67,7 +71,7 @@ async function mockBackend(page: Page, calls: string[] = []) {
       availability: [],
       clientProfiles: membership.role === 'amo' ? [{ clientId: 'hs-company-1', domain: 'exemple.test', website: 'https://exemple.test/', linkedin: null, industry: 'MANAGEMENT_CONSULTING', companyType: null, foundedYear: 2004, description: 'Cabinet fictif.', employeesCompany: 26, employeesDeclared: 36, address: '1 rue Fictive', postalCode: '31000', city: 'Toulouse', region: 'Occitanie', country: 'France', owner: 'AMO Fictif', lastActivityAt: '2026-12-10T10:36:45Z', lastContactedAt: null, hubspotUrl: 'https://app.hubspot.com/contacts/1/record/0-2/1' }] : undefined,
       contacts: membership.role === 'amo' ? [{ id: 'hs-contact-1', clientId: 'hs-company-1', name: 'Contact Fictif', role: 'Associé', email: 'contact@example.test', phone: '+33100000000', dealContact: true }, { id: 'hs-contact-2', clientId: 'hs-company-1', name: 'Second Fictif', role: null, email: null, phone: null, dealContact: false }] : undefined,
-      documents: membership.role === 'amo' ? [{ id: 'drive-x', formationId: 'hs-deal-10', sessionId: null, kind: 'AUDIT', title: 'Audit fictif', mimeType: 'application/pdf', modifiedAt: null, trainerVisible: false }] : [],
+      documents: membership.role === 'amo' ? [{ id: 'drive-x', formationId: 'hs-deal-10', sessionId: null, kind: 'AUDIT', title: 'Audit fictif', mimeType: 'application/pdf', modifiedAt: null, trainerVisible: false }, { id: 'drive-model', formationId: 'hs-deal-10', sessionId: null, kind: 'AUTRE', title: 'Programme (pré-rempli).html', mimeType: 'text/html', modifiedAt: null, trainerVisible: false }] : [],
     } });
   });
 }
@@ -171,9 +175,15 @@ test('the AMO finds the real client and formation; a trainer without assignment 
   await expect(page.locator('#main-content')).toContainText('FORMATION FICTIVE');
   await page.getByRole('button', { name: 'Interlocuteurs' }).or(page.getByRole('tab', { name: 'Interlocuteurs' })).first().click();
   await expect(page.locator('#main-content')).toContainText('Contact Fictif');
-  await expect(page.locator('#main-content a[href="mailto:contact@example.test"]')).toHaveCount(2);
+  await expect(page.locator('#main-content a[href="mailto:contact@example.test"]')).toHaveCount(1);
   await expect(page.locator('.reference-contact-links a[href="tel:+33100000000"]')).toHaveText('+33 1 00 00 00 00');
-  await expect(page.getByRole('link', { name: /Appel/ })).toHaveAttribute('href', 'tel:+33100000000');
+  await page.getByRole('button', { name: /^Appel/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Contacter' }).locator('a[href="tel:+33100000000"]')).toBeVisible();
+  await page.evaluate('closeModal()');
+  await page.getByRole('button', { name: /^E-mail/ }).click();
+  await expect(page.getByRole('link', { name: /Écrire dans Gmail/ })).toHaveAttribute('href', /mail\.google\.com\/mail\/\?view=cm&fs=1&to=contact%40example\.test/);
+  await page.evaluate('closeModal()');
+  await page.getByRole('button', { name: 'Interlocuteurs' }).or(page.getByRole('tab', { name: 'Interlocuteurs' })).first().click();
   await expect(page.locator('#main-content')).toContainText('Contact de la transaction');
   await expect(page.locator('#main-content')).toContainText('Second Fictif');
   await page.goto('/#/interne/formations');
@@ -295,4 +305,31 @@ test('the AMO client sheet shows the HubSpot profile, both headcounts and live n
   await expect(page.getByRole('link', { name: 'Ouvrir dans HubSpot ↗' })).toHaveAttribute('href', 'https://app.hubspot.com/contacts/1/record/0-2/1');
   await page.getByRole('button', { name: 'Notes' }).or(page.getByRole('tab', { name: 'Notes' })).first().click();
   await expect(sheet.locator('.client-note-text')).toHaveText('Note fictive\nsur deux lignes');
+});
+
+test('the formation sheet shows place and participants, and keeps templates out of deliverables', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/formation-detail/hs-deal-10');
+  const main = page.locator('#main-content');
+  await expect(main).toContainText('FORMATION FICTIVE · Toulouse');
+  await expect(main).toContainText('09:30–17:30 · 1 rue Test, Toulouse · 12 participants');
+  await expect(main).toContainText('Ressources transmises au formateur');
+  await expect(main).not.toContainText('null');
+  await expect(main).not.toContainText('Intégration à venir');
+});
+
+test('the AMO records a scoping call held outside the Hub with its real date', async ({ page }) => {
+  const calls: string[] = [];
+  await mockBackend(page, calls);
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/scoping-calls');
+  await page.locator('.scope-items [onclick*="scopingSelect"]').first().click();
+  await page.getByRole('button', { name: 'Call déjà réalisé hors Hub' }).first().click();
+  const date = page.getByLabel('Date du call');
+  await expect(date).toHaveAttribute('max', /^\d{4}-\d{2}-\d{2}$/);
+  await date.fill('2026-12-01');
+  await page.getByRole('button', { name: 'Marquer réalisé' }).click();
+  await expect.poll(() => calls.find(call => call.startsWith('SCOPING'))).toContain('"doneOn":"2026-12-01"');
+  expect(calls.find(call => call.startsWith('SCOPING'))).toContain('"formationId":"hs-deal-10"');
 });

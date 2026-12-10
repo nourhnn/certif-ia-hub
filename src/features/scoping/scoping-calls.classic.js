@@ -435,13 +435,50 @@ window.downloadScopingNote=async (formationId,trainerId)=>{
  }catch{notify('Impossible de lire le fichier.');}
 };
 
+/** A call held by phone or from HubSpot, without the Hub: the AMO records it with its real date. */
+function outsideHubMarkup(f,r){
+ if(state.role!=='amo'||r.status==='cancelled')return '';
+ if(r.status==='done')return r.outsideHub?`<button type="button" class="ghost tiny scope-outside-toggle" onclick="scopingReopenOutside()">Annuler « réalisé »</button>`:'';
+ if(state.scopingOutsideOpen!==f.id)return `<button type="button" class="secondary tiny scope-outside-toggle" onclick="state.scopingOutsideOpen='${escapeText(f.id)}';render()">Call déjà réalisé hors Hub</button>`;
+ const today=localDate();
+ return `<form class="scope-outside-form" onsubmit="event.preventDefault();scopingOutsideDone(this)"><label class="scope-field">Date du call<input class="field" type="date" name="doneOn" value="${today}" max="${today}" min="2024-01-01" required></label>
+  <div class="scope-actionrow"><button class="primary tiny" type="submit">Marquer réalisé</button><button class="ghost tiny" type="button" onclick="state.scopingOutsideOpen=null;render()">Annuler</button></div></form>`;
+}
+async function scopingRealCommand(body){
+ const token=JSON.parse(localStorage.getItem('certifia-hub-auth')||'null')?.accessToken||'';
+ const response=await fetch('/api/beta/scoping',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok)throw new Error(data?.error||'Action impossible.');
+ return data;
+}
+function scopingReloadWith(message){try{sessionStorage.setItem('hub-flash',message);}catch{}location.reload();}
+window.scopingOutsideDone=async form=>{
+ const d=getSelected();if(!d)return;
+ const doneOn=String(new FormData(form).get('doneOn')||'');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(doneOn)||doneOn>localDate())return notify('Choisissez la date réelle du call, aujourd’hui au plus tard.');
+ if(window.HubRuntime.mode==='real'){
+  try{await scopingRealCommand({action:'mark-done',formationId:d.f.id,doneOn});scopingReloadWith('Call marqué réalisé hors Hub.');}catch(error){notify(error.message);}
+  return;
+ }
+ state.scopingOutsideOpen=null;d.r.status='done';d.r.completedOn=doneOn;d.r.outsideHub=true;d.r.date||=doneOn;state.scopingDetailTab='notes';
+ persist(d,'Call réalisé hors Hub le '+fmt(doneOn));
+};
+window.scopingReopenOutside=async()=>{
+ const d=getSelected();if(!d||!d.r.outsideHub)return;
+ if(window.HubRuntime.mode==='real'){
+  try{await scopingRealCommand({action:'reopen',formationId:d.f.id});scopingReloadWith('Le call est de nouveau à traiter.');}catch(error){notify(error.message);}
+  return;
+ }
+ d.r.status=d.r.proposals?.length?'pending':'todo';delete d.r.completedOn;delete d.r.outsideHub;
+ persist(d,'Statut « réalisé » annulé');
+};
 function detailMarkup(f,r){
  const tabs=[['plan','Planifier'],['follow','Confirmer'],['prep','Préparer'],['notes','Compte rendu']];
  const active=state.scopingDetailTab||(r.status==='done'?'notes':r.status==='confirmed'?'prep':r.status==='pending'?'follow':'plan');
  const next=r.status==='todo'?'Choisir des disponibilités du formateur':r.status==='pending'?'Appeler le client et confirmer son choix':r.status==='confirmed'?'Préparer le call':r.status==='done'?'Consulter le compte rendu':'Consulter le dossier';
  return `<section class="scope-detail card">
  ${summaryMarkup(f,r)}
- <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.status==='confirmed'?'Un seul créneau validé':r.proposals.length+' disponibilité(s) sélectionnée(s) · client à contacter'}</small></div>
+ <div class="scope-next-action"><span>PROCHAINE ACTION</span><strong>${escapeText(next)}</strong><small>${r.status==='done'?(r.outsideHub?'Réalisé hors Hub le '+fmt(r.completedOn):'Réalisé le '+fmt(r.completedOn)):r.status==='confirmed'?'Un seul créneau validé':r.proposals.length+' disponibilité(s) sélectionnée(s) · client à contacter'}</small>${outsideHubMarkup(f,r)}</div>
  <div class="scope-v3-tabs" role="tablist" aria-label="Étapes du cadrage">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${active===key}" class="${active===key?'active':''}" onclick="scopingSetTab('${key}')">${label}</button>`).join('')}</div>
  <div class="scope-content scope-v3-content">
  ${active==='plan'?`<section>${availabilityMarkup(f,r)}<details class="scope-handoff" ${state.scopingParticipantsOpen?'open':''} ontoggle="state.scopingParticipantsOpen=this.open" ${eligibleParticipants(f).length?'':'hidden'}><summary>Participants et compte rendu</summary><div class="scope-participants">${participantControls(f,r)}</div></details>${handoffMarkup(f,r)}</section>`:''}

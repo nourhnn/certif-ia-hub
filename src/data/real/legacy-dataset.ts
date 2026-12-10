@@ -24,6 +24,12 @@ const industries: Record<string, string> = {
   TELECOMMUNICATIONS: 'Télécommunications', UTILITIES: 'Services publics (énergie, eau)', RENEWABLES_ENVIRONMENT: 'Énergies renouvelables',
 };
 /** HubSpot industry code → French label; an unknown code is shown readable, never hidden. */
+/** City after a French postal code ("13 Rue d'Helios, 31240 L'Union" → "L'Union"); unknown otherwise. */
+export function cityOf(address: string | null): string | null {
+  const match = /\b\d{5}\s+([^,\d][^,]*)$/.exec(address?.trim() ?? '');
+  return match?.[1]?.trim() || null;
+}
+
 export function industryLabel(code: string | null): string {
   if (!code) return '';
   return industries[code] ?? code.toLowerCase().split('_').join(' ').replace(/^./, letter => letter.toUpperCase());
@@ -56,7 +62,17 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     linkedin: '', domain: '', experience: [], knowledge: [...profile.skills], strengths: [], improvements: [],
     nps: null, activity: profile.activity, llm: [...profile.models], redCard: false,
   }]));
-  const seedSessions = snapshot.sessions.map(session => ({ ...session, start: session.start ?? '', end: session.end ?? '', city: session.city ?? '', people: session.people ?? null }));
+  // The agenda gives the address; the deal gives participants per session and the full address with the city.
+  const seedSessions = snapshot.sessions.map(session => {
+    const formation = snapshot.formations.find(item => item.id === session.formationId);
+    return {
+      ...session, start: session.start ?? '', end: session.end ?? '',
+      address: session.address ?? formation?.location ?? null,
+      city: session.city ?? cityOf(session.address) ?? cityOf(formation?.location ?? null) ?? '',
+      people: session.people ?? formation?.participants ?? null,
+      topic: session.topic ?? formation?.title ?? null,
+    };
+  });
   const statusLabel = { pending: 'En attente de raccordement', ok: 'Synchronisé', stale: 'Données à rafraîchir', error: 'Erreur de synchronisation' } as const;
   const sourceNames = { hubspot: 'HubSpot', notion: 'Notion', drive: 'Google Drive', 'google-calendar': 'Google Agenda', typeform: 'Typeform' } as const;
   return {
@@ -69,6 +85,11 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     initialData: {
       sessions: seedSessions,
       proposals: [...snapshot.proposals],
+      // Scoping outcomes recorded on the server; everything else about a call is still in-memory during the beta.
+      scoping: { calls: Object.fromEntries((snapshot.scopingCalls ?? []).map(call => ['F' + call.formationId, {
+        id: 'F' + call.formationId, formationId: call.formationId, status: 'done', completedOn: call.doneOn, outsideHub: call.outsideHub,
+        duration: 30, proposals: [], date: call.doneOn, start: '', end: '', meet: '', notes: '', history: [], checklist: {}, trainerResponse: 'unknown', clientResponse: 'unknown',
+      }])) },
       assignments: snapshot.assignments.map(assignment => ({ ...assignment })),
       deliverables: [
         // Trainer deliverables: versions point to the private bucket through `remote:` keys.

@@ -300,3 +300,9 @@
  outline:2px solid var(--cia-v3-accent,#9671de);
  outline-offset:3px;
 }
+/* Call held outside the Hub: recorded by the AMO with its real date. */
+:root[data-proposal] .scope-next-action .scope-outside-toggle{justify-self:start;margin-top:4px;min-height:36px}
+:root[data-proposal] .scope-outside-form{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-top:6px}
+:root[data-proposal] .scope-outside-form .scope-field{display:grid;gap:4px;font-size:12px;font-weight:650;color:var(--cia-v3-ink)}
+:root[data-proposal] .scope-outside-form .field{min-height:38px;width:auto}
+:root[data-proposal] .scope-outside-form .scope-actionrow{display:flex;gap:8px;margin:0}

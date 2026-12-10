@@ -10,6 +10,8 @@ export const realWording: readonly (readonly [string, string])[] = [
   [' (démonstration locale, sans push externe)', ' (sans push externe)'],
   ['Rappel PWA puis WhatsApp 48 h après : démonstration uniquement', 'Relances à faire manuellement pendant la bêta'],
   ['Démonstration locale', 'Bêta · non enregistré'],
+  ['FICHE FORMATION · DONNÉES FICTIVES', 'FICHE FORMATION'],
+  ['FICHE SESSION · EXEMPLE FICTIF', 'FICHE SESSION'],
   ['Démo locale · données et actions fictives', 'Bêta privée · données réelles'],
   ['Version 1.0 · projet à valider · mode démonstration actif', 'Bêta privée · données réelles'],
   ['Données de démonstration · Rapport autonome', 'Rapport autonome'],

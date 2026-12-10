@@ -149,8 +149,9 @@ function clientDetail(){
   const tabs=clientFicheTabs(c);
   const tab=state.clientFicheId===c.id&&tabs.some(([key])=>key===state.clientFicheTab)?state.clientFicheTab:'formations';
   const actions=[
-    referenceFicheAction('Appel','phone',d.phone?'':"selectClientFicheTab('contacts')",d.phone?'tel:'+String(d.phone).replace(/[^+0-9]/g,''):''),
-    referenceFicheAction('E-mail','mail',d.email?'':"selectClientFicheTab('contacts')",d.email?'mailto:'+d.email:''),
+    // A tel: or mailto: link does nothing on a computer without a phone or mail app: offer real choices instead.
+    referenceFicheAction('Appel','phone',clientReachable(d,'phone')?"openModal('client-fiche-contact','phone')":"selectClientFicheTab('contacts')"),
+    referenceFicheAction('E-mail','mail',clientReachable(d,'email')?"openModal('client-fiche-contact','email')":"selectClientFicheTab('contacts')"),
     referenceFicheAction('Note','edit',window.HubRuntime.mode==='real'?"selectClientFicheTab('notes')":'openClientFicheNote()'),
     referenceFicheAction('Plus','ellipsis',"openModal('client-fiche-more')")
   ];
@@ -158,6 +159,37 @@ function clientDetail(){
   const meta=referenceFichePill(count+(count===1?' formation':' formations'))+(Number.isFinite(d.employees)?referenceFichePill(d.employees+' employés'):'');
   return `<button class="reference-fiche-back" onclick="go('clients')">${mobileIcon('back',15)} Retour à l’annuaire clients</button>
     ${referenceFicheCard('client',avatar,c.name,[d.industry,d.city].filter(Boolean).join(' · '),meta,actions,tabs,tab,clientFicheSection(c,tab))}`;
+}
+function clientReachable(d,field){return Boolean(d[field]||(d.contacts||[]).some(contact=>contact[field]));}
+function clientContactsWith(d,field){
+  const list=(d.contacts||[]).filter(contact=>contact[field]).map(contact=>({name:contact.name,role:contact.role,value:contact[field]}));
+  if(!list.length&&d[field])list.push({name:d.contact||'Contact principal',role:'',value:d[field]});
+  return list;
+}
+async function copyClientContact(value,label){
+  try{await navigator.clipboard.writeText(value);flash(label+' copié.');}catch{flash('Copie impossible : sélectionnez le texte à la main.');}
+}
+function clientFicheContactPanel(kind){
+  const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id]||{};
+  const phone=kind==='phone',list=clientContactsWith(d,phone?'phone':'email');
+  const rows=list.flatMap(contact=>{
+    const who=contact.name+(contact.role?' · '+contact.role:'');
+    if(phone){
+      const dial=String(contact.value).replace(/[^+0-9]/g,'');
+      return [
+        referenceSheetRow({title:readablePhone(contact.value),subtitle:who,icon:'phone',href:'tel:'+dial}),
+        referenceSheetRow({title:'Copier le numéro',subtitle:who,icon:'copy',action:`copyClientContact('${esc(dial)}','Numéro')`}),
+      ];
+    }
+    const gmail='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(contact.value);
+    return [
+      referenceSheetRow({title:'Écrire dans Gmail',subtitle:who+' · '+contact.value,icon:'mail',href:gmail}),
+      referenceSheetRow({title:'Ouvrir l’app Mail',subtitle:contact.value,icon:'mail',href:'mailto:'+contact.value}),
+      referenceSheetRow({title:'Copier l’adresse',subtitle:contact.value,icon:'copy',action:`copyClientContact('${esc(contact.value)}','Adresse')`}),
+    ];
+  });
+  return `<div class="reference-settings">${referenceSheetGrip('closeModal()')}${referenceSheetHeader(phone?'Appeler':'Écrire',"closeModal()")}
+    <div class="reference-sheet-body">${referenceSheetGroup('',rows)}<p class="footnote">Sur ordinateur, l’appel s’ouvre dans l’application de téléphonie configurée (FaceTime, Teams…). Sinon, copiez le numéro.</p></div></div>`;
 }
 function clientFicheMorePanel(){
   const c=clientById(state.selectedClient)||clients[0],details=clientDetails[c.id]||{};

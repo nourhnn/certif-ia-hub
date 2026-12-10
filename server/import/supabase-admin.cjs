@@ -28,6 +28,7 @@ function adminClient(env = process.env, fetchImpl = fetch) {
     }) : null,
     insert: (table, row) => call(table, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) }),
     update: (table, filter, patch) => call(`${table}?${filter}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) }),
+    remove: (table, filter) => call(`${table}?${filter}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }),
   };
 }
 

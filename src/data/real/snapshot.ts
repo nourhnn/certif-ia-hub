@@ -33,6 +33,7 @@ export interface RealSnapshot {
   /** AMO only; absent for trainers. */
   contacts?: RealContact[];
   clientProfiles?: RealClientProfile[];
+  scopingCalls?: { formationId: string; status: 'done'; doneOn: string; outsideHub: boolean }[];
 }
 
 const sources: readonly ExternalSource[] = ['hubspot', 'notion', 'drive', 'google-calendar', 'typeform'];

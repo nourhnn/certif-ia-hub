@@ -20,6 +20,7 @@ insert into public.hub_sessions (source_key,formation_id,date,start_time,end_tim
  values ('k1','hs-deal-10','2027-01-05','09:30','17:30',now()),('k2','hs-deal-20','2027-01-06',null,null,now());
 insert into public.hub_assignments values ('A1',(select id from public.hub_sessions where source_key='k1'),901,'Confirmée','agenda'),
  ('A2',(select id from public.hub_sessions where source_key='k2'),902,'Annulée','agenda');
+insert into public.hub_scoping_calls (formation_id,status,done_on,recorded_by) values ('hs-deal-10','done','2026-12-01','00000000-0000-4000-8000-0000000000a1');
 insert into public.hub_client_profiles (client_id,industry,employees_company,owner_name,source_observed_at) values ('hs-company-1','Conseil',26,'AMO Fictif',now());
 insert into public.hub_client_contacts values ('hs-contact-1','hs-company-1','Contact Fictif','Associé','contact@example.test','+33100000000',true,now());
 insert into public.hub_documents values
@@ -48,6 +49,8 @@ do $$ begin update public.hub_formations_amo set title='x'; raise exception 'FAI
 select pg_temp.expect('amo deliverables',(select count(*) from public.hub_deliverables),2);
 select pg_temp.expect('amo contacts',(select count(*) from public.hub_client_contacts),1);
 select pg_temp.expect('amo client profiles',(select count(*) from public.hub_client_profiles),1);
+select pg_temp.expect('amo scoping calls',(select count(*) from public.hub_scoping_calls),1);
+do $$ begin delete from public.hub_scoping_calls; raise exception 'FAIL amo deletes from client'; exception when insufficient_privilege then raise notice 'ok amo client write refused'; end $$;
 select pg_temp.expect('amo internal fields',(select count(*) from public.hub_formations_amo where drive_folder_id='folderA'),1);
 reset role;
 
@@ -64,6 +67,7 @@ select pg_temp.expect('alpha versions',(select count(*) from public.hub_delivera
 do $$ begin update public.hub_deliverables set status='Validé'; raise exception 'FAIL alpha validates'; exception when insufficient_privilege then raise notice 'ok alpha cannot validate'; end $$;
 select pg_temp.expect('alpha contacts',(select count(*) from public.hub_client_contacts),0);
 select pg_temp.expect('alpha client profiles',(select count(*) from public.hub_client_profiles),0);
+select pg_temp.expect('alpha scoping calls',(select count(*) from public.hub_scoping_calls),0);
 do $$ begin insert into public.hub_client_profiles (client_id,source_observed_at) values ('hs-company-2',now()); raise exception 'FAIL alpha writes profile'; exception when insufficient_privilege then raise notice 'ok alpha profile write refused'; end $$;
 select pg_temp.expect('alpha aliases',(select count(*) from public.hub_trainer_aliases),0);
 do $$ begin perform drive_folder_id from public.hub_formations; raise exception 'FAIL alpha read internal column'; exception when insufficient_privilege then raise notice 'ok alpha internal column refused'; end $$;

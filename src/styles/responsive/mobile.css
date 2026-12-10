@@ -157,6 +157,7 @@
     border-color: transparent;
   }
   :root[data-proposal][data-hub-tone] .scope-next-action :is(span, small) { color: #ded8ff; }
+  :root[data-proposal][data-hub-tone] .scope-next-action .scope-field { color: #fff; }
 }
 
 @media (max-width: 640px) {
