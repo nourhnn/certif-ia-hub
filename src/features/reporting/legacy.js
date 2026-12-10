@@ -170,31 +170,120 @@ async function exportMonthlyChart(){
 }
 
 
-function monthlyOverview(report){
+function monthlyShiftMonth(month,delta){
+  const [year,m]=month.split('-').map(Number);
+  const date=new Date(Date.UTC(year,m-1+delta,1));
+  return date.toISOString().slice(0,7);
+}
+function setMonthlyMonth(month){
+  if(!/^\d{4}-\d{2}$/.test(month||''))return;
+  state.monthlyMonth=month;state.monthlyWeek=null;state.monthlyDetail=null;render();
+}
+function monthlyShift(delta){setMonthlyMonth(monthlyShiftMonth(state.monthlyMonth,delta));}
+function monthlyToggle(key,value){state[key]=state[key]===value?null:value;render();}
+function monthlySetTab(tab){state.monthlyTab=tab;render();document.getElementById('monthly-tab-'+tab)?.focus();}
+function monthlyTabKey(event){
+  const keys=monthlyTabs.map(([key])=>key),index=keys.indexOf(state.monthlyTab||'clients');
+  const next={ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:keys.length-1}[event.key];
+  if(next===undefined)return;
+  event.preventDefault();monthlySetTab(keys[(next+keys.length)%keys.length]);
+}
+/** Same report, computed for another month, without leaving the selected period. */
+function monthlyReportFor(month){
+  const current=state.monthlyMonth;
+  state.monthlyMonth=month;
+  try{return monthlyReport();}finally{state.monthlyMonth=current;}
+}
+function monthlyPunctualityRate(report){return report.punctual.length?report.onTime/report.punctual.length*100:null;}
+function monthlyHeadline(report){
   const completed=report.sessions.filter(session=>session.status==='Réalisée');
-  const byWeek=new Map();
-  for(const session of completed){
-    const week=toISO(weekStart(session.date));
-    byWeek.set(week,(byWeek.get(week)||0)+1);
-  }
-  const maximum=Math.max(1,...byWeek.values());
-  const bars=[...byWeek].sort(([first],[second])=>first.localeCompare(second));
-  const punctuality=report.punctual?Math.round(report.onTime/report.punctual*100)+' %':'Non renseigné';
-  return `<div class="monthly-overview">
-    ${metric('Sessions réalisées',completed.length,'Dans la période')}
-    ${metric('NPS moyen',window.HubComponents.formatKpi(report.nps,10),'Sur 10')}
-    ${metric('Note de formation',window.HubComponents.formatKpi(report.formationNote5,5),'Sur 5')}
-    ${metric('Livrables à l’heure',punctuality,'Premiers dépôts datés')}
+  return {completed,sessions:completed.length,nps:report.nps,note:report.formationNote5??null,punctuality:monthlyPunctualityRate(report)};
+}
+function monthlyDelta(now,before,unit){
+  if(now===null||before===null||now===undefined||before===undefined)return '';
+  const diff=Math.round((now-before)*10)/10;
+  const label=diff===0?'Stable':(diff>0?'+':'−')+reportNumber(Math.abs(diff))+unit;
+  return `<span class="monthly-delta ${diff>0?'up':diff<0?'down':''}">${esc(label)}</span>`;
+}
+function monthlySessionLine(session){
+  const formation=formOf(session);
+  const names=db.assignments.filter(a=>a.sessionId===session.id&&['Confirmée','Réalisée'].includes(a.status)).map(a=>trainerById(a.trainerId)?.name).filter(Boolean);
+  return `<li><time datetime="${esc(session.date)}">${esc(fmtDate(session.date,{day:'numeric',month:'short'}))}</time><span class="grow"><strong>${esc(clientOf(formation).name)}</strong><small>${esc(formation.title)}</small></span><span class="monthly-who">${esc(names.join(', ')||'Formateur non affecté')}</span></li>`;
+}
+function monthlyKpiDetail(report,key){
+  const list=(items,empty)=>items.length?`<ul class="monthly-detail-list">${items.join('')}</ul>`:`<p class="empty">${empty}</p>`;
+  if(key==='sessions')return list(monthlyHeadline(report).completed.sort((a,b)=>a.date.localeCompare(b.date)).map(monthlySessionLine),'Aucune session réalisée sur cette période.');
+  if(key==='nps')return `<p class="item-sub">${report.npsCount} évaluation(s) prise(s) en compte.</p>`+list(report.trainersByMission.map(t=>`<li><span class="grow"><strong>${esc(t.name)}</strong><small>${t.count} mission(s)</small></span><span class="monthly-who">${esc(window.HubComponents.formatKpi(t.nps,10))} /10</span></li>`),'Aucune affectation sur cette période.');
+  if(key==='note')return `<p class="item-sub">${report.formationCount??0} évaluation(s) prise(s) en compte.</p>`+list(report.clientNotes.map(c=>`<li><span class="grow"><strong>${esc(c.name)}</strong><small>${c.sessions} session(s)</small></span><span class="monthly-who">${esc(window.HubComponents.formatKpi(c.note,5))} /5</span></li>`),'Aucune formation sur cette période.');
+  return list(report.punctual.map(doc=>{
+    const at=doc.versions[0].at.slice(0,10),late=at>doc.dueDate,session=sessionById(doc.sessionId);
+    return `<li><span class="grow"><strong>${esc(doc.title)}</strong><small>${esc(session?clientOf(formOf(session)).name:'')} · échéance ${esc(fmtDate(doc.dueDate,{day:'numeric',month:'short'}))}</small></span><span class="badge ${late?'red':'green'}">${late?'En retard':'À l’heure'} · ${esc(fmtDate(at,{day:'numeric',month:'short'}))}</span></li>`;
+  }),'Aucun premier dépôt daté sur cette période.');
+}
+const monthlyKpis=[
+  ['sessions','Sessions réalisées','Dans la période',''],
+  ['nps','NPS moyen','Sur 10',''],
+  ['note','Note de formation','Sur 5',''],
+  ['punctuality','Livrables à l’heure','Premiers dépôts datés',' pts'],
+];
+function monthlyOverview(report){
+  const now=monthlyHeadline(report),before=monthlyHeadline(monthlyReportFor(monthlyShiftMonth(report.month,-1)));
+  const previous=fmtDate(monthlyShiftMonth(report.month,-1)+'-01',{month:'long'});
+  const value=key=>key==='nps'?window.HubComponents.formatKpi(now.nps,10):key==='note'?window.HubComponents.formatKpi(now.note,5):key==='punctuality'?(now.punctuality===null?'Non renseigné':reportNumber(Math.round(now.punctuality))+' %'):String(now.sessions);
+  const open=state.monthlyDetail;
+  const detailTitle=monthlyKpis.find(([key])=>key===open)?.[1];
+  return `<div class="monthly-overview">${monthlyKpis.map(([key,label,sub,unit])=>`<button type="button" class="monthly-kpi${open===key?' is-open':''}" data-monthly-kpi="${key}" aria-expanded="${open===key}" aria-controls="monthly-kpi-detail" onclick="monthlyToggle('monthlyDetail','${key}')">
+      <small>${esc(label)}</small><strong>${esc(value(key))}</strong>
+      <span class="monthly-kpi-sub">${esc(sub)}${monthlyDelta(now[key],before[key],unit)}</span></button>`).join('')}
   </div>
-  <section class="card monthly-weekly">${cardTitle('Sessions par semaine')}
-    ${bars.length?`<ul class="monthly-week-bars" aria-label="Sessions réalisées par semaine">
-      ${bars.map(([week,count])=>`<li><strong>${count}</strong><span aria-hidden="true" style="--monthly-bar:${count/maximum*100}%"></span>
-        <small>Semaine du ${fmtDate(week,{day:'numeric',month:'short'})}</small></li>`).join('')}
-    </ul>`:'<p class="empty">Aucune session réalisée sur cette période.</p>'}
+  <p class="monthly-compare">Évolution comparée à ${esc(previous)}. Touchez un indicateur pour voir son détail.</p>
+  ${open?`<section id="monthly-kpi-detail" class="monthly-detail" aria-label="Détail : ${esc(detailTitle)}"><div class="monthly-detail-head"><h3 class="section-title">${esc(detailTitle)}</h3><button type="button" class="ghost tiny" onclick="monthlyToggle('monthlyDetail','${open}')">Fermer</button></div>${monthlyKpiDetail(report,open)}</section>`:''}
+  ${monthlyWeekly(now.completed,report.month)}`;
+}
+function monthlyWeekly(completed,month){
+  if(!completed.length)return `<section class="monthly-weekly">${cardTitle('Sessions par semaine')}<p class="empty">Aucune session réalisée sur cette période.</p></section>`;
+  const byWeek=new Map();
+  // Every week of the month is drawn, so an empty week reads as empty instead of disappearing.
+  for(let day=new Date(month+'-01T12:00:00Z');day.toISOString().startsWith(month);day.setUTCDate(day.getUTCDate()+7))byWeek.set(toISO(weekStart(day.toISOString().slice(0,10))),[]);
+  const last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7),0,12)).toISOString().slice(0,10);
+  byWeek.set(toISO(weekStart(last)),byWeek.get(toISO(weekStart(last)))||[]);
+  for(const session of completed){const week=toISO(weekStart(session.date));if(!byWeek.has(week))byWeek.set(week,[]);byWeek.get(week).push(session);}
+  const weeks=[...byWeek].sort(([a],[b])=>a.localeCompare(b));
+  const maximum=Math.max(1,...weeks.map(([,list])=>list.length));
+  const selected=state.monthlyWeek&&byWeek.get(state.monthlyWeek);
+  return `<section class="monthly-weekly">${cardTitle('Sessions par semaine','Sélectionnez une semaine pour voir ses sessions.')}
+    <ul class="monthly-week-bars" aria-label="Sessions réalisées par semaine">
+      ${weeks.map(([week,list])=>`<li><button type="button" class="monthly-week${state.monthlyWeek===week?' is-selected':''}" aria-pressed="${state.monthlyWeek===week}" ${list.length?'':'disabled'} onclick="monthlyToggle('monthlyWeek','${week}')" aria-label="Semaine du ${esc(fmtDate(week,{day:'numeric',month:'long'}))} : ${list.length} session(s)">
+        <strong>${list.length}</strong><span aria-hidden="true" style="--monthly-bar:${list.length/maximum*100}%"></span><small>${esc(fmtDate(week,{day:'numeric',month:'short'}))}</small></button></li>`).join('')}
+    </ul>
+    ${selected?`<div class="monthly-week-detail" role="region" aria-label="Sessions de la semaine sélectionnée"><ul class="monthly-detail-list">${selected.sort((a,b)=>a.date.localeCompare(b.date)).map(monthlySessionLine).join('')}</ul></div>`:''}
   </section>`;
 }
+const monthlyTabs=[['clients','Clients'],['trainers','Formateurs'],['preparation','Préparation'],['quality','Bonus et qualité']];
+function reportingPage(){let report=monthlyReport(),month=state.monthlyMonth,within=s=>s.date?.startsWith(month),ss=db.sessions.filter(within),aa=db.assignments.filter(a=>ss.some(s=>s.id===a.sessionId)&&['Confirmée','Réalisée'].includes(a.status)),d=db.deliverables.filter(x=>ss.some(s=>s.id===x.sessionId)),delivered=d.filter(x=>x.versions.length>0),onTime=window.HubDomain.lastDepositPunctuality(delivered);let perTrainer=trainers.map(t=>{let assignments=aa.filter(a=>a.trainerId===t.id);return {t,assignments}}).filter(x=>x.assignments.length>0);
+  const tab=monthlyTabs.some(([key])=>key===state.monthlyTab)?state.monthlyTab:'clients';
+  const panel=(key,html)=>`<div class="monthly-panel" role="tabpanel" id="monthly-panel-${key}" aria-labelledby="monthly-tab-${key}" ${tab===key?'':'hidden'}>${html}</div>`;
+  const activity=[['Sessions',ss.length,'Dans la période'],['Affectations',aa.length,'Confirmées ou réalisées'],['Formateurs mobilisés',perTrainer.length,'Profils distincts'],['Livrables déposés',delivered.length+'/'+d.length,'Sur la période'],['Bonus du mois',report.bonuses.length,report.bonusPoints+' points attribués']];
+  return `${intro('Monthly <em>AMO.</em>','Activité des formations et suivi qualité par mois.')}
+  <div class="monthly-head">
+    <div class="monthly-period"><button type="button" class="ghost tiny monthly-step" aria-label="Mois précédent" onclick="monthlyShift(-1)">‹</button>
+      <label for="report-month">Période</label><input id="report-month" class="field" type="month" value="${esc(month)}" onchange="setMonthlyMonth(this.value)">
+      <button type="button" class="ghost tiny monthly-step" aria-label="Mois suivant" onclick="monthlyShift(1)">›</button></div>
+    <details class="monthly-export"><summary class="secondary tiny">Exporter</summary><div class="monthly-export-menu">
+      <button type="button" onclick="exportMonthlyChart()">Rapport animé <small>HTML</small></button>
+      <button type="button" onclick="exportMonthlyTable()">Tableau détaillé <small>HTML</small></button>
+      <button type="button" onclick="exportMonthly()">Données brutes <small>CSV</small></button>
+      <button type="button" onclick="dashboardGo('documents','completed')">Historique des livrables</button></div></details>
+  </div>
+  ${ss.length?'':'<p class="empty" role="status">Aucune session sur cette période. Choisissez un autre mois pour consulter son activité.</p>'}
+  ${monthlyOverview(report)}
+  <dl class="monthly-activity" aria-label="Volumes du mois">${activity.map(([label,value,sub])=>`<div><dt>${esc(label)}</dt><dd><strong>${esc(value)}</strong><small>${esc(sub)}</small></dd></div>`).join('')}</dl>
+  <div class="monthly-tabs" role="tablist" aria-label="Analyses du mois" onkeydown="monthlyTabKey(event)">${monthlyTabs.map(([key,label])=>`<button type="button" role="tab" id="monthly-tab-${key}" aria-controls="monthly-panel-${key}" aria-selected="${tab===key}" tabindex="${tab===key?0:-1}" onclick="monthlySetTab('${key}')">${label}</button>`).join('')}</div>
+  ${panel('clients','<div data-monthly-slot="clients"></div>')}
+  ${panel('trainers',`<section class="monthly-section">${cardTitle('Activité des formateurs','Missions et clients couverts sur la période')}<div class="table-wrap"><table class="tbl monthly-report-table"><thead><tr><th>Formateur</th><th>Missions</th><th>Clients</th><th>NPS indicatif</th></tr></thead><tbody>${perTrainer.map(x=>`<tr><td>${trainerName(x.t)}</td><td>${x.assignments.length}</td><td>${[...new Set(x.assignments.map(a=>clientOf(formOf(sessionById(a.sessionId))).name))].map(esc).join(', ')}</td><td>${(()=>{const n=report.trainersByMission.find(t=>t.id===x.t.id)?.nps;return window.HubComponents.formatKpi(n,10)})()}</td></tr>`).join('')||'<tr><td colspan="4">Aucune affectation dans la période</td></tr>'}</tbody></table></div></section>`)}
+  ${panel('preparation',preparationPanel(report.preparation))}
+  ${panel('quality',`${monthlyBonusPanel(report)}<section class="monthly-section">${cardTitle('Ponctualité et suivi qualité','Données disponibles sur la période')}<div class="line-item"><div class="grow">Livrables déposés avant échéance (dernier dépôt)</div><strong>${delivered.length?Math.round(onTime/delivered.length*100)+' %':'Non mesurable'}</strong></div><div class="line-item"><div class="grow">Pool Numéro 10</div><strong>${trainers.filter(t=>(t.rating||'').includes('Numéro 10')).length}</strong></div><div class="line-item"><div class="grow">Cartons rouges</div><strong>${trainers.filter(t=>trainerProfileField(t.id).redCard).length}</strong></div><p class="footnote">Aucun score de fiabilité ni bonus/malus n’est calculé ou appliqué automatiquement.</p></section>`)}`}
 
-function reportingPage(){let report=monthlyReport(),month=state.monthlyMonth,within=s=>s.date?.startsWith(month),ss=db.sessions.filter(within),aa=db.assignments.filter(a=>ss.some(s=>s.id===a.sessionId)&&['Confirmée','Réalisée'].includes(a.status)),d=db.deliverables.filter(x=>ss.some(s=>s.id===x.sessionId)),delivered=d.filter(x=>x.versions.length>0),onTime=window.HubDomain.lastDepositPunctuality(delivered);let perTrainer=trainers.map(t=>{let assignments=aa.filter(a=>a.trainerId===t.id),rate=reliabilityScore(t);return {t,assignments,rate}}).filter(x=>x.assignments.length>0);return `${intro('Monthly <em>AMO.</em>','Activité des formations et suivi qualité par mois.')}<div class="toolbar monthly-toolbar"><div class="group"><label for="report-month">Période</label><input id="report-month" class="field" type="month" value="${esc(month)}" onchange="state.monthlyMonth=this.value;render()"><button class="primary tiny" onclick="exportMonthlyChart()">Télécharger le rapport animé</button><button class="secondary tiny" onclick="exportMonthlyTable()">Télécharger le tableau</button><button class="secondary tiny" onclick="exportMonthly()">Exporter le CSV</button><button class="secondary tiny" onclick="dashboardGo('documents','completed')">Historique des livrables</button></div></div>${ss.length?'':'<p class="empty" role="status">Aucune session sur cette période. Choisissez un autre mois pour consulter son activité.</p>'}${monthlyOverview(report)}<div class="cards monthly-operations-summary">${metric('Sessions',ss.length,'Dans la période')}${metric('Affectations',aa.length,'Confirmées / réalisées')}${metric('Formateurs mobilisés',perTrainer.length,'Profils distincts')}${metric('Livrables déposés',delivered.length+'/'+d.length,'Sur la période')}${metric('Bonus du mois',report.bonuses.length,report.bonusPoints+' points attribués')}</div>${monthlyBonusPanel(report)}${preparationPanel(report.preparation)}<div class="two-col"><div class="card">${cardTitle('Activité des formateurs','Missions et clients couverts sur la période')}<div class="table-wrap"><table class="tbl monthly-report-table"><thead><tr><th>Formateur</th><th>Missions</th><th>Clients</th><th>NPS indicatif</th></tr></thead><tbody>${perTrainer.map(x=>`<tr><td>${trainerName(x.t)}</td><td>${x.assignments.length}</td><td>${[...new Set(x.assignments.map(a=>clientOf(formOf(sessionById(a.sessionId))).name))].map(esc).join(', ')}</td><td>${(()=>{const n=report.trainersByMission.find(t=>t.id===x.t.id)?.nps;return window.HubComponents.formatKpi(n,10)})()}</td></tr>`).join('')||'<tr><td colspan="4">Aucune affectation dans la période</td></tr>'}</tbody></table></div></div><div class="card">${cardTitle('Ponctualité et fiabilité','Échantillon fictif, ne sert pas à évaluer des personnes réelles')}<div class="line-item"><div class="grow">Livrables déposés avant échéance (données disponibles)</div><strong>${delivered.length?Math.round(onTime/delivered.length*100)+'%':'Non mesurable'}</strong></div><div class="line-item"><div class="grow">Pool Numéro 10 (référentiel fictif)</div><strong>${trainers.filter(t=>t.rating.includes('Numéro 10')).length}</strong></div><div class="line-item"><div class="grow">Cartons rouges</div><strong>${trainers.filter(t=>trainerProfileField(t.id).redCard).length}</strong></div><p class="footnote">Le score de fiabilité avec bonus/malus est une grille proposée, non validée ni appliquée. Les évaluations par mission et causes des retards restent nécessaires pour des résultats fiables.</p></div></div><div class="card" style="margin-top:18px">${cardTitle('Grille proposée de fiabilité','À valider métier avant tout score calculé ou décision')}<div class="table-wrap"><table class="tbl monthly-report-table"><thead><tr><th>Critère</th><th>Poids proposé</th><th>Base de calcul attendue</th></tr></thead><tbody><tr><td>Ponctualité des livrables</td><td>30 %</td><td>Versions déposées avant échéance et responsabilités identifiées</td></tr><tr><td>NPS et satisfaction</td><td>40 %</td><td>Évaluations contextualisées par session</td></tr><tr><td>Retours de mission</td><td>10 %</td><td>Débriefs et incidents vérifiés</td></tr><tr><td>Incidents vérifiés</td><td>20 %</td><td>Justifications, sources et possibilité de rectification</td></tr></tbody></table></div><p class="footnote">Aucun bonus ou malus réel calculé ou appliqué. Les critères peuvent être modifiés après concertation.</p></div>`}
 async function reportLogo(){
   try{
     const response=await fetch('assets/certifia-logo.png');

@@ -376,3 +376,36 @@ test('mobile sheets dismiss using the grip and restore focus', async ({ page }, 
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
+
+test('Monthly lets the AMO change period, open a KPI, inspect a week and switch analyses', async ({ page }) => {
+  await page.goto('/#/interne/reporting');
+  const period = page.getByLabel('Période');
+  await period.fill('2026-11');
+  await page.getByRole('button', { name: 'Mois suivant' }).click();
+  await expect(period).toHaveValue('2026-12');
+  await page.getByRole('button', { name: 'Mois précédent' }).click();
+  await expect(period).toHaveValue('2026-11');
+
+  const kpi = page.locator('[data-monthly-kpi=sessions]');
+  const realised = Number(await kpi.locator('strong').textContent());
+  await kpi.click();
+  await expect(kpi).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#monthly-kpi-detail .monthly-detail-list li')).toHaveCount(realised);
+  await kpi.click();
+  await expect(page.locator('#monthly-kpi-detail')).toHaveCount(0);
+
+  const week = page.locator('.monthly-week:not([disabled])').first();
+  const count = Number(await week.locator('strong').textContent());
+  await week.click();
+  await expect(week).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Sessions de la semaine sélectionnée' }).locator('li')).toHaveCount(count);
+
+  await expect(page.getByRole('tabpanel')).toContainText('NPS et note de formation par client');
+  await page.getByRole('tab', { name: 'Clients' }).press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Formateurs' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Formateurs' })).toBeFocused();
+  await expect(page.getByRole('tabpanel')).toContainText('Activité des formateurs');
+  await page.getByRole('tab', { name: 'Bonus et qualité' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('Ponctualité et suivi qualité');
+  await expect(page.locator('[data-monthly-kpi=punctuality] strong')).not.toContainText('NaN');
+});
