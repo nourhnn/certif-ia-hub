@@ -284,7 +284,9 @@ test('formation support keeps one reference across two assignments for the same 
 test('the common photo deliverable appears in the global list and validates after deposit', async ({ page }) => {
   await page.goto('/#/formateur/trainer-docs');
   await expect(page.locator('html')).toHaveAttribute('data-hub-ready', 'true');
-  await page.getByRole('button', { name: 'Liste globale' }).click();
+  const advanced = page.locator('.delivery-tools');
+  if ((await advanced.getAttribute('open')) === null) await advanced.locator('summary').click();
+  await advanced.getByRole('button', { name: 'Liste globale' }).click();
   const list = page.getByRole('region', { name: 'Liste globale des livrables' });
   const row = list.locator('.mission-documents').filter({ hasText: 'Photos de formation' }).first();
   await row.getByRole('button', { name: 'Déposer' }).click();

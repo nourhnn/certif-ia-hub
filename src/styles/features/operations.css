@@ -212,6 +212,16 @@
 .ops-candidate-nps small { font-size: 11px; }
 .ops-candidate-availability { justify-content: flex-start; margin-top: 8px; }
 .ops-candidate-availability .staffing-availability { margin-top: 0; }
+/* Candidate standing: a quiet left rule carries the state, text stays readable in both themes. */
+.ops-candidate-summary { margin: 4px 0 12px; font-size: 12px; color: var(--muted); }
+.ops-candidate-standing { display: grid; gap: 2px; margin-top: 10px; padding: 2px 0 2px 10px; border-left: 2px solid var(--pd-green, var(--purple)); font-size: 12px; }
+.ops-candidate-standing strong { font-size: 12px; font-weight: 600; }
+.ops-candidate-standing span { color: var(--muted); }
+.ops-candidate-standing[data-standing="to-verify"] { border-left-color: var(--pd-amber, var(--purple)); }
+.ops-candidate-standing:is([data-standing="conflict"],[data-standing="restricted"]) { border-left-color: var(--pd-red, var(--purple)); }
+.ops-candidate-standing:is([data-standing="proposed"],[data-standing="assigned"]) { border-left-color: var(--purple); }
+.ops-candidate-gaps { color: var(--pd-amber, var(--muted)) !important; }
+.staffing-profile-footer button[disabled] { cursor: not-allowed; opacity: .72; }
 .ops-staffing :is(.ops-tabs button,.ops-profile-link,.staffing-profile-footer .primary) {
   transition: transform 140ms ease-out;
 }

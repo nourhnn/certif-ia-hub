@@ -25,12 +25,21 @@ export function depositStatus(type: string, requiresReview?: boolean): 'Validé'
   return requiresReview === false || (type === 'PHOTOS' && requiresReview !== true) ? 'Validé' : 'Déposé';
 }
 
+/**
+ * Validated with Nour (10 Dec 2026): for a formation with several sessions, audit, cadrage, programme
+ * and support are expected once per formation (the support once per trainer); a bilan is expected per session.
+ */
 export const standardDeliverables = {
   AUDIT: { title: 'Audit client', scope: 'formation' },
   CADRAGE: { title: 'Compte rendu de cadrage', scope: 'formation' },
   PROGRAMME: { title: 'Programme de formation', scope: 'formation' },
-  SUPPORT: { title: 'Support pédagogique', scope: 'assignment' },
+  SUPPORT: { title: 'Support pédagogique', scope: 'formation' },
   PHOTOS: { title: 'Photos de formation', scope: 'session' },
   RETOUR: { title: 'Retour formateur', scope: 'assignment' },
-  BILANS: { title: 'Bilan de formation', scope: 'formation' },
+  BILANS: { title: 'Bilan de formation', scope: 'session' },
 } as const;
+
+/** A programme is conform as a PDF or as a Google Doc kept in Drive. */
+export function programmeFormatAccepted(version: { filename?: string; mimeType?: string } | undefined): boolean {
+  return /\.pdf$/i.test(version?.filename ?? '') || version?.mimeType === 'application/pdf' || version?.mimeType === 'application/vnd.google-apps.document';
+}

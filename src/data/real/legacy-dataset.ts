@@ -1,0 +1,141 @@
+import type { RealSnapshot } from './snapshot';
+import { realDataPrefix } from '../../features/auth/session-store';
+
+/**
+ * Adapts the real snapshot to the dataset shape the classic scripts read from `window.HubDemoData`.
+ * Rule: nothing is invented. Unknown values stay null/empty and the UI shows « Non renseigné ».
+ * No fictitious mission, rating, history or reliability weight is carried over from the demo.
+ */
+const palette: readonly [string, string][] = [['#e8defd', '#6233a9'], ['#ffebe2', '#ad5831'], ['#e0f2ec', '#167e69'], ['#e8edf9', '#4268ac'], ['#ffe9ef', '#b24c76'], ['#f0eee0', '#8a7b30']];
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?';
+}
+
+const industries: Record<string, string> = {
+  ACCOUNTING: 'Comptabilité', MANAGEMENT_CONSULTING: 'Conseil en management', LEGAL_SERVICES: 'Services juridiques', LAW_PRACTICE: 'Cabinet d’avocats',
+  FINANCIAL_SERVICES: 'Services financiers', BANKING: 'Banque', INSURANCE: 'Assurance', REAL_ESTATE: 'Immobilier', CONSTRUCTION: 'Construction',
+  HOSPITAL_HEALTH_CARE: 'Santé', MEDICAL_PRACTICE: 'Pratique médicale', PHARMACEUTICALS: 'Pharmacie', EDUCATION_MANAGEMENT: 'Éducation',
+  PROFESSIONAL_TRAINING_COACHING: 'Formation professionnelle', E_LEARNING: 'E-learning', INFORMATION_TECHNOLOGY_AND_SERVICES: 'Informatique et services',
+  COMPUTER_SOFTWARE: 'Édition de logiciels', MARKETING_AND_ADVERTISING: 'Marketing et publicité', HUMAN_RESOURCES: 'Ressources humaines',
+  STAFFING_AND_RECRUITING: 'Recrutement', RETAIL: 'Commerce de détail', WHOLESALE: 'Commerce de gros', LOGISTICS_AND_SUPPLY_CHAIN: 'Logistique',
+  TRANSPORTATION_TRUCKING_RAILROAD: 'Transport', AUTOMOTIVE: 'Automobile', HOSPITALITY: 'Hôtellerie', RESTAURANTS: 'Restauration',
+  FOOD_BEVERAGES: 'Agroalimentaire', NONPROFIT_ORGANIZATION_MANAGEMENT: 'Associatif', GOVERNMENT_ADMINISTRATION: 'Administration publique',
+  ARCHITECTURE_PLANNING: 'Architecture', CIVIL_ENGINEERING: 'Ingénierie civile', MECHANICAL_OR_INDUSTRIAL_ENGINEERING: 'Ingénierie industrielle',
+  TELECOMMUNICATIONS: 'Télécommunications', UTILITIES: 'Services publics (énergie, eau)', RENEWABLES_ENVIRONMENT: 'Énergies renouvelables',
+};
+/** HubSpot industry code → French label; an unknown code is shown readable, never hidden. */
+/** City after a French postal code ("13 Rue d'Helios, 31240 L'Union" → "L'Union"); unknown otherwise. */
+export function cityOf(address: string | null): string | null {
+  const match = /\b\d{5}\s+([^,\d][^,]*)$/.exec(address?.trim() ?? '');
+  return match?.[1]?.trim() || null;
+}
+
+export function industryLabel(code: string | null): string {
+  if (!code) return '';
+  return industries[code] ?? code.toLowerCase().split('_').join(' ').replace(/^./, letter => letter.toUpperCase());
+}
+function companyTypeLabel(code: string | null): string {
+  const types: Record<string, string> = { PROSPECT: 'Prospect', PARTNER: 'Partenaire', RESELLER: 'Revendeur', VENDOR: 'Fournisseur', OTHER: 'Autre' };
+  return code ? types[code] ?? code : '';
+}
+
+export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
+  const trainers = snapshot.trainers.map(profile => {
+    const [color, accent] = palette[profile.id % palette.length] ?? ['#e8defd', '#6233a9'];
+    return {
+      id: profile.id,
+      name: profile.name,
+      initials: initials(profile.name),
+      city: profile.city ?? '',
+      skills: [...profile.skills],
+      rating: '',
+      rate: null as number | null,
+      available: 'unknown' as const,
+      color,
+      accent,
+      email: '',
+      history: [] as string[],
+      verified: [] as string[],
+    };
+  });
+  const trainerDetails = Object.fromEntries(snapshot.trainers.map(profile => [profile.id, {
+    linkedin: '', domain: '', experience: [], knowledge: [...profile.skills], strengths: [], improvements: [],
+    nps: null, activity: profile.activity, llm: [...profile.models], redCard: false,
+  }]));
+  // The agenda gives the address; the deal gives participants per session and the full address with the city.
+  const seedSessions = snapshot.sessions.map(session => {
+    const formation = snapshot.formations.find(item => item.id === session.formationId);
+    return {
+      ...session, start: session.start ?? '', end: session.end ?? '',
+      address: session.address ?? formation?.location ?? null,
+      city: session.city ?? cityOf(session.address) ?? cityOf(formation?.location ?? null) ?? '',
+      people: session.people ?? formation?.participants ?? null,
+      topic: session.topic ?? formation?.title ?? null,
+    };
+  });
+  const statusLabel = { pending: 'En attente de raccordement', ok: 'Synchronisé', stale: 'Données à rafraîchir', error: 'Erreur de synchronisation' } as const;
+  const sourceNames = { hubspot: 'HubSpot', notion: 'Notion', drive: 'Google Drive', 'google-calendar': 'Google Agenda', typeform: 'Typeform' } as const;
+  return {
+    // Per-user key under the purged prefix: never shared with the demo key or another account.
+    DEMO_KEY: `${realDataPrefix}-${userKey}`,
+    trainers,
+    clients: snapshot.clients.map(client => ({ ...client })),
+    formations: snapshot.formations.map(formation => ({ id: formation.id, clientId: formation.clientId, title: formation.title, status: formation.status, owner: 'AMO', sessionIds: [...formation.sessionIds] })),
+    seedSessions,
+    initialData: {
+      sessions: seedSessions,
+      proposals: [...snapshot.proposals],
+      // Scoping outcomes recorded on the server; everything else about a call is still in-memory during the beta.
+      scoping: { calls: Object.fromEntries((snapshot.scopingCalls ?? []).map(call => ['F' + call.formationId, {
+        id: 'F' + call.formationId, formationId: call.formationId, status: 'done', completedOn: call.doneOn, outsideHub: call.outsideHub,
+        duration: 30, proposals: [], date: call.doneOn, start: '', end: '', meet: '', notes: '', history: [], checklist: {}, trainerResponse: 'unknown', clientResponse: 'unknown',
+      }])) },
+      assignments: snapshot.assignments.map(assignment => ({ ...assignment })),
+      deliverables: [
+        // Trainer deliverables: versions point to the private bucket through `remote:` keys.
+        ...snapshot.deliverables.map(item => ({
+          id: item.id, formationId: item.formationId, sessionId: item.sessionId, trainerId: item.trainerId, type: item.kind,
+          owner: 'formateur', status: item.status, title: item.title, dueDate: item.dueDate,
+          versions: item.versions.map(version => ({ id: version.id, number: version.number, filename: version.filename, mimeType: version.mimeType, status: version.status, at: version.submittedAt, comment: version.comment ?? undefined, note: version.note ?? undefined, fileKey: 'remote:' + version.id, uploader: 'formateur' })),
+        })),
+        // Drive documents shown in mission folders once a session exists; downloads go through the authorized route.
+        ...snapshot.documents.flatMap(document => {
+          const sessionId = document.sessionId ?? snapshot.sessions.find(session => session.formationId === document.formationId)?.id;
+          if (sessionId === undefined) return [];
+          return [{ id: document.id, formationId: document.formationId, sessionId, type: document.kind, owner: 'interne', status: 'Validé', title: document.title, dueDate: null, sharedWithTrainer: document.trainerVisible, versions: [{ number: 1, filename: document.title, mimeType: document.mimeType, status: 'Validé', at: document.modifiedAt ?? undefined, fileKey: 'drive:' + document.id, uploader: 'amo' }] }];
+        }),
+      ],
+      availability: [...snapshot.availability],
+      activity: [],
+      sync: (Object.keys(sourceNames) as (keyof typeof sourceNames)[]).map(source => ({
+        name: sourceNames[source],
+        status: statusLabel[snapshot.sources[source].state],
+        lastSuccessAt: snapshot.sources[source].lastSuccessAt,
+      })),
+    },
+    trainerDetails,
+    // Only what the sources provide; empty strings render as « Non renseigné ».
+    clientDetails: Object.fromEntries(snapshot.clients.map(client => {
+      const formation = snapshot.formations.find(item => item.clientId === client.id);
+      const contacts = (snapshot.contacts ?? []).filter(contact => contact.clientId === client.id).map(contact => ({ ...contact }));
+      // Header shortcuts call or write to the deal contact first, then to the first reachable interlocutor.
+      const primary = contacts.find(contact => contact.dealContact) ?? contacts[0];
+      const phone = (primary?.phone ? primary : contacts.find(contact => contact.phone))?.phone ?? '';
+      const email = (primary?.email ? primary : contacts.find(contact => contact.email))?.email ?? '';
+      const profile = (snapshot.clientProfiles ?? []).find(item => item.clientId === client.id);
+      return [client.id, {
+        industry: industryLabel(profile?.industry ?? null), employees: profile?.employeesCompany ?? null, employeesDeclared: profile?.employeesDeclared ?? null,
+        domain: profile?.domain ?? '', website: profile?.website ?? '', linkedin: profile?.linkedin ?? '', type: companyTypeLabel(profile?.companyType ?? null),
+        foundedYear: profile?.foundedYear ?? null, description: profile?.description ?? '',
+        address: profile?.address ?? '', postalCode: profile?.postalCode ?? '', city: profile?.city ?? '', region: profile?.region ?? '', country: profile?.country ?? '',
+        owner: profile?.owner ?? '', lastActivityAt: profile?.lastActivityAt ?? null, lastContactedAt: profile?.lastContactedAt ?? null, hubspotUrl: profile?.hubspotUrl ?? '',
+        trainingAddress: formation?.location ?? '', contact: primary?.name ?? '', phone, email, contacts, hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '',
+      }];
+    })),
+    realDocuments: snapshot.documents.map(document => ({ ...document })),
+    missionRatings: {},
+    proposedReliabilityWeights: null,
+    historyScenarios: [],
+    feedbackDemoSources: {},
+  };
+}

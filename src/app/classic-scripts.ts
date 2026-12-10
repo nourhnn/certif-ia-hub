@@ -24,4 +24,6 @@ export const classicScripts = [
   'src/features/reporting/kpi.classic.js',
   'src/features/scoping/scoping-calls.classic.js',
   'src/legacy/mobile-v3.js',
+  'src/features/deliverables/real.classic.js',
+  'src/legacy/real-mode.classic.js',
 ];

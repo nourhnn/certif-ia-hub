@@ -598,8 +598,22 @@ function staffingBlock(session, trainer, allowedAssignment) {
     return 'Ce formateur est déjà affecté ou en cours de revalidation.';
   }
   if (!trainer) return 'Le profil du formateur est indisponible.';
+  const restriction = staffingRestriction(trainer);
+  if (restriction) return restriction;
   return calendarConflict(session, trainer.id, { sessionId: session.id, allowAvailable: true }) ||
     (!staffingAvailable(trainer, session) ? 'Disponibilité complète non vérifiée sur ce créneau.' : '');
+}
+
+function staffingRestriction(trainer) {
+  return trainer?.rating?.includes('À ne pas staffer') ? 'Statut interne « À ne pas staffer » : proposition impossible sans revue AMO du statut.' : '';
+}
+
+function staffingCandidateAssessment(session, trainer) {
+  const restriction = staffingRestriction(trainer);
+  const assigned = db.assignments.some(a => a.sessionId === session.id && a.trainerId === trainer.id && ['Confirmée', 'À revalider'].includes(a.status));
+  const conflict = calendarConflict(session, trainer.id, { sessionId: session.id, allowAvailable: true });
+  const availabilityCovered = !restriction && staffingAvailable(trainer, session);
+  return window.HubDomain.assessCandidate({ assigned, activeProposal: activeProposal(session.id, trainer.id), conflict, restriction, availabilityCovered });
 }
 
 function findStaffProposal(id, status) {
@@ -768,7 +782,10 @@ function operationsStaffingPage() {
   const selected = open.find(s => s.id === state.selectedSession) || open[0];
   const tabs = [['todo','À staffer',open.length],['proposals','Propositions en cours',pending.length],['confirmed','Confirmées',assignments.filter(a=>a.status==='Confirmée').length]];
   const replacement=state.staffTab==='todo'&&selected&&db.assignments.some(a=>a.sessionId===selected.id&&a.status==='Remplacée')?replacementRecommendation(selected):null;
-  let content = '<p class="empty">Toutes les sessions ont une équipe complète.</p>';
+  // With real data, an empty list can mean "nothing imported yet": never claim the team is complete.
+  let content = window.HubRuntime.mode==='real'&&!db.sessions.length
+    ? '<p class="empty">Aucune session importée pour le moment. Les sessions arrivent de l’agenda Certif-ia.</p>'
+    : '<p class="empty">Toutes les sessions ont une équipe complète.</p>';
   if (state.staffTab === 'proposals') {
     const target = archived.some(p=>p.id===state.staffNoticeProposal);
     content = `<section class="ops-stack" data-ops-results aria-label="Propositions actives">${pending.map(staffProposalCard).join('')||'<p class="empty">Aucune proposition active.</p>'}</section>
@@ -786,16 +803,23 @@ function operationsStaffingPage() {
     }).join('')||'<p class="empty">Aucune affectation confirmée.</p>'}</section>`;
   } else if (selected) {
     state.selectedSession = selected.id;
-    const candidates = trainers.map(t => trainerById(t.id)).filter(t => !staffingBlock(selected,t) && !activeProposal(selected.id,t.id))
-      .map(t => ({t, score:compatDetails(t,selected), experience:candidateExperience(t,selected), nps:trainerNpsValue(t.id)}))
+    // Every trainer of the directory stays a candidate; the assessment explains what blocks a proposal.
+    const candidates = trainers.map(t => trainerById(t.id)).filter(Boolean)
+      .map(t => ({t, assessment:staffingCandidateAssessment(selected,t), score:compatDetails(t,selected), experience:candidateExperience(t,selected), nps:trainerNpsValue(t.id)}))
       .sort((a,b) => {
-        if (state.staffCandidates === 'rate' && a.t.rate!==b.t.rate) return a.t.rate-b.t.rate;
+        const standing=window.HubDomain.candidateStandingOrder.indexOf(a.assessment.standing)-window.HubDomain.candidateStandingOrder.indexOf(b.assessment.standing);
+        if (standing) return standing;
+        if (state.staffCandidates === 'rate') {
+          const difference=(Number.isFinite(a.t.rate)?a.t.rate:Infinity)-(Number.isFinite(b.t.rate)?b.t.rate:Infinity);
+          if(difference)return difference;
+        }
         if (state.staffCandidates === 'nps') {
           const difference=(b.nps ?? -Infinity)-(a.nps ?? -Infinity);
           if(difference)return difference;
         }
         return (b.score.total??-1)-(a.score.total??-1) || Number(b.experience.verified)-Number(a.experience.verified) || b.experience.sameClient-a.experience.sameClient;
       });
+    const counts = window.HubDomain.standingCounts(candidates);
     const ratings = [...new Set(candidates.map(({t})=>t.rating).filter(Boolean))];
     const rating = ratings.includes(state.staffRating)?state.staffRating:'';
     const shown = candidates.filter(({t})=>(!state.staffLocal||t.city===selected.city)&&(!rating||t.rating===rating));
@@ -826,10 +850,11 @@ function operationsStaffingPage() {
             </div>
           </details>
         </div>
-        <div data-ops-results>${shown.map(({t,score,experience,nps})=>staffingCandidateCard(t,selected,score,experience,nps)).join('')||`<p class="empty">${candidates.length?'Aucun profil ne correspond aux filtres sélectionnés.':'Aucun candidat disponible pour ce créneau.'}</p>`}</div>
+        <p class="ops-candidate-summary" data-candidate-summary>${candidates.length} formateur(s) du référentiel · ${window.HubDomain.candidateStandingOrder.filter(key=>counts[key]).map(key=>`<span data-standing="${key}">${counts[key]} ${esc(window.HubDomain.candidateStandingLabel(key).toLowerCase())}</span>`).join(' · ')}${shown.length<candidates.length?` · ${candidates.length-shown.length} masqué(s) par les filtres`:''}</p>
+        <div data-ops-results>${shown.map(({t,score,experience,nps,assessment})=>staffingCandidateCard(t,selected,score,experience,nps,assessment)).join('')||`<p class="empty">${candidates.length?'Aucun profil ne correspond aux filtres sélectionnés.':'Aucun formateur dans le référentiel.'}</p>`}</div>
       </section></div>`;
   }
-  return `<section class="ops-staffing">${intro('Staffing <em>assisté.</em>','Sélection des candidats, propositions et affectations de démonstration.')}
+  return `<section class="ops-staffing">${intro('Staffing <em>assisté.</em>',window.HubRuntime.mode==='real'?'Sélection des candidats, propositions et affectations. Validation humaine avant tout envoi.':'Sélection des candidats, propositions et affectations de démonstration.')}
     <div class="ops-tabs" role="group" aria-label="Étape du staffing">${tabs.map(([key,label,count])=>`<button aria-pressed="${state.staffTab===key}" id="ops-stage-${key}" onclick="state.staffNoticeProposal=null;changeStaffComparison('staffTab','${key}',this.id)">${label}<small>${count}</small></button>`).join('')}</div>
     ${replacement?`<div class="info"><strong>Remplacement recommandé · ${trainerName(replacement)}</strong><button class="secondary tiny" onclick="prepareReplacement(${replacement.id},${selected.id})">Préparer une nouvelle proposition</button></div>`:''}${content}</section>`;
 }

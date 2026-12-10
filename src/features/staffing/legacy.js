@@ -259,7 +259,8 @@ function declareWhatsAppSent(){
   flash('Déclaration enregistrée.');
 }
 
-function staffingCandidateCard(t,s,score=compatDetails(t,s),experience=candidateExperience(t,s),nps=trainerNpsValue(t.id)){
+function staffingCandidateCard(t,s,score=compatDetails(t,s),experience=candidateExperience(t,s),nps=trainerNpsValue(t.id),assessment=staffingCandidateAssessment(s,t)){
+ const gaps=window.HubDomain.candidateDataGaps({skills:[...(t.skills||[]),...(t.verified||[])],city:t.city,rate:t.rate});
  const preferences=window.trainerAvailabilityPreferences?.(t.id);
  const reasons=new Set([...score.reasons,mobilitySummary(t,s)]);
  const capacity=preferences?.monthlyTarget;
@@ -268,11 +269,13 @@ function staffingCandidateCard(t,s,score=compatDetails(t,s),experience=candidate
  const scoreLabel=score.total===null?'Non calculée':score.total+' %';
  if(experience.verified)reasons.add('Expertise vérifiée');
  if(experience.sameClient)reasons.add('Est déjà intervenu chez ce client');
- return `<article class="staffing-profile"><header class="staffing-profile-head">${trainerAvatar(t,42)}<div class="grow"><button type="button" class="staffing-profile-name ops-profile-link" onclick="state.trainerDetailTab='overview';openTrainer(${t.id})">${esc(t.name)} ${mobileIcon('chevron',14)}</button><div class="staffing-location">${mobileIcon('pin',13)} ${esc(t.city)}</div></div><div class="staffing-rate"><strong>${Number.isFinite(t.rate)?esc(money(t.rate)):'Non renseigné'}</strong><span>TTC / jour</span></div>${trainerReviewButtons(t)}</header>
+ const standing=`<div class="ops-candidate-standing" data-standing="${esc(assessment.standing)}"><strong>${esc(assessment.label)}</strong><span>${esc(assessment.detail)}</span>${gaps.length?`<span class="ops-candidate-gaps">Données à compléter dans le référentiel : ${esc(gaps.join(', '))}</span>`:''}</div>`;
+ const action=assessment.canPrepare?`<button class="primary tiny" onclick="prepareProposal(${t.id})">Préparer une proposition ${mobileIcon('chevron',14)}</button>`:`<button class="secondary tiny" disabled aria-disabled="true" title="${esc(assessment.detail)}">${esc(assessment.standing==='to-verify'?'Confirmer la disponibilité':assessment.label)}</button>`;
+ return `<article class="staffing-profile" data-standing="${esc(assessment.standing)}"><header class="staffing-profile-head">${trainerAvatar(t,42)}<div class="grow"><button type="button" class="staffing-profile-name ops-profile-link" onclick="state.trainerDetailTab='overview';openTrainer(${t.id})">${esc(t.name)} ${mobileIcon('chevron',14)}</button><div class="staffing-location">${mobileIcon('pin',13)} ${esc(t.city||'Ville non renseignée')}</div></div><div class="staffing-rate"><strong>${Number.isFinite(t.rate)?esc(money(t.rate)):'Non renseigné'}</strong><span>TTC / jour</span></div>${trainerReviewButtons(t)}</header>${standing}
  <div class="ops-candidate-facts">${trainerRatingBadge(t.rating)}<span class="ops-candidate-nps"><small>NPS indicatif</small><strong>${Number.isFinite(nps)?trainerNps(t.id,nps):'Non renseigné'}</strong></span></div>
  <div class="ops-candidate-availability"><span class="staffing-availability">${mobileIcon('check',14)} ${esc(score.check?.label||'Disponibilité non vérifiée')}</span><button class="ghost tiny" aria-label="Vérifier le planning de ${esc(t.name)}" onclick="openTrainerPlanning(${t.id})">Vérifier le planning</button></div>
  <div class="staffing-criteria">${[...reasons].map(r=>`<span>${esc(r)}</span>`).join('')}</div>
- <div class="ops-candidate-context">${reliabilityBadge(t)} · ${experience.finished} mission(s) terminée(s) recensée(s) · Objectif mensuel : ${capacity??'non renseigné'}<br>Satisfaction : ${trainerSatisfaction(t.id)}</div><footer class="staffing-profile-footer"><button class="staffing-match" onclick="openModal('matching',${t.id})" aria-label="Détail de compatibilité de ${esc(t.name)} : ${scoreLabel}"><span>Compatibilité indicative</span><strong>${scoreLabel}</strong><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button><button class="primary tiny" onclick="prepareProposal(${t.id})">Préparer une proposition ${mobileIcon('chevron',14)}</button></footer></article>`;
+ <div class="ops-candidate-context">${reliabilityBadge(t)} · ${experience.finished} mission(s) terminée(s) recensée(s) · Objectif mensuel : ${capacity??'non renseigné'}<br>Satisfaction : ${trainerSatisfaction(t.id)}</div><footer class="staffing-profile-footer"><button class="staffing-match" onclick="openModal('matching',${t.id})" aria-label="Détail de compatibilité de ${esc(t.name)} : ${scoreLabel}"><span>Compatibilité indicative</span><strong>${scoreLabel}</strong><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button>${action}</footer></article>`;
 }
 
 function matchingDetailsModal(id){

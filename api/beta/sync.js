@@ -1,0 +1,59 @@
+const { resolveCaller, prepareResponse } = require('../../server/beta-session.cjs');
+const { googleAccessToken } = require('../../server/google-auth.cjs');
+const { adminClient, journal } = require('../../server/import/supabase-admin.cjs');
+const { importDeals, normalizeLabel } = require('../../server/import/hubspot.cjs');
+const { importFormationDocuments } = require('../../server/import/drive.cjs');
+const { importTrainerProfiles } = require('../../server/import/notion.cjs');
+const { importFormationSessions } = require('../../server/import/calendar.cjs');
+
+/**
+ * AMO-triggered imports and AMO-validated links. Every run is journaled. Responses carry counts and
+ * unresolved items only, never source content.
+ *   { action: 'import-hubspot', dealIds: [...] }
+ *   { action: 'import-drive', formationId }
+ *   { action: 'import-notion' }
+ *   { action: 'import-calendar', formationId, eventIds? }
+ *   { action: 'link-trainer-alias', kind: 'hubspot_name' | 'email', value, trainerId }
+ *   { action: 'link-drive-folder', formationId, folderId }
+ */
+module.exports = async function handler(request, response) {
+  if (!prepareResponse(request, response, 'POST')) return;
+  const caller = await resolveCaller(request);
+  if (!caller.ok) return response.status(caller.status).json({ error: caller.error });
+  if (caller.role !== 'amo') return response.status(403).json({ error: 'Réservé aux AMO.' });
+  const body = typeof request.body === 'object' && request.body ? request.body : {};
+  let db;
+  try { db = adminClient(); } catch { return response.status(503).json({ error: 'Import indisponible.' }); }
+  try {
+    switch (body.action) {
+      case 'import-hubspot':
+        return response.status(200).json(await journal(db, 'hubspot', { dealIds: body.dealIds }, caller.userId,
+          () => importDeals({ dealIds: body.dealIds, db, token: process.env.HUB_HUBSPOT_TOKEN })));
+      case 'import-drive':
+        return response.status(200).json(await journal(db, 'drive', { formationId: body.formationId }, caller.userId,
+          async () => importFormationDocuments({ formationId: body.formationId, db, accessToken: await googleAccessToken(request) })));
+      case 'import-calendar':
+        return response.status(200).json(await journal(db, 'google-calendar', { formationId: body.formationId }, caller.userId,
+          async () => importFormationSessions({ formationId: body.formationId, eventIds: body.eventIds, db, accessToken: await googleAccessToken(request) })));
+      case 'import-notion':
+        return response.status(200).json(await journal(db, 'notion', { dataSource: 'Formateurs du Hub' }, caller.userId,
+          () => importTrainerProfiles({ db, token: process.env.HUB_BETA_NOTION_TOKEN })));
+      case 'link-trainer-alias': {
+        if (!['hubspot_name', 'email'].includes(body.kind) || typeof body.value !== 'string' || !Number.isSafeInteger(body.trainerId)) return response.status(422).json({ error: 'Lien invalide.' });
+        const value = body.kind === 'email' ? body.value.trim().toLowerCase() : normalizeLabel(body.value);
+        if (!value || value.length > 200) return response.status(422).json({ error: 'Lien invalide.' });
+        await db.upsert('hub_trainer_aliases', [{ kind: body.kind, value, trainer_id: body.trainerId, confirmed_by: caller.userId, confirmed_at: new Date().toISOString() }], 'kind,value');
+        return response.status(200).json({ linked: true });
+      }
+      case 'link-drive-folder': {
+        if (!/^hs-deal-\d+$/.test(String(body.formationId)) || !/^[A-Za-z0-9_-]{10,}$/.test(String(body.folderId))) return response.status(422).json({ error: 'Lien invalide.' });
+        await db.update('hub_formations', `id=eq.${body.formationId}`, { drive_folder_id: body.folderId });
+        return response.status(200).json({ linked: true });
+      }
+      default:
+        return response.status(422).json({ error: 'Action inconnue.' });
+    }
+  } catch (error) {
+    return response.status(503).json({ error: 'Import indisponible.', code: error?.code ?? null, detail: error?.detail ?? null });
+  }
+};

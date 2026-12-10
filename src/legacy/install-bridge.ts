@@ -39,12 +39,37 @@ import * as trainerMetrics from '../domain/trainer-metrics';
 import * as sessions from '../domain/sessions';
 import * as staffing from '../domain/staffing';
 import * as documents from '../domain/documents';
+import { applyRealWording, rewriteRealWording } from '../core/real-wording';
+import type { buildLegacyDataset } from '../data/real/legacy-dataset';
+import type { RealSnapshot } from '../data/real/snapshot';
+
+export interface RealRuntime {
+  mode: 'real';
+  identity: { role: 'amo' } | { role: 'formateur'; trainerId: number };
+  dataset: ReturnType<typeof buildLegacyDataset>;
+  sources: RealSnapshot['sources'];
+  generatedAt: string;
+  signOut: () => Promise<void>;
+}
+
+/** Real mode keeps business data in memory only: nothing real is written to browser storage. */
+const memoryStorage = Object.freeze({
+  ...storage,
+  loadData: <T>(_store: unknown, _key: string, initial: T): T => storage.clone(initial),
+  // Real data is never written to the browser; tell the page an action was not persisted.
+  saveData: (): void => { globalThis.dispatchEvent?.(new Event('hub-unsaved')); },
+  persistStrict: (): void => { throw new Error('Real data is not stored in the browser.'); },
+});
 
 /** Publish the TypeScript APIs still consumed by classic scripts and inline actions. */
-export function installClassicBridge(target: Window): void {
+export function installClassicBridge(target: Window, runtime?: RealRuntime): void {
+  if (runtime) navigation.lockIdentity(runtime.identity);
   const namespaces = {
-    HubDemoData: demo,
-    HubStorage: storage,
+    HubDemoData: runtime ? Object.freeze(runtime.dataset) : demo,
+    HubStorage: runtime ? memoryStorage : storage,
+    HubRuntime: Object.freeze(runtime
+      ? { mode: 'real' as const, identity: Object.freeze({ ...runtime.identity }), sources: runtime.sources, generatedAt: runtime.generatedAt, signOut: runtime.signOut }
+      : { mode: 'demo' as const }),
     HubQueries: queries,
     HubCore: Object.freeze({
       ...core,
@@ -57,6 +82,8 @@ export function installClassicBridge(target: Window): void {
       staffDecisionKinds,
       createThemeSettings,
       renderPreservingSearchSelection,
+      applyRealWording,
+      rewriteRealWording,
     }),
     HubMigrations: migrations,
     HubComponents: Object.freeze({

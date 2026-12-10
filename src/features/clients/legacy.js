@@ -56,6 +56,8 @@ function clientFicheTabs(c){
   const count=(db.clientFicheNotes?.[c.id]||[]).length;
   return [['formations','Formations'],['contacts','Interlocuteurs'],['documents','Documents'],['notes',count?`Notes (${count})`:'Notes'],['company','Entreprise']];
 }
+/** +33616830706 → +33 6 16 83 07 06; other formats are shown as written. */
+function readablePhone(value){const digits=String(value||'').replace(/[^+0-9]/g,'');const french=digits.match(/^(?:\+33|0033|0)([1-9])(\d{2})(\d{2})(\d{2})(\d{2})$/);return french?`+33 ${french.slice(1).join(' ')}`:String(value||'');}
 function clientFicheData(c){
   const formationsForClient=formations.filter(formation=>formation.clientId===c.id);
   const ids=new Set(formationsForClient.map(formation=>formation.id));
@@ -65,14 +67,26 @@ function clientFicheData(c){
 }
 function clientFicheSection(c,tab){
   const details=clientDetails[c.id]||{};
-  const {ids,sessions}=clientFicheData(c);
+  const {ids,sessions,formations:clientFormations}=clientFicheData(c);
+  if(tab==='contacts'&&Array.isArray(details.contacts)){
+    // Real interlocutors (AMO): name, role and direct links; missing coordinates stay explicit.
+    return `<h2 class="reference-fiche-sr">Interlocuteurs</h2>${details.contacts.length?`<div class="reference-fiche-group">${details.contacts.map(person=>`<div class="reference-fiche-row reference-contact-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow"><strong>${esc(person.name)}</strong><small>${esc([person.role,person.dealContact?'Contact de la transaction':''].filter(Boolean).join(' · ')||'Fonction non renseignée')}</small><div class="reference-contact-links">${safeContact(person.email,'email')}${person.phone?`<a class="text-link" href="tel:${esc(String(person.phone).replace(/[^+0-9]/g,''))}">${esc(readablePhone(person.phone))}</a>`:safeContact('', 'phone')}</div></div></div>`).join('')}</div>`:'<p class="empty">Aucun interlocuteur associé dans HubSpot.</p>'}`;
+  }
   if(tab==='contacts'){
     return `<h2 class="reference-fiche-sr">Interlocuteurs</h2><div class="reference-fiche-group"><div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow">${esc(details.contact||'Aucun interlocuteur renseigné.')}</div></div></div>`;
+  }
+  if(tab==='documents'&&window.HubRuntime.mode==='real'){
+    // Real Drive documents: metadata only in the page, file served by an authorized route on demand.
+    const kinds={AUDIT:'Audit',CADRAGE:'Cadrage',PROGRAMME:'Programme',SUPPORT:'Support',BILANS:'Bilan',AUTRE:'Document'};
+    const docs=(window.HubDemoData.realDocuments||[]).filter(doc=>ids.has(doc.formationId));
+    return `<h2 class="reference-fiche-sr">Documents</h2>${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<div class="reference-document-row"><button type="button" class="reference-fiche-row" onclick="hubDownloadDocument('${esc(doc.id)}',this)"><span class="reference-fiche-ico">${mobileIcon('docs',16)}</span><span class="grow"><strong>${esc(doc.title)}</strong><small>${esc([kinds[doc.kind]||'Document',doc.modifiedAt?'Modifié le '+fmtDate(doc.modifiedAt.slice(0,10)):'',doc.trainerVisible?'Partagé avec le formateur':'Réservé AMO'].filter(Boolean).join(' · '))}</small></span><span class="reference-download-label">Télécharger</span></button><button type="button" class="ghost tiny reference-share-toggle" onclick="hubShareDocument('${esc(doc.id)}',${doc.trainerVisible?'false':'true'})">${doc.trainerVisible?'Retirer le partage':'Partager au formateur'}</button></div>`).join('')}</div>`:'<p class="empty">Aucun document importé depuis Drive pour ce client.</p>'}`;
   }
   if(tab==='documents'){
     const docs=db.deliverables.filter(doc=>ids.has(doc.formationId)&&doc.versions?.length);
     return `<h2 class="reference-fiche-sr">Documents</h2>${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<button class="reference-fiche-row" onclick="openModal('document-preview','${esc(doc.id)}')"><span class="reference-fiche-ico">${mobileIcon('docs',15)}</span><span class="grow"><strong>${esc(doc.versions.at(-1).filename||doc.title)}</strong><small>${esc(doc.title)}</small></span>${badge(doc.status)}</button>`).join('')}</div>`:'<p class="empty">Aucun document.</p>'}`;
   }
+  if(tab==='company'&&window.HubRuntime.mode==='real')return clientRealCompany(details);
+  if(tab==='notes'&&window.HubRuntime.mode==='real')return clientRealNotes(c);
   if(tab==='company')return `<h2 class="reference-fiche-label">Informations sur l’entreprise</h2>${clientCompanyFacts(details)}`;
   if(tab==='notes'){
     const notes=db.clientFicheNotes?.[c.id]||[];
@@ -88,7 +102,45 @@ function clientFicheSection(c,tab){
   const today=parisToday();
   const next=sessions.filter(session=>session.date>=today&&session.status!=='Réalisée');
   const past=sessions.filter(session=>!next.includes(session)).reverse();
-  return `<h2 class="reference-fiche-sr">Formations</h2>${clientSessionGroup('À venir',next,'upcoming')}${clientSessionGroup('Passées',past,'past')}${sessions.length?'':'<p class="empty">Ce client n’a pas encore de formation.</p>'}`;
+  // A formation known in the CRM but not yet scheduled stays visible, with its own status.
+  const unscheduled=clientFormations.filter(formation=>!(formation.sessionIds||[]).length&&!db.sessions.some(session=>session.formationId===formation.id));
+  const pending=unscheduled.length?`<div class="reference-fiche-group" aria-label="Formations sans session">${unscheduled.map(formation=>`<button type="button" class="reference-fiche-row" onclick="openFormation('${esc(formation.id)}')"><span class="grow"><strong>${esc(formation.title)}</strong><small>${esc(formation.status||'Sessions non planifiées')}</small></span>${mobileIcon('chevron',16)}</button>`).join('')}</div>`:'';
+  return `<h2 class="reference-fiche-sr">Formations</h2>${clientSessionGroup('À venir',next,'upcoming')}${clientSessionGroup('Passées',past,'past')}${pending}${sessions.length||unscheduled.length?'':'<p class="empty">Ce client n’a pas encore de formation.</p>'}`;
+}
+/** Real client sheet, AMO only: HubSpot company profile and follow-up; a missing value stays explicit. */
+function clientRealCompany(d){
+  const row=(label,value)=>`<div><dt>${label}</dt><dd>${value||'<span class="client-fact-missing">Non renseigné</span>'}</dd></div>`;
+  const when=value=>value?esc(fmtDate(value.slice(0,10),{day:'numeric',month:'long',year:'numeric'})):'';
+  const employees=[Number.isFinite(d.employees)?`${d.employees} <small>fiche entreprise</small>`:'',Number.isFinite(d.employeesDeclared)?`${d.employeesDeclared} <small>déclarés dans la transaction</small>`:''].filter(Boolean).join('<span class="client-fact-sep">·</span>');
+  const street=[d.address,[d.postalCode,d.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return `<section class="client-real-section"><h2 class="reference-fiche-label">Entreprise</h2>
+    ${d.description?`<details class="client-description"><summary>${esc(d.description.split('\n')[0].slice(0,220))}${d.description.length>220||d.description.includes('\n')?'…':''}</summary><p>${esc(d.description)}</p></details>`:''}
+    <dl class="client-facts client-company-facts">${row('Secteur d’activité',esc(d.industry))}${row('Effectif',employees)}${row('Création',d.foundedYear?esc(d.foundedYear):'')}${row('Type',esc(d.type))}${row('Site web',d.website?linkSafe(d.website,d.domain||d.website):'')}${row('LinkedIn',d.linkedin?linkSafe(d.linkedin,'Page de l’entreprise'):'')}</dl></section>
+  <section class="client-real-section"><h2 class="reference-fiche-label">Siège</h2>
+    <dl class="client-facts client-company-facts">${row('Adresse',esc(street))}${row('Région',esc([d.region,d.country].filter(Boolean).join(', ')))}${row('Lieu de formation',esc(d.trainingAddress))}</dl></section>
+  <section class="client-real-section"><h2 class="reference-fiche-label">Suivi HubSpot</h2>
+    <dl class="client-facts client-company-facts">${row('Propriétaire',esc(d.owner))}${row('Dernière activité',when(d.lastActivityAt))}${row('Dernier contact',when(d.lastContactedAt))}</dl>
+    ${d.hubspotUrl?`<a class="secondary tiny client-hubspot-link" href="${esc(d.hubspotUrl)}" target="_blank" rel="noopener noreferrer">Ouvrir dans HubSpot ↗</a>`:''}</section>`;
+}
+/** HubSpot notes, read live on demand and kept only in memory for this page. */
+function clientRealNotes(c){
+  const cache=window.HubClientNotes||(window.HubClientNotes={});
+  const entry=cache[c.id];
+  if(!entry){cache[c.id]={state:'loading'};loadClientNotes(c.id);}
+  const head=`<div class="reference-fiche-note-head"><span>Notes HubSpot de l’entreprise et de ses transactions. Réservées à l’AMO, jamais visibles côté formateur.</span><button class="ghost tiny" onclick="delete window.HubClientNotes['${esc(c.id)}'];render()">Actualiser</button></div>`;
+  if(!entry||entry.state==='loading')return head+'<p class="empty" role="status">Chargement des notes HubSpot…</p>';
+  if(entry.state==='error')return head+`<p class="empty" role="alert">${esc(entry.error)}</p>`;
+  return head+(entry.notes.length?`<div class="reference-fiche-group">${entry.notes.map(note=>`<article class="reference-fiche-row client-hubspot-note"><span class="grow"><span class="client-note-text">${esc(note.text)}</span><small>${note.at?esc(fmtDate(note.at.slice(0,10),{day:'numeric',month:'long',year:'numeric'})):'Date inconnue'} · HubSpot</small></span></article>`).join('')}</div>`:'<p class="empty">Aucune note HubSpot pour ce client.</p>');
+}
+async function loadClientNotes(clientId){
+  const cache=window.HubClientNotes;
+  try{
+    const token=JSON.parse(localStorage.getItem('certifia-hub-auth')||'null')?.accessToken||'';
+    const response=await fetch('/api/beta/client-notes?clientId='+encodeURIComponent(clientId),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    const body=await response.json().catch(()=>({}));
+    cache[clientId]=response.ok?{state:'ok',notes:Array.isArray(body.notes)?body.notes:[]}:{state:'error',error:body.error||'Notes HubSpot indisponibles.'};
+  }catch{cache[clientId]={state:'error',error:'Notes HubSpot indisponibles.'};}
+  if(state.selectedClient===clientId)render();
 }
 function clientDetail(){
   if(state.role!=='amo')return '<p class="empty">Accès réservé à l’équipe interne.</p>';
@@ -97,15 +149,47 @@ function clientDetail(){
   const tabs=clientFicheTabs(c);
   const tab=state.clientFicheId===c.id&&tabs.some(([key])=>key===state.clientFicheTab)?state.clientFicheTab:'formations';
   const actions=[
-    referenceFicheAction('Appel','phone',d.phone?'':"selectClientFicheTab('contacts')",d.phone?'tel:'+String(d.phone).replace(/[^+0-9]/g,''):''),
-    referenceFicheAction('E-mail','mail',d.email?'':"selectClientFicheTab('contacts')",d.email?'mailto:'+d.email:''),
-    referenceFicheAction('Note','edit','openClientFicheNote()'),
+    // A tel: or mailto: link does nothing on a computer without a phone or mail app: offer real choices instead.
+    referenceFicheAction('Appel','phone',clientReachable(d,'phone')?"openModal('client-fiche-contact','phone')":"selectClientFicheTab('contacts')"),
+    referenceFicheAction('E-mail','mail',clientReachable(d,'email')?"openModal('client-fiche-contact','email')":"selectClientFicheTab('contacts')"),
+    referenceFicheAction('Note','edit',window.HubRuntime.mode==='real'?"selectClientFicheTab('notes')":'openClientFicheNote()'),
     referenceFicheAction('Plus','ellipsis',"openModal('client-fiche-more')")
   ];
   const avatar=`<span class="reference-fiche-avatar reference-fiche-company">${esc(referenceInitials(c.name))}</span>`;
   const meta=referenceFichePill(count+(count===1?' formation':' formations'))+(Number.isFinite(d.employees)?referenceFichePill(d.employees+' employés'):'');
   return `<button class="reference-fiche-back" onclick="go('clients')">${mobileIcon('back',15)} Retour à l’annuaire clients</button>
     ${referenceFicheCard('client',avatar,c.name,[d.industry,d.city].filter(Boolean).join(' · '),meta,actions,tabs,tab,clientFicheSection(c,tab))}`;
+}
+function clientReachable(d,field){return Boolean(d[field]||(d.contacts||[]).some(contact=>contact[field]));}
+function clientContactsWith(d,field){
+  const list=(d.contacts||[]).filter(contact=>contact[field]).map(contact=>({name:contact.name,role:contact.role,value:contact[field]}));
+  if(!list.length&&d[field])list.push({name:d.contact||'Contact principal',role:'',value:d[field]});
+  return list;
+}
+async function copyClientContact(value,label){
+  try{await navigator.clipboard.writeText(value);flash(label+' copié.');}catch{flash('Copie impossible : sélectionnez le texte à la main.');}
+}
+function clientFicheContactPanel(kind){
+  const c=clientById(state.selectedClient)||clients[0],d=clientDetails[c.id]||{};
+  const phone=kind==='phone',list=clientContactsWith(d,phone?'phone':'email');
+  const rows=list.flatMap(contact=>{
+    const who=contact.name+(contact.role?' · '+contact.role:'');
+    if(phone){
+      const dial=String(contact.value).replace(/[^+0-9]/g,'');
+      return [
+        referenceSheetRow({title:readablePhone(contact.value),subtitle:who,icon:'phone',href:'tel:'+dial}),
+        referenceSheetRow({title:'Copier le numéro',subtitle:who,icon:'copy',action:`copyClientContact('${esc(dial)}','Numéro')`}),
+      ];
+    }
+    const gmail='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(contact.value);
+    return [
+      referenceSheetRow({title:'Écrire dans Gmail',subtitle:who+' · '+contact.value,icon:'mail',href:gmail}),
+      referenceSheetRow({title:'Ouvrir l’app Mail',subtitle:contact.value,icon:'mail',href:'mailto:'+contact.value}),
+      referenceSheetRow({title:'Copier l’adresse',subtitle:contact.value,icon:'copy',action:`copyClientContact('${esc(contact.value)}','Adresse')`}),
+    ];
+  });
+  return `<div class="reference-settings">${referenceSheetGrip('closeModal()')}${referenceSheetHeader(phone?'Appeler':'Écrire',"closeModal()")}
+    <div class="reference-sheet-body">${referenceSheetGroup('',rows)}<p class="footnote">Sur ordinateur, l’appel s’ouvre dans l’application de téléphonie configurée (FaceTime, Teams…). Sinon, copiez le numéro.</p></div></div>`;
 }
 function clientFicheMorePanel(){
   const c=clientById(state.selectedClient)||clients[0],details=clientDetails[c.id]||{};

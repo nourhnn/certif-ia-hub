@@ -114,7 +114,8 @@
        <div class="mobile-more-list">${choices.map(([page,icon,title,desc])=>`<button type="button" onclick="go('${page}')">
          <span class="more-section-icon">${mobileIcon(icon,20)}</span><span class="grow"><strong>${title}</strong><small>${desc}</small></span>
          ${mobileIcon('chevron',19)}</button>`).join('')}</div>
-       <div class="mobile-more-settings"><label for="mobile-role-switch">Changer de profil démo</label>
+       ${window.HubRuntime.mode==='real'?`<div class="mobile-more-settings"><p class="side-note">${safe(hubAccountLabel())} · Bêta privée</p><button type="button" onclick="hubSignOut()">Se déconnecter</button></div>`:''}
+       <div class="mobile-more-settings" ${window.HubRuntime.mode==='real'?'hidden':''}><label for="mobile-role-switch">Changer de profil démo</label>
          <select class="field" id="mobile-role-switch" onchange="setRole(this.value)">
            <option value="amo" ${!trainer?'selected':''}>AMO / Interne</option>
            ${trainers.map(t=>`<option value="trainer-${t.id}" ${trainer&&t.id===state.trainerId?'selected':''}>${safe(trainerOptionLabel(t))} · Formateur</option>`).join('')}

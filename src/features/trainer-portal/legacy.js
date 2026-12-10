@@ -127,7 +127,7 @@ function saveTrainerProfile(form){
   db.profiles||={};
   const before=db.profiles[state.trainerId];
   db.profiles[state.trainerId]=data;
-  try{localStorage.setItem(DEMO_KEY,JSON.stringify({version:1,data:db}))}
+  try{window.HubStorage.persistStrict(localStorage,DEMO_KEY,db)}
   catch(e){if(before)db.profiles[state.trainerId]=before;else delete db.profiles[state.trainerId];return flash('Le navigateur ne peut pas enregistrer cette photo.')}
   state.profilePhotoDraft=null;
   state.profileEdit=false;

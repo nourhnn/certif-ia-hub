@@ -62,7 +62,7 @@
     const r=monthlyReport();
     const cards=document.querySelector('.cards');
     const panel=document.createElement('section');
-    panel.className='card hub-v2-monthly-clients';
+    panel.className='monthly-section hub-v2-monthly-clients';
     const heading=document.createElement('h3');
     heading.className='section-title';
     heading.textContent='NPS et note de formation par client';
@@ -92,13 +92,9 @@
     });
     if(!r.clientNotes.length){const row=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.textContent='Aucune formation sur cette période.';row.appendChild(td);body.appendChild(row);}
     table.appendChild(body);wrap.appendChild(table);panel.appendChild(wrap);
-    const before=document.querySelector('.monthly-bonus-panel');
-    if(before)before.before(panel);else cards?.after(panel);
-    document.querySelectorAll('.card').forEach(card=>{
-      const heading=card.querySelector('.section-title');
-      if(heading?.textContent.includes('Grille proposée de fiabilité'))card.remove();
-      else if(heading?.textContent.includes('Ponctualité et fiabilité'))heading.textContent='Ponctualité et suivi qualité';
-    });
+    const slot=document.querySelector('[data-monthly-slot="clients"]');
+    if(slot)slot.replaceWith(panel);else cards?.after(panel);
+    if(typeof decorateMobileTables==='function')decorateMobileTables();
   }
   function decorateTrainerHome(){
     const stats=document.querySelector('.pd-stats');
