@@ -34,8 +34,10 @@ describe('HubSpot deal mapping', () => {
 describe('Drive document kinds', () => {
   it('uses the title first, then the client sub-folder', () => {
     expect(documentKind('Cadrage — Client', 'Audit')).toBe('CADRAGE');
+    expect(documentKind('Programme — EXAE (pré-rempli).html', 'Programme')).toBe('AUTRE');
+    expect(documentKind('Modèle de programme', 'Programme')).toBe('AUTRE');
+    expect(documentKind('Programme IA Booster.pdf', 'Programme')).toBe('PROGRAMME');
     expect(documentKind('Audit Client — réponses.pdf', 'Audit')).toBe('AUDIT');
-    expect(documentKind('Programme — CLIENT (pré-rempli).html', 'Programme')).toBe('PROGRAMME');
     expect(documentKind('slides-jour-1.pdf', 'Support')).toBe('SUPPORT');
     expect(documentKind('note.txt', 'Divers')).toBe('AUTRE');
   });

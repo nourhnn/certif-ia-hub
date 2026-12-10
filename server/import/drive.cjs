@@ -9,9 +9,13 @@ const folderMime = 'application/vnd.google-apps.folder';
 
 function normalize(value) { return String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase(); }
 
-/** Title wins over folder for the cadrage support stored in the Audit folder. */
+/**
+ * Title wins over folder for the cadrage support stored in the Audit folder.
+ * A pre-filled template sent by the AMO to the trainer is a resource, never the deliverable itself.
+ */
 function documentKind(title, folderName) {
   const t = normalize(title);
+  if (/\bpre-?rempli|\bmodele\b|\btemplate\b/.test(t)) return 'AUTRE';
   if (/\bcadrage\b/.test(t)) return 'CADRAGE';
   if (/\bbilan/.test(t)) return 'BILANS';
   if (/\bprogramme\b/.test(t)) return 'PROGRAMME';

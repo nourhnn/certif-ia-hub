@@ -59,7 +59,7 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
         ...snapshot.documents.flatMap(document => {
           const sessionId = document.sessionId ?? snapshot.sessions.find(session => session.formationId === document.formationId)?.id;
           if (sessionId === undefined) return [];
-          return [{ id: document.id, formationId: document.formationId, sessionId, type: document.kind === 'AUTRE' ? 'SUPPORT' : document.kind, owner: 'interne', status: 'Validé', title: document.title, dueDate: null, sharedWithTrainer: document.trainerVisible, versions: [{ number: 1, filename: document.title, mimeType: document.mimeType, status: 'Validé', at: document.modifiedAt ?? undefined, fileKey: 'drive:' + document.id, uploader: 'amo' }] }];
+          return [{ id: document.id, formationId: document.formationId, sessionId, type: document.kind, owner: 'interne', status: 'Validé', title: document.title, dueDate: null, sharedWithTrainer: document.trainerVisible, versions: [{ number: 1, filename: document.title, mimeType: document.mimeType, status: 'Validé', at: document.modifiedAt ?? undefined, fileKey: 'drive:' + document.id, uploader: 'amo' }] }];
         }),
       ],
       availability: [...snapshot.availability],
