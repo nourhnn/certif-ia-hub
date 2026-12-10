@@ -133,6 +133,9 @@ async function importFormationSessions({ formationId, eventIds, db, accessToken,
   for (const row of removed) await db.update('hub_assignments', `id=eq.${encodeURIComponent(row.id)}`, { status: 'À revalider' });
 
   return {
+    // Diagnostics without content: a calendar shared as free/busy only returns events without titles.
+    eventsSeen: events.length,
+    eventsWithoutTitle: events.filter(event => !event.summary).length,
     sessions: sessions.length,
     cancelled: sessions.filter(row => row.status === 'Annulée').length,
     assignments: assignments.length,
