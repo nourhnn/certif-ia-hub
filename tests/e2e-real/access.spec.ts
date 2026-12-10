@@ -48,7 +48,11 @@ async function mockBackend(page: Page, calls: string[] = []) {
     return route.fulfill({ status: 200, json: {
       version: 1, generatedAt: '2026-12-10T03:00:00Z',
       sources: { hubspot: pending, notion: { state: 'ok', lastSuccessAt: '2026-12-08T17:00:00Z' }, drive: pending, 'google-calendar': pending, typeform: pending },
-      trainers: visible, clients: [], formations: [], sessions: [], assignments: [], proposals: [], deliverables: [], availability: [],
+      trainers: visible,
+      clients: membership.role === 'amo' ? [{ id: 'hs-company-1', name: 'CLIENT FICTIF' }] : [],
+      formations: membership.role === 'amo' ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
+      sessions: [], assignments: [], proposals: [], deliverables: [], availability: [],
+      documents: membership.role === 'amo' ? [{ id: 'drive-x', formationId: 'hs-deal-10', sessionId: null, kind: 'AUDIT', title: 'Audit fictif', mimeType: 'application/pdf', modifiedAt: null, trainerVisible: false }] : [],
     } });
   });
 }
@@ -139,4 +143,32 @@ test('a revoked session returns to the gate with an explanation', async ({ page 
   await page.reload();
   await expect(page.getByText('Votre session n’est plus valide. Reconnectez-vous.')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('certifia-hub-auth'))).toBeNull();
+});
+
+test('the AMO finds the real client and formation; a trainer without assignment does not', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await mockBackend(page);
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/clients');
+  await expect(page.locator('#main-content')).toContainText('CLIENT FICTIF');
+  await page.goto('/#/interne/client-detail/hs-company-1');
+  await expect(page.locator('#main-content')).toContainText('FORMATION FICTIVE');
+  await page.goto('/#/interne/formations');
+  await expect(page.locator('#main-content')).toContainText('FORMATION FICTIVE');
+  await page.goto('/#/interne/formation-detail/hs-deal-10');
+  await expect(page.locator('#main-content')).toContainText('FORMATION FICTIVE');
+  for (const route of ['home', 'planning', 'staffing', 'documents', 'reporting', 'scoping-calls', 'trainers']) {
+    await page.goto('/#/interne/' + route);
+    await expect(page.locator('#main-content')).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a trainer without assignment receives no client, formation or document', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'alpha@example.test');
+  await expect(page).toHaveURL(/#\/formateur\/trainer-home/);
+  expect(await page.evaluate<number>('clients.length + formations.length')).toBe(0);
+  await expect(page.locator('body')).not.toContainText('CLIENT FICTIF');
 });

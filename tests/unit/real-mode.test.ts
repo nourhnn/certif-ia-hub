@@ -25,7 +25,7 @@ const snapshot: RealSnapshot = {
   version: 1, generatedAt: '2026-12-10T03:00:00Z',
   sources: { hubspot: pending, notion: { state: 'ok', lastSuccessAt: '2026-12-08T17:00:00Z' }, drive: pending, 'google-calendar': pending, typeform: pending },
   trainers: [{ id: 7, name: 'Profil Fictif', preferredName: null, city: null, activity: 'Actif', skills: ['Copilot'], models: [] }],
-  clients: [], formations: [], sessions: [], assignments: [], proposals: [], deliverables: [], availability: [],
+  clients: [], formations: [], sessions: [], assignments: [], proposals: [], deliverables: [], availability: [], documents: [],
 };
 
 describe('auth client', () => {

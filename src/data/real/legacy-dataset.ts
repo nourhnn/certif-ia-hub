@@ -42,7 +42,7 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     DEMO_KEY: `${realDataPrefix}-${userKey}`,
     trainers,
     clients: snapshot.clients.map(client => ({ ...client })),
-    formations: snapshot.formations.map(formation => ({ ...formation, owner: '', sessionIds: [...formation.sessionIds] })),
+    formations: snapshot.formations.map(formation => ({ id: formation.id, clientId: formation.clientId, title: formation.title, status: formation.status, owner: 'AMO', sessionIds: [...formation.sessionIds] })),
     seedSessions,
     initialData: {
       sessions: seedSessions,
@@ -58,7 +58,12 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
       })),
     },
     trainerDetails,
-    clientDetails: {},
+    // Only what the sources provide; empty strings render as « Non renseigné ».
+    clientDetails: Object.fromEntries(snapshot.clients.map(client => {
+      const formation = snapshot.formations.find(item => item.clientId === client.id);
+      return [client.id, { industry: '', employees: null, city: '', address: formation?.location ?? '', website: '', contact: '', hubspot: 'Synchronisé depuis HubSpot', notesTrainer: '' }];
+    })),
+    realDocuments: snapshot.documents.map(document => ({ ...document })),
     missionRatings: {},
     proposedReliabilityWeights: null,
     historyScenarios: [],

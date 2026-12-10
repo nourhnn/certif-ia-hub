@@ -13,10 +13,26 @@ module.exports = async function handler(request, response) {
   const caller = await resolveCaller(request);
   if (!caller.ok) return response.status(caller.status).json({ error: caller.error });
   try {
-    const profiles = await caller.read('/rest/v1/hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc');
-    if (!profiles.ok) return response.status(503).json({ error: messages.unavailable });
-    const rows = await profiles.json();
-    if (!Array.isArray(rows)) return response.status(503).json({ error: messages.unavailable });
+    const read = async path => {
+      const res = await caller.read('/rest/v1/' + path);
+      if (!res.ok) throw Object.assign(new Error('read ' + res.status), { status: res.status });
+      const rows = await res.json();
+      if (!Array.isArray(rows)) throw new Error('unexpected');
+      return rows;
+    };
+    const amo = caller.role === 'amo';
+    // Every read uses the caller's token: RLS and column grants decide what comes back.
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs] = await Promise.all([
+      read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
+      read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
+      amo
+        ? read('hub_formations_amo?select=id,client_id,title,location,hours,participants,planned_trainer_id,drive_folder_id,source_observed_at')
+        : read('hub_formations?select=id,client_id,title,location,hours,participants,source_observed_at'),
+      read('hub_sessions?select=id,formation_id,date,start_time,end_time,address,status,source_observed_at&order=date.asc'),
+      read('hub_assignments?select=id,session_id,trainer_id,status'),
+      read('hub_documents?select=id,formation_id,session_id,kind,title,mime_type,modified_at,trainer_visible'),
+      amo ? read('hub_sync_runs?select=source,status,finished_at&status=eq.succeeded&order=finished_at.desc&limit=50') : Promise.resolve([]),
+    ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
       name: row.display_name,
@@ -26,20 +42,41 @@ module.exports = async function handler(request, response) {
       skills: Array.isArray(row.skills) ? row.skills.filter(value => typeof value === 'string') : [],
       models: Array.isArray(row.models) ? row.models.filter(value => typeof value === 'string') : [],
     }));
+    const lastSuccess = source => runs.find(run => run.source === source)?.finished_at ?? null;
     const observed = rows.map(row => Date.parse(row?.source_observed_at)).filter(Number.isFinite);
     const status = Object.fromEntries(sources.map(source => [source, { state: 'pending', lastSuccessAt: null }]));
     if (observed.length) status.notion = { state: 'ok', lastSuccessAt: new Date(Math.max(...observed)).toISOString() };
+    // A source is "ok" only once a real import succeeded; a trainer sees the state of their own data.
+    if (lastSuccess('hubspot') || (!amo && formationRows.length)) status.hubspot = { state: 'ok', lastSuccessAt: lastSuccess('hubspot') };
+    if (lastSuccess('drive')) status.drive = { state: 'ok', lastSuccessAt: lastSuccess('drive') };
+    if (lastSuccess('google-calendar') || sessionRows.length) status['google-calendar'] = { state: 'ok', lastSuccessAt: lastSuccess('google-calendar') };
+    const sessionIdsByFormation = new Map();
+    for (const session of sessionRows) sessionIdsByFormation.set(session.formation_id, [...(sessionIdsByFormation.get(session.formation_id) || []), Number(session.id)]);
     return response.status(200).json({
       version: 1,
       generatedAt: new Date().toISOString(),
       sources: status,
       trainers,
-      clients: [],
-      formations: [],
-      sessions: [],
-      assignments: [],
+      clients: clientRows.map(row => ({ id: row.id, name: row.name })),
+      formations: formationRows.map(row => ({
+        id: row.id, clientId: row.client_id, title: row.title, location: row.location ?? null, hours: row.hours ?? null,
+        participants: Number.isInteger(row.participants) ? row.participants : null,
+        plannedTrainerId: amo && Number.isSafeInteger(row.planned_trainer_id) ? row.planned_trainer_id : null,
+        driveFolderLinked: amo ? Boolean(row.drive_folder_id) : null,
+        sessionIds: sessionIdsByFormation.get(row.id) || [],
+        status: (sessionIdsByFormation.get(row.id) || []).length ? 'Planifiée' : 'Sessions en attente (agenda)',
+      })),
+      sessions: sessionRows.map(row => ({
+        id: Number(row.id), formationId: row.formation_id, date: row.date, start: row.start_time ? row.start_time.slice(0, 5) : null,
+        end: row.end_time ? row.end_time.slice(0, 5) : null, city: null, address: row.address ?? null, people: null, required: 1, status: row.status, topic: null,
+      })),
+      assignments: assignmentRows.map(row => ({ id: row.id, sessionId: Number(row.session_id), trainerId: row.trainer_id, status: row.status })),
       proposals: [],
       deliverables: [],
+      documents: documentRows.map(row => ({
+        id: row.id, formationId: row.formation_id, sessionId: row.session_id === null ? null : Number(row.session_id), kind: row.kind,
+        title: row.title, mimeType: row.mime_type, modifiedAt: row.modified_at ?? null, trainerVisible: row.trainer_visible === true,
+      })),
       availability: [],
     });
   } catch {

@@ -65,7 +65,7 @@ function clientFicheData(c){
 }
 function clientFicheSection(c,tab){
   const details=clientDetails[c.id]||{};
-  const {ids,sessions}=clientFicheData(c);
+  const {ids,sessions,formations:clientFormations}=clientFicheData(c);
   if(tab==='contacts'){
     return `<h2 class="reference-fiche-sr">Interlocuteurs</h2><div class="reference-fiche-group"><div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow">${esc(details.contact||'Aucun interlocuteur renseigné.')}</div></div></div>`;
   }
@@ -88,7 +88,10 @@ function clientFicheSection(c,tab){
   const today=parisToday();
   const next=sessions.filter(session=>session.date>=today&&session.status!=='Réalisée');
   const past=sessions.filter(session=>!next.includes(session)).reverse();
-  return `<h2 class="reference-fiche-sr">Formations</h2>${clientSessionGroup('À venir',next,'upcoming')}${clientSessionGroup('Passées',past,'past')}${sessions.length?'':'<p class="empty">Ce client n’a pas encore de formation.</p>'}`;
+  // A formation known in the CRM but not yet scheduled stays visible, with its own status.
+  const unscheduled=clientFormations.filter(formation=>!(formation.sessionIds||[]).length&&!db.sessions.some(session=>session.formationId===formation.id));
+  const pending=unscheduled.length?`<div class="reference-fiche-group" aria-label="Formations sans session">${unscheduled.map(formation=>`<button type="button" class="reference-fiche-row" onclick="openFormation('${esc(formation.id)}')"><span class="grow"><strong>${esc(formation.title)}</strong><small>${esc(formation.status||'Sessions non planifiées')}</small></span>${mobileIcon('chevron',16)}</button>`).join('')}</div>`:'';
+  return `<h2 class="reference-fiche-sr">Formations</h2>${clientSessionGroup('À venir',next,'upcoming')}${clientSessionGroup('Passées',past,'past')}${pending}${sessions.length||unscheduled.length?'':'<p class="empty">Ce client n’a pas encore de formation.</p>'}`;
 }
 function clientDetail(){
   if(state.role!=='amo')return '<p class="empty">Accès réservé à l’équipe interne.</p>';
