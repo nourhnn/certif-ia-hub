@@ -17,9 +17,10 @@ async function main(): Promise<void> {
     const runtime = await bootstrapRealMode(root, readRealConfig(import.meta.env));
     if (!runtime) return;
     installClassicBridge(window, runtime);
-  } else {
-    installClassicBridge(window);
+    await startApplication({ adoptUpdates: true });
+    return;
   }
+  installClassicBridge(window);
   await startApplication();
 }
 
