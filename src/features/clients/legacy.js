@@ -75,6 +75,12 @@ function clientFicheSection(c,tab){
   if(tab==='contacts'){
     return `<h2 class="reference-fiche-sr">Interlocuteurs</h2><div class="reference-fiche-group"><div class="reference-fiche-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow">${esc(details.contact||'Aucun interlocuteur renseigné.')}</div></div></div>`;
   }
+  if(tab==='documents'&&window.HubRuntime.mode==='real'){
+    // Real Drive documents: metadata only in the page, file served by an authorized route on demand.
+    const kinds={AUDIT:'Audit',CADRAGE:'Cadrage',PROGRAMME:'Programme',SUPPORT:'Support',BILANS:'Bilan',AUTRE:'Document'};
+    const docs=(window.HubDemoData.realDocuments||[]).filter(doc=>ids.has(doc.formationId));
+    return `<h2 class="reference-fiche-sr">Documents</h2>${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<button type="button" class="reference-fiche-row" onclick="hubDownloadDocument('${esc(doc.id)}',this)"><span class="reference-fiche-ico">${mobileIcon('docs',16)}</span><span class="grow"><strong>${esc(doc.title)}</strong><small>${esc([kinds[doc.kind]||'Document',doc.modifiedAt?'Modifié le '+fmtDate(doc.modifiedAt.slice(0,10)):'',doc.trainerVisible?'Partagé avec le formateur':'Réservé AMO'].filter(Boolean).join(' · '))}</small></span><span class="reference-download-label">Télécharger</span></button>`).join('')}</div>`:'<p class="empty">Aucun document importé depuis Drive pour ce client.</p>'}`;
+  }
   if(tab==='documents'){
     const docs=db.deliverables.filter(doc=>ids.has(doc.formationId)&&doc.versions?.length);
     return `<h2 class="reference-fiche-sr">Documents</h2>${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<button class="reference-fiche-row" onclick="openModal('document-preview','${esc(doc.id)}')"><span class="reference-fiche-ico">${mobileIcon('docs',15)}</span><span class="grow"><strong>${esc(doc.versions.at(-1).filename||doc.title)}</strong><small>${esc(doc.title)}</small></span>${badge(doc.status)}</button>`).join('')}</div>`:'<p class="empty">Aucun document.</p>'}`;

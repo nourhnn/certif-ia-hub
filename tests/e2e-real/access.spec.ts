@@ -180,3 +180,21 @@ test('a trainer without assignment receives no client, formation or document', a
   expect(await page.evaluate<number>('clients.length + formations.length')).toBe(0);
   await expect(page.locator('body')).not.toContainText('CLIENT FICTIF');
 });
+
+test('the AMO downloads a Drive document through the authorized route', async ({ page }) => {
+  await mockBackend(page);
+  let authorization = '';
+  await page.route('**/api/beta/document?*', async route => {
+    authorization = route.request().headers().authorization ?? '';
+    await route.fulfill({ status: 200, body: '%PDF-fictif', headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': "attachment; filename=\"Audit fictif.pdf\"; filename*=UTF-8''Audit%20fictif.pdf", 'Cache-Control': 'private, no-store' } });
+  });
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/client-detail/hs-company-1');
+  await page.getByRole('button', { name: 'Documents' }).first().click();
+  await expect(page.locator('#main-content')).toContainText('Audit fictif');
+  await expect(page.locator('#main-content')).toContainText('Réservé AMO');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Audit fictif/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/^Audit[ _]fictif\.pdf$/);
+  expect(authorization).toBe('Bearer tok-amo');
+});
