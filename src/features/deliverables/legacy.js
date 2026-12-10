@@ -282,7 +282,7 @@ function documentPreview(id){
   const latest=versions[0];
   const deliveryPage=['documents','trainer-docs'].includes(state.page);
   const inlineReview=deliveryPage&&!formateur&&latest&&['Déposé','En vérification'].includes(d.status);
-  const reviewControls=inlineReview?`<label class="delivery-review-label" for="review-comment">Motif en cas de refus (facultatif)</label>
+  const reviewControls=inlineReview?`<label class="delivery-review-label" for="review-comment">${window.HubRuntime.mode==='real'?'Motif du refus (obligatoire pour refuser)':'Motif en cas de refus (facultatif)'}</label>
     <textarea id="review-comment" class="field delivery-review-comment" placeholder="Précisez ce qui doit être corrigé…"></textarea>
     <div class="delivery-review-actions"><button class="secondary" onclick="reviewDoc('${esc(d.id)}','Refusé')">Refuser</button>
     <button class="primary" onclick="reviewDoc('${esc(d.id)}','Validé')">Valider</button></div>`:'';

@@ -24,6 +24,14 @@ insert into public.hub_client_contacts values ('hs-contact-1','hs-company-1','Co
 insert into public.hub_documents values
  ('drive-shared','hs-deal-10',null,'PROGRAMME','Programme','application/pdf','shared',now(),true,now()),
  ('drive-private','hs-deal-10',null,'AUDIT','Audit','application/pdf','private',now(),false,now());
+insert into public.hub_deliverables values
+ ('D-00000000-0000-4000-8000-000000000d01','hs-deal-10',(select id from public.hub_sessions where source_key='k1'),901,'PROGRAMME','Programme','En vérification',null,'00000000-0000-4000-8000-0000000000a1',now()),
+ ('D-00000000-0000-4000-8000-000000000d02','hs-deal-20',(select id from public.hub_sessions where source_key='k2'),902,'SUPPORT','Support','À fournir',null,'00000000-0000-4000-8000-0000000000a1',now());
+insert into public.hub_deliverable_versions (deliverable_id,number,filename,mime_type,size_bytes,storage_path,submitted_by) values
+ ('D-00000000-0000-4000-8000-000000000d01',1,'programme.pdf','application/pdf',10,'deliverables/D-00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-0000000000e1','00000000-0000-4000-8000-0000000000f1');
+do $$ begin insert into public.hub_deliverable_versions (deliverable_id,number,filename,mime_type,size_bytes,storage_path,submitted_by,status) values
+ ('D-00000000-0000-4000-8000-000000000d01',2,'x.pdf','application/pdf',10,'deliverables/D-00000000-0000-4000-8000-000000000d01/00000000-0000-4000-8000-0000000000e2','00000000-0000-4000-8000-0000000000a1','Refusé');
+ raise exception 'FAIL refusal without comment accepted'; exception when check_violation then raise notice 'ok refusal requires comment'; end $$;
 
 create function pg_temp.as_user(uid text) returns void language plpgsql as $$
 begin perform set_config('request.jwt.claim.sub', coalesce(uid,''), false); end $$;
@@ -36,6 +44,7 @@ select pg_temp.expect('amo clients',(select count(*) from public.hub_clients),2)
 select pg_temp.expect('amo sessions',(select count(*) from public.hub_sessions),2);
 select pg_temp.expect('amo documents',(select count(*) from public.hub_documents),2);
 do $$ begin update public.hub_formations_amo set title='x'; raise exception 'FAIL amo write through view'; exception when insufficient_privilege then raise notice 'ok amo view write refused'; end $$;
+select pg_temp.expect('amo deliverables',(select count(*) from public.hub_deliverables),2);
 select pg_temp.expect('amo contacts',(select count(*) from public.hub_client_contacts),1);
 select pg_temp.expect('amo internal fields',(select count(*) from public.hub_formations_amo where drive_folder_id='folderA'),1);
 reset role;
@@ -48,6 +57,9 @@ select pg_temp.expect('alpha other formation',(select count(*) from public.hub_f
 select pg_temp.expect('alpha clients',(select count(*) from public.hub_clients),1);
 select pg_temp.expect('alpha documents',(select count(*) from public.hub_documents),1);
 select pg_temp.expect('alpha amo view',(select count(*) from public.hub_formations_amo),0);
+select pg_temp.expect('alpha deliverables',(select count(*) from public.hub_deliverables),1);
+select pg_temp.expect('alpha versions',(select count(*) from public.hub_deliverable_versions),1);
+do $$ begin update public.hub_deliverables set status='Validé'; raise exception 'FAIL alpha validates'; exception when insufficient_privilege then raise notice 'ok alpha cannot validate'; end $$;
 select pg_temp.expect('alpha contacts',(select count(*) from public.hub_client_contacts),0);
 select pg_temp.expect('alpha aliases',(select count(*) from public.hub_trainer_aliases),0);
 do $$ begin perform drive_folder_id from public.hub_formations; raise exception 'FAIL alpha read internal column'; exception when insufficient_privilege then raise notice 'ok alpha internal column refused'; end $$;
@@ -58,6 +70,8 @@ reset role;
 -- Trainer 902: cancelled assignment grants nothing.
 select pg_temp.as_user('00000000-0000-4000-8000-0000000000f2'); set role authenticated;
 select pg_temp.expect('beta sessions',(select count(*) from public.hub_sessions),0);
+select pg_temp.expect('beta deliverables (cancelled assignment)',(select count(*) from public.hub_deliverables),0);
+select pg_temp.expect('beta versions',(select count(*) from public.hub_deliverable_versions),0);
 select pg_temp.expect('beta documents',(select count(*) from public.hub_documents),0);
 reset role;
 

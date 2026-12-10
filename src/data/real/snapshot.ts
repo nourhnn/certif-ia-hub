@@ -7,6 +7,8 @@ export interface RealTrainerProfile { id: number; name: string; preferredName: s
 export interface RealClient { id: string; name: string }
 export interface RealFormation { id: string; clientId: string; title: string; status: string; sessionIds: number[]; location?: string | null; hours?: string | null; participants?: number | null; plannedTrainerId?: number | null; driveFolderLinked?: boolean | null }
 export interface RealContact { id: string; clientId: string; name: string; role: string | null; email: string | null; phone: string | null; dealContact: boolean }
+export interface RealDeliverableVersion { id: string; number: number; filename: string; mimeType: string; status: string; submittedAt: string; comment: string | null; note: string | null }
+export interface RealDeliverable { id: string; formationId: string; sessionId: number; trainerId: number; kind: string; title: string; status: string; dueDate: string | null; versions: RealDeliverableVersion[] }
 export interface RealDocument { id: string; formationId: string; sessionId: number | null; kind: string; title: string; mimeType: string; modifiedAt: string | null; trainerVisible: boolean }
 export interface RealSession { id: number; formationId: string; date: string; start: string | null; end: string | null; city: string | null; address: string | null; people: number | null; required: number; status: string; topic: string | null }
 export interface RealSnapshot {
@@ -19,7 +21,7 @@ export interface RealSnapshot {
   sessions: RealSession[];
   assignments: { id: string; sessionId: number; trainerId: number; status: string }[];
   proposals: unknown[];
-  deliverables: unknown[];
+  deliverables: RealDeliverable[];
   availability: unknown[];
   documents: RealDocument[];
   /** AMO only; absent for trainers. */

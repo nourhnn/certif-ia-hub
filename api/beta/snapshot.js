@@ -22,7 +22,7 @@ module.exports = async function handler(request, response) {
     };
     const amo = caller.role === 'amo';
     // Every read uses the caller's token: RLS and column grants decide what comes back.
-    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, contactRows] = await Promise.all([
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows] = await Promise.all([
       read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
       read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
       amo
@@ -32,6 +32,8 @@ module.exports = async function handler(request, response) {
       read('hub_assignments?select=id,session_id,trainer_id,status'),
       read('hub_documents?select=id,formation_id,session_id,kind,title,mime_type,modified_at,trainer_visible'),
       amo ? read('hub_sync_runs?select=source,status,finished_at&status=eq.succeeded&order=finished_at.desc&limit=50') : Promise.resolve([]),
+      read('hub_deliverables?select=id,formation_id,session_id,trainer_id,kind,title,status,due_date&order=created_at.asc'),
+      read('hub_deliverable_versions?select=id,deliverable_id,number,filename,mime_type,status,submitted_at,decision_comment,note&order=number.asc'),
       amo ? read('hub_client_contacts?select=id,client_id,full_name,job_title,email,phone,deal_contact&order=deal_contact.desc,full_name.asc') : Promise.resolve([]),
     ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
@@ -73,7 +75,14 @@ module.exports = async function handler(request, response) {
       })),
       assignments: assignmentRows.map(row => ({ id: row.id, sessionId: Number(row.session_id), trainerId: row.trainer_id, status: row.status })),
       proposals: [],
-      deliverables: [],
+      deliverables: deliverableRows.map(row => ({
+        id: row.id, formationId: row.formation_id, sessionId: Number(row.session_id), trainerId: row.trainer_id, kind: row.kind,
+        title: row.title, status: row.status, dueDate: row.due_date ?? null,
+        versions: versionRows.filter(version => version.deliverable_id === row.id).map(version => ({
+          id: version.id, number: version.number, filename: version.filename, mimeType: version.mime_type, status: version.status,
+          submittedAt: version.submitted_at, comment: version.decision_comment ?? null, note: version.note ?? null,
+        })),
+      })),
       documents: documentRows.map(row => ({
         id: row.id, formationId: row.formation_id, sessionId: row.session_id === null ? null : Number(row.session_id), kind: row.kind,
         title: row.title, mimeType: row.mime_type, modifiedAt: row.modified_at ?? null, trainerVisible: row.trainer_visible === true,

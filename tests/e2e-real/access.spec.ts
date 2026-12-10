@@ -17,6 +17,8 @@ const profiles = [
   { id: 902, name: 'Beta Fictive', preferredName: null, city: null, activity: 'Actif', skills: [], models: [] },
 ];
 const pending = { state: 'pending', lastSuccessAt: null };
+const DELIVERABLE = 'D-00000000-0000-4000-8000-000000000d01';
+let deliverableStatus = 'À fournir';
 
 async function mockBackend(page: Page, calls: string[] = []) {
   await page.route('https://beta-auth.test/auth/v1/**', async route => {
@@ -45,13 +47,19 @@ async function mockBackend(page: Page, calls: string[] = []) {
     if (route.request().url().endsWith('/membership')) return route.fulfill({ status: 200, json: account.membership });
     const membership = account.membership;
     const visible = membership.role === 'amo' ? profiles : profiles.filter(profile => profile.id === membership.trainerId);
+    // Mirrors RLS: the AMO sees everything, trainer 901 is assigned to session 501, trainer 902 to nothing.
+    const sees = membership.role === 'amo' || membership.trainerId === 901;
     return route.fulfill({ status: 200, json: {
       version: 1, generatedAt: '2026-12-10T03:00:00Z',
       sources: { hubspot: pending, notion: { state: 'ok', lastSuccessAt: '2026-12-08T17:00:00Z' }, drive: pending, 'google-calendar': pending, typeform: pending },
       trainers: visible,
-      clients: membership.role === 'amo' ? [{ id: 'hs-company-1', name: 'CLIENT FICTIF' }] : [],
-      formations: membership.role === 'amo' ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
-      sessions: [], assignments: [], proposals: [], deliverables: [], availability: [],
+      clients: sees ? [{ id: 'hs-company-1', name: 'CLIENT FICTIF' }] : [],
+      formations: sees ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
+      sessions: !sees ? [] : [{ id: 501, formationId: 'hs-deal-10', date: '2027-01-05', start: '09:30', end: '17:30', city: null, address: '1 rue Test', people: null, required: 1, status: 'Planifiée', topic: null }],
+      assignments: sees ? [{ id: 'A1', sessionId: 501, trainerId: 901, status: 'Confirmée' }] : [],
+      proposals: [],
+      deliverables: sees ? [{ id: DELIVERABLE, formationId: 'hs-deal-10', sessionId: 501, trainerId: 901, kind: 'PROGRAMME', title: 'Programme fictif', status: deliverableStatus, dueDate: '2026-12-29', versions: deliverableStatus === 'À fournir' ? [] : [{ id: '00000000-0000-4000-8000-0000000000e1', number: 1, filename: 'programme.pdf', mimeType: 'application/pdf', status: deliverableStatus, submittedAt: '2026-12-10T05:00:00Z', comment: null, note: null }] }] : [],
+      availability: [],
       contacts: membership.role === 'amo' ? [{ id: 'hs-contact-1', clientId: 'hs-company-1', name: 'Contact Fictif', role: 'Associé', email: 'contact@example.test', phone: '+33100000000', dealContact: true }, { id: 'hs-contact-2', clientId: 'hs-company-1', name: 'Second Fictif', role: null, email: null, phone: null, dealContact: false }] : undefined,
       documents: membership.role === 'amo' ? [{ id: 'drive-x', formationId: 'hs-deal-10', sessionId: null, kind: 'AUDIT', title: 'Audit fictif', mimeType: 'application/pdf', modifiedAt: null, trainerVisible: false }] : [],
     } });
@@ -175,7 +183,7 @@ test('the AMO finds the real client and formation; a trainer without assignment 
 
 test('a trainer without assignment receives no client, formation or document', async ({ page }) => {
   await mockBackend(page);
-  await signIn(page, 'alpha@example.test');
+  await signIn(page, 'beta@example.test');
   await expect(page).toHaveURL(/#\/formateur\/trainer-home/);
   expect(await page.evaluate<number>('clients.length + formations.length')).toBe(0);
   await expect(page.locator('body')).not.toContainText('CLIENT FICTIF');
@@ -197,4 +205,51 @@ test('the AMO downloads a Drive document through the authorized route', async ({
   await page.getByRole('button', { name: /Audit fictif/ }).click();
   expect((await download).suggestedFilename()).toMatch(/^Audit[ _]fictif\.pdf$/);
   expect(authorization).toBe('Bearer tok-amo');
+});
+
+test('the assigned trainer deposits a deliverable through a signed upload, then sees it in review', async ({ page }) => {
+  deliverableStatus = 'À fournir';
+  await mockBackend(page);
+  const calls: string[] = [];
+  await page.route('**/api/beta/deliverables', async route => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    calls.push(String(body.action));
+    if (body.action === 'request-upload') return route.fulfill({ status: 200, json: { path: 'deliverables/' + DELIVERABLE + '/00000000-0000-4000-8000-0000000000e1', uploadUrl: 'https://beta-auth.test/storage/v1/object/upload/sign/fictif' } });
+    deliverableStatus = 'En vérification';
+    return route.fulfill({ status: 200, json: { number: 1, status: 'En vérification' } });
+  });
+  await page.route('https://beta-auth.test/storage/v1/**', async route => { calls.push('PUT ' + route.request().method()); await route.fulfill({ status: 200, json: { Key: 'ok' } }); });
+  await signIn(page, 'alpha@example.test');
+  await expect(page).toHaveURL(/#\/formateur\/trainer-home/);
+  await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
+  await page.evaluate(`openModal('upload','${DELIVERABLE}')`);
+  await page.locator('#upload-file').setInputFiles({ name: 'programme.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-fictif') });
+  await page.locator('#upload-submit').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Livrable envoyé' })).toBeVisible();
+  expect(calls).toEqual(['request-upload', 'PUT PUT', 'confirm-upload']);
+  expect(await page.evaluate(`db.deliverables.find(d => d.id === '${DELIVERABLE}').status`)).toBe('En vérification');
+});
+
+test('the AMO must give a reason to refuse and sees the server answer', async ({ page }) => {
+  deliverableStatus = 'En vérification';
+  await mockBackend(page);
+  const decisions: Record<string, unknown>[] = [];
+  await page.route('**/api/beta/deliverables', async route => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    decisions.push(body);
+    if (!body.comment) return route.fulfill({ status: 422, json: { error: 'Indiquez le motif du refus.' } });
+    deliverableStatus = 'Refusé';
+    return route.fulfill({ status: 200, json: { status: 'Refusé' } });
+  });
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/documents');
+  await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
+  await page.evaluate(`openModal('document-preview','${DELIVERABLE}')`);
+  await expect(page.getByText('Motif du refus (obligatoire pour refuser)')).toBeVisible();
+  await page.getByRole('button', { name: 'Refuser' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Indiquez le motif du refus.' })).toBeVisible();
+  await page.locator('#review-comment').fill('Ajouter le déroulé de la journée');
+  await page.getByRole('button', { name: 'Refuser' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Livrable refusé' })).toBeVisible();
+  expect(decisions.map(item => item.comment ?? '')).toEqual(['', 'Ajouter le déroulé de la journée']);
 });
