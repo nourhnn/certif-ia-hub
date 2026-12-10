@@ -341,6 +341,23 @@ test('staffing shows the selected session before its suggested trainers', async 
   await expect(page).toHaveURL(/session-detail/);
 });
 
+test('staffing keeps every directory trainer as a candidate and explains each blocker', async ({ page }) => {
+  await page.goto('/#/interne/staffing');
+  const panel = page.locator('#ops-candidates');
+  const directorySize = await page.evaluate<number>('trainers.length');
+  const cards = panel.locator('.staffing-profile');
+  await expect(cards).toHaveCount(directorySize);
+  await expect(panel.locator('[data-candidate-summary]')).toContainText(`${directorySize} formateur(s) du référentiel`);
+  const standings = await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-standing')));
+  expect(standings.every(Boolean)).toBe(true);
+  for (const card of await cards.all()) {
+    const standing = await card.getAttribute('data-standing');
+    const prepare = card.getByRole('button', { name: /Préparer une proposition/ });
+    await expect(prepare).toHaveCount(standing === 'ready' ? 1 : 0);
+    await expect(card.locator('.ops-candidate-standing')).not.toBeEmpty();
+  }
+});
+
 test('mobile sheets dismiss using the grip and restore focus', async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes('mobile'), 'Mobile layout only');
   await page.goto('/#/interne/home');
