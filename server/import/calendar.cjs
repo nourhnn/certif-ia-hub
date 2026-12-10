@@ -93,6 +93,8 @@ async function importFormationSessions({ formationId, eventIds, db, accessToken,
     timeMin: new Date(today.getTime() - 180 * dayMs).toISOString(),
     timeMax: new Date(today.getTime() + 365 * dayMs).toISOString(),
   });
+  // Free/busy access hides titles and guests: an empty import would look like "no session".
+  if (events.accessRole === 'freeBusyReader') throw Object.assign(new Error('Calendar shared as free/busy only'), { code: 'free-busy-only' });
   const ambiguous = [], kept = [];
   for (const event of events) {
     if (eventIds && !eventIds.includes(event.id)) continue;

@@ -75,6 +75,12 @@ describe('agenda import', () => {
     expect(db.writes.at(-1)).toEqual({ table: 'hub_assignments', rows: { filter: 'id=eq.cal-e1-7', patch: { status: 'À revalider' } } });
   });
 
+  it('refuses a free/busy-only share instead of reporting no session', async () => {
+    const db = fakeDb({ hub_formations: [formation], hub_clients: [{ id: 'hs-company-1', name: 'ACME' }] });
+    const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ accessRole: 'freeBusyReader', items: [] }) });
+    await expect(importFormationSessions({ formationId: 'hs-deal-1', db, accessToken: 't', fetchImpl })).rejects.toMatchObject({ code: 'free-busy-only' });
+  });
+
   it('refuses to run when the agenda is not shared', async () => {
     const db = fakeDb({ hub_formations: [formation], hub_clients: [{ id: 'hs-company-1', name: 'ACME' }] });
     await expect(importFormationSessions({ formationId: 'hs-deal-1', db, accessToken: 't', fetchImpl: async () => ({ ok: false, status: 404 }) })).rejects.toMatchObject({ code: 'forbidden' });
