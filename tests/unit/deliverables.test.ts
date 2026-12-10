@@ -74,3 +74,19 @@ describe('deliverable commands', () => {
     expect((await run('require', { sessionId: 1, trainerId: 901, kind: 'PROGRAMME', dueDate: '2026-12-29' }, amo, fixture().deps)).deliverableId).toMatch(/^D-/);
   });
 });
+
+describe('validated deliverable rules', () => {
+  it('expects formation-level pieces once and a bilan per session', async () => {
+    const { standardDeliverables } = await import('../../src/domain/deliverable-workflow');
+    expect(Object.entries(standardDeliverables).filter(([, policy]) => policy.scope === 'formation').map(([type]) => type).sort()).toEqual(['AUDIT', 'CADRAGE', 'PROGRAMME', 'SUPPORT']);
+    expect(standardDeliverables.BILANS.scope).toBe('session');
+  });
+
+  it('accepts a programme as a PDF or a Google Doc only', async () => {
+    const { programmeFormatAccepted } = await import('../../src/domain/deliverable-workflow');
+    expect(programmeFormatAccepted({ filename: 'Programme.pdf' })).toBe(true);
+    expect(programmeFormatAccepted({ filename: 'Programme Exae', mimeType: 'application/vnd.google-apps.document' })).toBe(true);
+    expect(programmeFormatAccepted({ filename: 'Programme.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })).toBe(false);
+    expect(programmeFormatAccepted(undefined)).toBe(false);
+  });
+});

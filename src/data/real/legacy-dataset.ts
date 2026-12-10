@@ -53,13 +53,13 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
         ...snapshot.deliverables.map(item => ({
           id: item.id, formationId: item.formationId, sessionId: item.sessionId, trainerId: item.trainerId, type: item.kind,
           owner: 'formateur', status: item.status, title: item.title, dueDate: item.dueDate,
-          versions: item.versions.map(version => ({ id: version.id, number: version.number, filename: version.filename, status: version.status, at: version.submittedAt, comment: version.comment ?? undefined, note: version.note ?? undefined, fileKey: 'remote:' + version.id, uploader: 'formateur' })),
+          versions: item.versions.map(version => ({ id: version.id, number: version.number, filename: version.filename, mimeType: version.mimeType, status: version.status, at: version.submittedAt, comment: version.comment ?? undefined, note: version.note ?? undefined, fileKey: 'remote:' + version.id, uploader: 'formateur' })),
         })),
         // Drive documents shown in mission folders once a session exists; downloads go through the authorized route.
         ...snapshot.documents.flatMap(document => {
           const sessionId = document.sessionId ?? snapshot.sessions.find(session => session.formationId === document.formationId)?.id;
           if (sessionId === undefined) return [];
-          return [{ id: document.id, formationId: document.formationId, sessionId, type: document.kind === 'AUTRE' ? 'SUPPORT' : document.kind, owner: 'interne', status: 'Validé', title: document.title, dueDate: null, sharedWithTrainer: document.trainerVisible, versions: [{ number: 1, filename: document.title, status: 'Validé', at: document.modifiedAt ?? undefined, fileKey: 'drive:' + document.id, uploader: 'amo' }] }];
+          return [{ id: document.id, formationId: document.formationId, sessionId, type: document.kind === 'AUTRE' ? 'SUPPORT' : document.kind, owner: 'interne', status: 'Validé', title: document.title, dueDate: null, sharedWithTrainer: document.trainerVisible, versions: [{ number: 1, filename: document.title, mimeType: document.mimeType, status: 'Validé', at: document.modifiedAt ?? undefined, fileKey: 'drive:' + document.id, uploader: 'amo' }] }];
         }),
       ],
       availability: [...snapshot.availability],
