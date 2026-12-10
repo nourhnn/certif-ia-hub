@@ -261,7 +261,7 @@ test('real mode shows no demo wording on the main AMO and trainer screens', asyn
   for (const route of ['home', 'trainers', 'staffing', 'documents', 'reporting', 'scoping-calls', 'formations', 'clients', 'planning']) {
     await page.goto('/#/interne/' + route);
     await page.waitForTimeout(150);
-    await expect(page.locator('#app')).not.toContainText(/\(démo\)|données fictives|de démonstration|Profil de démonstration/i);
+    await expect(page.locator('#app')).not.toContainText(/\(démo\)|données fictives|démonstration|Profil de démonstration/i);
   }
 });
 
