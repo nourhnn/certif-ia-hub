@@ -5,6 +5,7 @@ const { importDeals, normalizeLabel } = require('../../server/import/hubspot.cjs
 const { importFormationDocuments } = require('../../server/import/drive.cjs');
 const { importTrainerProfiles } = require('../../server/import/notion.cjs');
 const { importFormationSessions } = require('../../server/import/calendar.cjs');
+const { proposeLinks, applyLink } = require('../../server/import/linking.cjs');
 
 /**
  * AMO-triggered imports and AMO-validated links. Every run is journaled. Responses carry counts and
@@ -15,6 +16,8 @@ const { importFormationSessions } = require('../../server/import/calendar.cjs');
  *   { action: 'import-calendar', formationId, eventIds? }
  *   { action: 'link-trainer-alias', kind: 'hubspot_name' | 'email', value, trainerId }
  *   { action: 'link-drive-folder', formationId, folderId }
+ *   { action: 'propose-links', since? }  — read-only proposals for the AMO to validate
+ *   { action: 'apply-link', dealId, folderId|null, eventIds, trainerId|null, trainerLabel, guestEmails }
  */
 module.exports = async function handler(request, response) {
   if (!prepareResponse(request, response, 'POST')) return;
@@ -50,10 +53,15 @@ module.exports = async function handler(request, response) {
         await db.update('hub_formations', `id=eq.${body.formationId}`, { drive_folder_id: body.folderId });
         return response.status(200).json({ linked: true });
       }
+      case 'propose-links':
+        return response.status(200).json(await proposeLinks({ db, since: body.since ?? '2026-11-01', hubspotToken: process.env.HUB_HUBSPOT_TOKEN, accessToken: await googleAccessToken(request) }));
+      case 'apply-link':
+        return response.status(200).json(await journal(db, 'hubspot', { linking: true, dealId: String(body.dealId ?? '') }, caller.userId,
+          async () => applyLink({ body, caller, db, hubspotToken: process.env.HUB_HUBSPOT_TOKEN, accessToken: await googleAccessToken(request) })));
       default:
         return response.status(422).json({ error: 'Action inconnue.' });
     }
   } catch (error) {
-    return response.status(503).json({ error: 'Import indisponible.', code: error?.code ?? null, detail: error?.detail ?? null });
+    return response.status(error?.code === 'invalid-record' ? 422 : 503).json({ error: 'Import indisponible.', code: error?.code ?? null, source: error?.source ?? null, detail: error?.detail ?? null });
   }
 };

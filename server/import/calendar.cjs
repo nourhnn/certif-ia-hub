@@ -77,6 +77,19 @@ function calendarLister(accessToken, fetchImpl = fetch) {
   };
 }
 
+async function readEvents(accessToken, eventIds, fetchImpl) {
+  const items = [];
+  for (const id of eventIds) {
+    const response = await fetchImpl(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(sessionsCalendar)}/events/${encodeURIComponent(id)}?fields=id,status,summary,location,start,end,attendees(email,organizer,resource,responseStatus)`,
+      { headers: { Authorization: 'Bearer ' + accessToken }, signal: AbortSignal.timeout(10000) });
+    if (response.status === 404 || response.status === 410) continue;
+    if (response.status === 403) throw Object.assign(new Error('Calendar not shared'), { code: 'forbidden' });
+    if (!response.ok) throw Object.assign(new Error('Calendar ' + response.status), { code: 'unavailable' });
+    items.push(await response.json());
+  }
+  return items;
+}
+
 async function importFormationSessions({ formationId, eventIds, db, accessToken, fetchImpl = fetch, now = () => new Date() }) {
   if (!/^hs-deal-\d+$/.test(String(formationId))) throw Object.assign(new Error('Invalid formation'), { code: 'invalid-record' });
   if (eventIds !== undefined && (!Array.isArray(eventIds) || eventIds.length > 50 || !eventIds.every(id => /^[A-Za-z0-9_]+$/.test(String(id))))) throw Object.assign(new Error('Invalid events'), { code: 'invalid-record' });
@@ -88,7 +101,8 @@ async function importFormationSessions({ formationId, eventIds, db, accessToken,
   if (siblings.length > 1 && !eventIds) return { sessions: 0, assignments: 0, needsEventChoice: true, reason: 'Ce client a plusieurs formations : choisissez les événements à rattacher.' };
 
   const today = now();
-  const events = await calendarLister(accessToken, fetchImpl)({
+  // Events chosen by the AMO are read one by one: their title may not carry the client's name.
+  const events = eventIds ? await readEvents(accessToken, eventIds, fetchImpl) : await calendarLister(accessToken, fetchImpl)({
     query: words(client.name)[0] ?? client.name,
     timeMin: new Date(today.getTime() - 180 * dayMs).toISOString(),
     timeMax: new Date(today.getTime() + 365 * dayMs).toISOString(),
@@ -98,6 +112,7 @@ async function importFormationSessions({ formationId, eventIds, db, accessToken,
   const ambiguous = [], kept = [];
   for (const event of events) {
     if (eventIds && !eventIds.includes(event.id)) continue;
+    if (eventIds) { kept.push(event); continue; }
     const owners = clients.filter(row => titleMatchesClient(event.summary, row.name));
     if (!owners.some(row => row.id === client.id)) continue;
     if (owners.length > 1) { ambiguous.push(event.id); continue; }

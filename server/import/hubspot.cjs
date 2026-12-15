@@ -35,7 +35,9 @@ function mapDeal(deal, company, aliases, observedAt) {
   if (!clientName) throw Object.assign(new Error('Deal without client name'), { code: 'invalid-record' });
   const clientId = companyId ? `hs-company-${companyId}` : `hs-deal-${deal.id}`;
   const label = text(p.nom_du_formateur_2);
-  const plannedTrainerId = label ? aliases.get(normalizeLabel(label)) ?? null : null;
+  // Several names may be listed; the beta staffs one trainer per formation: the first one named.
+  const firstLabel = label ? label.split(/[;,]/)[0].trim() : null;
+  const plannedTrainerId = firstLabel ? aliases.get(normalizeLabel(firstLabel)) ?? null : null;
   return {
     client: { id: clientId, name: clientName, hubspot_company_id: companyId, source_observed_at: observedAt },
     formation: {
