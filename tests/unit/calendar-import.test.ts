@@ -121,3 +121,15 @@ describe('invitation rule', () => {
     expect(result).toMatchObject({ assignments: 1, declined: 1 });
   });
 });
+
+describe('invités de l’agenda', () => {
+  it('garde un formateur organisateur de l’invitation et écarte les adresses Certif-IA', () => {
+    const { guests } = require('../../server/import/calendar.cjs');
+    const list = guests({ attendees: [
+      { email: 'contact@certif-ia.fr', self: true },
+      { email: 'Laurent@Trainer.test', organizer: true, responseStatus: 'accepted' },
+      { email: 'salle@resource.test', resource: true },
+    ] });
+    expect(list).toEqual([{ email: 'laurent@trainer.test', declined: false }]);
+  });
+});

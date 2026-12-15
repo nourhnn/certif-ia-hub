@@ -50,7 +50,8 @@ function mapEvent(event, formation, observedAt) {
 
 function guests(event) {
   return (event.attendees || [])
-    .filter(guest => guest.email && !guest.organizer && !guest.resource && !String(guest.email).toLowerCase().endsWith(internalDomain))
+    // A trainer may organise the invitation themselves (Sequoia): only Certif-IA addresses are left out.
+    .filter(guest => guest.email && !guest.resource && !String(guest.email).toLowerCase().endsWith(internalDomain))
     .map(guest => ({ email: String(guest.email).trim().toLowerCase(), declined: guest.responseStatus === 'declined' }));
 }
 
