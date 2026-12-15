@@ -28,6 +28,7 @@ export function depositStatus(type: string, requiresReview?: boolean): 'Validé'
 /**
  * Validated with Nour (10 Dec 2026): for a formation with several sessions, audit, cadrage, programme
  * and support are expected once per formation (the support once per trainer); a bilan is expected per session.
+ * Validated with Nour (15 Dec 2026): programme and support are written and filed by the trainer, then validated by the AMO.
  */
 export const standardDeliverables = {
   AUDIT: { title: 'Audit client', scope: 'formation' },

@@ -4,12 +4,12 @@
  * Ordered: longer, more specific phrases first. Exact substrings only.
  */
 export const realWording: readonly (readonly [string, string])[] = [
-  ['Toutes les modifications et propositions sont enregistrées uniquement dans cette démo. Google Agenda, HubSpot, Google Meet et les envois de messages ne sont pas connectés.', 'Pendant la bêta, les calls de cadrage ne sont pas encore enregistrés côté serveur : une modification est perdue au rechargement. Aucun message n’est envoyé.'],
+  ['Toutes les modifications et propositions sont enregistrées uniquement dans cette démo. Google Agenda, HubSpot, Google Meet et les envois de messages ne sont pas connectés.', 'Pendant la bêta, seul « Call déjà réalisé hors Hub » est enregistré côté serveur. Les autres modifications des calls sont perdues au rechargement. Aucun message n’est envoyé.'],
   ['Données de démonstration locales : une synchronisation serveur sera nécessaire pour partager les confirmations entre appareils et envoyer de vraies notifications.', 'Pendant la bêta, les confirmations ne sont pas encore partagées entre appareils et aucune notification n’est envoyée.'],
   [' dans cette démonstration locale', ''],
   [' (démonstration locale, sans push externe)', ' (sans push externe)'],
   ['Rappel PWA puis WhatsApp 48 h après : démonstration uniquement', 'Relances à faire manuellement pendant la bêta'],
-  ['Démonstration locale', 'Bêta · non enregistré'],
+  ['Démonstration locale', 'Bêta · enregistrement partiel'],
   ['FICHE FORMATION · DONNÉES FICTIVES', 'FICHE FORMATION'],
   ['FICHE SESSION · EXEMPLE FICTIF', 'FICHE SESSION'],
   ['Démo locale · données et actions fictives', 'Bêta privée · données réelles'],

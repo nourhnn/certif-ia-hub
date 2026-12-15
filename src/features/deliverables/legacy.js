@@ -27,8 +27,10 @@ function documentRequiredSlots(session,trainerId=null){
   const expected=trainerId===null?assigned:[trainerId];
   const standard=documentColumns.flatMap(([type,title])=>{
     const existing=docs.filter(d=>docCategory(d)===type);
-    if(type==='PROGRAMME')return existing.length?existing:[slot(type,title,'interne')];
-    if(type!=='SUPPORT')return existing.length?existing:[slot(type,type==='CADRAGE'?'Cadrage (Audit)':title,'interne')].map(entry=>type==='CADRAGE'?{...entry,title:'Cadrage (Audit)'}:entry);
+    // Validated with Nour (15 Dec 2026): the trainer writes the programme from the AMO template, the AMO validates.
+    // A programme already filed (legacy AMO deposit) still counts, so nothing is asked twice.
+    if(type==='PROGRAMME'&&existing.length)return existing;
+    if(!['SUPPORT','PROGRAMME'].includes(type))return existing.length?existing:[slot(type,type==='CADRAGE'?'Cadrage (Audit)':title,'interne')].map(entry=>type==='CADRAGE'?{...entry,title:'Cadrage (Audit)'}:entry);
     if(!expected.length)return existing.length?existing:[slot(type,title,'formateur')];
     return [...existing,...expected.filter(tid=>!existing.some(d=>d.owner==='formateur'&&d.trainerId===tid)).map(tid=>slot(type,title,'formateur',tid))];
   });
