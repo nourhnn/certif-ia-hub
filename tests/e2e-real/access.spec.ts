@@ -96,7 +96,8 @@ async function mockBackend(page: Page, calls: string[] = []) {
       evaluations: membership.role === 'amo' ? [
         { id: 'tf-f1-r1', kind: 'nps', submittedAt: '2026-12-08T17:00:00Z', clientLabel: 'Client fictif', clientId: 'hs-company-1', sessionId: 502, match: 'auto', recommendation: 9, rating5: null, comments: {} },
         { id: 'tf-f2-r2', kind: 'fin-de-formation', submittedAt: '2026-12-08T17:05:00Z', clientLabel: 'Client fictif', clientId: 'hs-company-1', sessionId: 502, match: 'auto', recommendation: null, rating5: 4, comments: { learned: 'Remarque anonyme' } },
-        { id: 'tf-f2-r3', kind: 'fin-de-formation', submittedAt: '2026-12-09T09:00:00Z', clientLabel: 'Inconnu SA', clientId: null, sessionId: null, match: 'unknown-client', recommendation: null, rating5: 5, comments: {} },
+        { id: 'tf-f2-r3', kind: 'fin-de-formation', submittedAt: '2026-12-09T09:00:00Z', clientLabel: 'Client fictif', clientId: 'hs-company-1', sessionId: null, match: 'ambiguous', recommendation: null, rating5: 5, comments: {} },
+        { id: 'tf-f2-r4', kind: 'fin-de-formation', submittedAt: '2026-12-09T10:00:00Z', clientLabel: 'Inconnu SA', clientId: null, sessionId: null, match: 'unknown-client', recommendation: null, rating5: 5, comments: {} },
       ] : undefined,
       proposals: [],
       deliverables: sees ? [{ id: DELIVERABLE, formationId: 'hs-deal-10', sessionId: 501, trainerId: 901, kind: 'PROGRAMME', title: 'Programme fictif', status: deliverableStatus, dueDate: '2026-12-29', versions: deliverableStatus === 'À fournir' ? [] : [{ id: '00000000-0000-4000-8000-0000000000e1', number: 1, filename: 'programme.pdf', mimeType: 'application/pdf', status: deliverableStatus, submittedAt: '2026-12-10T05:00:00Z', comment: null, note: null }] }] : [],
@@ -438,6 +439,7 @@ test('the AMO attaches a Typeform answer the Hub could not match', async ({ page
   await signIn(page, 'amo@example.test');
   await page.goto('/#/interne/linking');
   await expect(page.locator('.linking-typeform')).toContainText('À rattacher à la main · 1');
+  await expect(page.locator('.linking-typeform')).toContainText('Inconnu SA (1)');
   await page.locator('.linking-evaluation select').selectOption('502');
   await expect.poll(() => calls.find(call => call.startsWith('SYNC link-evaluation'))).toContain('"sessionId":502');
   await expect(page.locator('.linking-evaluation')).toHaveCount(0);

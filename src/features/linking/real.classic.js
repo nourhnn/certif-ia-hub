@@ -68,7 +68,11 @@
     render();
   };
   function evaluationsBlock() {
-    const pending = (window.HubDemoData.realEvaluations || []).filter(item => ['ambiguous', 'unmatched', 'unknown-client'].includes(item.match) && !store.linkedEvaluations?.has(item.id));
+    // Scope validated with Nour: answers since 1 November. A client absent from the Hub has no session to choose.
+    const recent = (window.HubDemoData.realEvaluations || []).filter(item => item.submittedAt >= '2026-11-01');
+    const pending = recent.filter(item => ['ambiguous', 'unmatched'].includes(item.match) && !store.linkedEvaluations?.has(item.id));
+    const absent = recent.filter(item => item.match === 'unknown-client');
+    const absentLabels = [...absent.reduce((map, item) => map.set((item.clientLabel || 'Client non saisi').trim(), (map.get((item.clientLabel || 'Client non saisi').trim()) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
     const labels = { ambiguous: 'Plusieurs sessions possibles', unmatched: 'Aucune session ce jour-là', 'unknown-client': 'Client non reconnu' };
     const sessionsNear = item => db.sessions.filter(session => session.status !== 'Annulée' && Math.abs(Date.parse(session.date) - Date.parse(item.submittedAt.slice(0, 10))) <= 7 * 86400000
       && (!item.clientId || formOf(session)?.clientId === item.clientId)).sort((a, b) => a.date.localeCompare(b.date));
@@ -82,6 +86,8 @@
     return `<section class="linking-typeform"><h2 class="section-title">Évaluations Typeform</h2>
       <p class="item-sub">Notes et remarques anonymes des formulaires NPS et fin de formation, rattachées par client et date. Réservé à l’AMO.</p>
       <div class="linking-notion"><button class="secondary tiny" ${store.typeform?.state === 'loading' ? 'disabled' : ''} onclick="linkingTypeform()">${store.typeform?.state === 'loading' ? 'Import des évaluations…' : 'Importer les évaluations Typeform'}</button>${store.typeform?.text ? `<span class="${store.typeform.state === 'error' ? 'is-error' : ''}" role="status">${esc(store.typeform.text)}</span>` : ''}</div>
+      ${recent.length ? `<p class="item-sub">Depuis le 1er novembre : ${recent.filter(item => ['auto', 'amo'].includes(item.match)).length} rattachée(s) · ${pending.length} à rattacher · ${absent.length} d’un client absent du Hub.</p>` : ''}
+      ${absent.length ? `<details class="linking-orphans"><summary>Clients absents du Hub · ${absentLabels.length}</summary><p class="item-sub">Réponses dont le client n’a pas de transaction AMO importée, ou n’a pas été saisi.</p><p>${absentLabels.map(([label, count]) => esc(label) + ' (' + count + ')').join(' · ')}</p></details>` : ''}
       ${pending.length ? `<details class="linking-orphans linking-pending-evaluations" open><summary>À rattacher à la main · ${pending.length}</summary><ul class="linking-evaluations">${rows}</ul>${pending.length > 60 ? '<p class="item-sub">60 premières affichées, les plus récentes d’abord.</p>' : ''}</details>` : ''}
     </section>`;
   }
