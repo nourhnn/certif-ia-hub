@@ -43,7 +43,11 @@ async function json(fetchImpl, url, init, label) {
   const response = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(15000) });
   if (response.status === 401 || response.status === 403 || response.status === 404) throw Object.assign(new Error(label + ' refused'), { code: 'forbidden', source: label });
   if (response.status === 429) throw Object.assign(new Error(label + ' rate limit'), { code: 'rate-limited', source: label });
-  if (!response.ok) throw Object.assign(new Error(label + ' ' + response.status), { code: 'unavailable', source: label });
+  if (!response.ok) {
+    // HubSpot explains a refused search in a short category; keep it, never the payload.
+    const reason = await response.json().then(body => String(body?.category || body?.subCategory || '').slice(0, 60)).catch(() => '');
+    throw Object.assign(new Error(label + ' ' + response.status), { code: 'unavailable', source: label, detail: `${response.status}${reason ? ' ' + reason : ''} ${new URL(url).pathname.split('/').slice(0, 5).join('/')}` });
+  }
   return response.json();
 }
 
