@@ -175,7 +175,8 @@ async function importFormationSessions({ formationId, eventIds, requestedBy, db,
     for (const guest of guests(event)) {
       const trainerId = aliases.get(guest.email);
       if (trainerId === undefined) { unresolvedGuests.add(guest.email); continue; }
-      if (guest.declined) { declined += 1; continue; }
+      // Rule from Nour (15 Dec 2026): a trainer's address on the invitation means staffed, whatever the RSVP.
+      if (guest.declined) declined += 1;
       // An assignment made in the Hub is never overwritten by the agenda.
       if (existing.some(row => row.session_id === sessionId && row.trainer_id === trainerId && row.source === 'hub')) continue;
       const id = `cal-${event.id}-${trainerId}`;

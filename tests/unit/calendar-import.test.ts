@@ -109,3 +109,15 @@ describe('trainer deliverables after an agenda import', () => {
     expect(inserted.map(row => [row.kind, row.session_id, row.trainer_id, row.due_date, row.created_by])).toEqual([['PROGRAMME', 10, 7, '2026-12-01', 'u-1'], ['SUPPORT', 10, 7, '2026-12-05', 'u-1']]);
   });
 });
+
+describe('invitation rule', () => {
+  it('a trainer invited by address is staffed even if the invitation was declined', async () => {
+    const db = fakeDb({
+      hub_formations: [formation], hub_clients: [{ id: 'hs-company-1', name: 'ACME' }],
+      hub_trainer_aliases: [{ kind: 'email', value: 'trainer@example.test', trainer_id: 7 }], hub_assignments: [],
+    });
+    const result = await importFormationSessions({ formationId: 'hs-deal-1', eventIds: ['e1'], db, accessToken: 't',
+      fetchImpl: async () => ({ ok: true, status: 200, json: async () => event('e1', { attendees: [{ email: 'trainer@example.test', responseStatus: 'declined' }] }) }) });
+    expect(result).toMatchObject({ assignments: 1, declined: 1 });
+  });
+});
