@@ -8,6 +8,7 @@ const forms = (process.env.HUB_TYPEFORM_FORMS || 'dC321Zc5:nps,dK3VkCJ5:fin-de-f
   .split(',').map(item => item.split(':')).filter(([id]) => /^[A-Za-z0-9]{6,12}$/.test(id)).map(([id, usage]) => ({ id, usage: usage || null }));
 // Accounts hosted in the EU answer on the EU API; the other one replies 401/403/404.
 const bases = ['https://api.typeform.com', 'https://api.eu.typeform.com'];
+const scopeStart = process.env.HUB_SCOPE_START || '2026-12-15';
 
 async function typeformGet(path, token, fetchImpl) {
   let last;
@@ -57,7 +58,7 @@ async function describeForms({ token, fetchImpl = fetch }) {
 
 // Field references read on the real forms (15 Dec 2026).
 const mapping = {
-  nps: { recommendation: '544ac769-ee11-44d0-9c48-792bbba6ee14', contact: '01J67AW4BANWX6MY79P1GP2GBB', comments: { remarks: 'd5bf40cd-3edd-457a-99de-5122ab4cdf13' } },
+  nps: { recommendation: '544ac769-ee11-44d0-9c48-792bbba6ee14', contact: '01J67AW4BANWX6MY79P1GP2GBB', company: '3fcc8b8b-7b0b-436f-9950-11c36d6f8a7b', comments: { remarks: 'd5bf40cd-3edd-457a-99de-5122ab4cdf13' } },
   'fin-de-formation': { rating5: 'q_note', company: 'f2401e63-420d-4715-b4f0-7801e117e507',
     comments: { learned: 'q_appris', actions: 'q_mettre_en_place', deepen: 'q_approfondir' } },
 };
@@ -78,7 +79,8 @@ function mapResponse(item, form, observedAt) {
   const fields = mapping[form.usage];
   if (!fields || !item.submitted_at || !/^[A-Za-z0-9]+$/.test(String(item.response_id || item.token || ''))) return null;
   const numberAt = ref => { const value = answerOf(item, ref)?.number; return Number.isFinite(value) ? value : null; };
-  const company = form.usage === 'nps' ? answerOf(item, fields.contact)?.contact_info?.company ?? answerOf(item, fields.contact)?.contact_info?.company_name : answerOf(item, fields.company)?.text;
+  // NPS: the « Company » sub-field of the contact block answers on its own ref.
+  const company = answerOf(item, fields.company)?.text ?? answerOf(item, fields.contact)?.contact_info?.company;
   // Most links still carry the placeholder « xxxxx » in the hidden field: only a real value counts.
   const hidden = String(item.hidden?.client || '').trim();
   const usableHidden = hidden && !/^x+$/i.test(hidden) && !/^\{\{.*\}\}$/.test(hidden) && hidden.toLowerCase() !== 'client' ? hidden : '';
@@ -136,10 +138,12 @@ async function importEvaluations({ db, token, fetchImpl = fetch, now = () => new
   }
   // A link chosen by the AMO is never overwritten by the automatic matching.
   const manual = new Map((await db.select('hub_evaluations', 'select=id,session_id,client_id&match=eq.amo')).map(row => [row.id, row]));
-  const matched = rows.map(row => manual.has(row.id) ? { ...row, ...manual.get(row.id), match: 'amo' } : matchEvaluation(row, clients, sessionsByClient, nameScore));
+  const matched = rows.map(row => manual.has(row.id) ? { ...row, ...manual.get(row.id), match: 'amo' } : matchEvaluation(row, clients, sessionsByClient, nameScore))
+    // Q1 2027 scope (Nour, 15 Dec 2026): answers from the scope start, or tied to a formation the Hub keeps.
+    .filter(row => row.submitted_at >= scopeStart || row.session_id !== null);
   for (let index = 0; index < matched.length; index += 500) await db.upsert('hub_evaluations', matched.slice(index, index + 500), 'id');
   const count = match => matched.filter(row => row.match === match).length;
-  return { read: rows.length, auto: count('auto'), amo: count('amo'), ambiguous: count('ambiguous'), unmatched: count('unmatched'), unknownClient: count('unknown-client') };
+  return { read: rows.length, kept: matched.length, auto: count('auto'), amo: count('amo'), ambiguous: count('ambiguous'), unmatched: count('unmatched'), unknownClient: count('unknown-client') };
 }
 
 module.exports = { describeForms, flattenFields, typeformGet, forms, mapResponse, matchEvaluation, importEvaluations, anonymous };

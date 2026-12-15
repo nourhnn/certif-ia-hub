@@ -52,11 +52,13 @@ describe('Typeform evaluations', () => {
     expect(row.comments).toEqual({ learned: 'Écrire à [e-mail masqué] ou au [téléphone masqué]' });
     expect(JSON.stringify(row)).not.toMatch(/Prénom Fictif|participant@fictif/);
     const npsRow = mapResponse({ response_id: 'n1', submitted_at: '2026-12-08T17:10:00Z', answers: [
-      { field: { ref: '01J67AW4BANWX6MY79P1GP2GBB' }, contact_info: { first_name: 'Nom', email: 'x@y.test', company: 'ACME' } },
+      { field: { ref: 'a393ac42-f188-486d-8d21-043822d7e637' }, text: 'Nom' },
+      { field: { ref: '104c0fe5-5ba9-457b-95f2-373660865bc8' }, email: 'x@y.test' },
+      { field: { ref: '3fcc8b8b-7b0b-436f-9950-11c36d6f8a7b' }, text: 'ACME' },
       { field: { ref: '544ac769-ee11-44d0-9c48-792bbba6ee14' }, number: 9 },
     ] }, nps, 'now');
     expect(npsRow).toMatchObject({ client_label: 'ACME', recommendation: 9 });
-    expect(JSON.stringify(npsRow)).not.toContain('x@y.test');
+    expect(JSON.stringify(npsRow)).not.toMatch(/x@y\.test|"Nom"/);
     expect(anonymous('')).toBeNull();
   });
 

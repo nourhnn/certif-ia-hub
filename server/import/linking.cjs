@@ -15,6 +15,9 @@ const clientsFolderId = process.env.HUB_DRIVE_CLIENTS_FOLDER_ID || '1GXqUrNXQtxu
 const amoPipeline = process.env.HUB_HUBSPOT_AMO_PIPELINE || '3719944390';
 const sessionsCalendar = 'contact@certif-ia.fr';
 const internalDomain = '@certif-ia.fr';
+// Q1 2027 scope (Nour, 15 Dec 2026): formations held from this date, plus the beta trainers' current relations.
+const scopeStart = process.env.HUB_SCOPE_START || '2026-12-15';
+const betaTrainers = new Set((process.env.HUB_BETA_TRAINERS || '1,2,5,6,27').split(',').map(Number));
 // Words that say nothing about which client it is.
 const noise = new Set(['cabinet', 'conseil', 'conseils', 'expertise', 'expertises', 'expert', 'experts', 'comptable', 'comptables', 'associes',
   'associe', 'groupe', 'group', 'session', 'sas', 'sarl', 'and', 'des', 'les', 'formation', 'formations', 'visio', 'audit', 'societe', 'ec', 'et', 'de', 'la', 'le']);
@@ -158,11 +161,16 @@ async function proposeLinks({ db, hubspotToken, accessToken, since = '2026-11-01
         guests: event.guests.map(email => ({ email, trainerId: aliasOf('email', email) })) })),
     };
   });
+  // A deal is in scope when it has a session from the scope start (agenda first, HubSpot date otherwise),
+  // when it is already in the Hub, or when a beta trainer is planned on it.
+  const inScope = row => row.events.some(event => event.date >= scopeStart) || (row.date && row.date >= scopeStart)
+    || linkedFolder.has(`hs-deal-${row.dealId}`) || (row.suggestedTrainerId !== null && betaTrainers.has(Number(row.suggestedTrainerId)));
+  const scoped = rows.filter(inScope);
   return {
-    since, deals: rows,
+    since, scopeStart, outOfScope: rows.length - scoped.length, deals: scoped,
     folders: folders.map(item => ({ id: item.id, name: item.name })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
     trainers: profiles.map(profile => ({ id: profile.trainer_id, name: profile.display_name })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
-    foldersWithoutDeal: folders.filter(item => !usedFolders.has(item.id)).map(item => item.name).sort((a, b) => a.localeCompare(b, 'fr')),
+    foldersWithoutDeal: folders.filter(item => !new Set(scoped.map(row => row.suggestedFolderId)).has(item.id)).map(item => item.name).sort((a, b) => a.localeCompare(b, 'fr')),
   };
 }
 

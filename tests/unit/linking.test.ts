@@ -19,7 +19,8 @@ const response = (body: unknown) => ({ ok: true, status: 200, json: async () => 
 function fakeFetch(url: string) {
   if (url.includes('/deals/search')) return response({ results: [
     { id: '1', properties: { dealname: 'EXAE CONSEIL', date_de_formation: '2026-11-24', nom_du_formateur_2: 'Stan Fictif' } },
-    { id: '2', properties: { dealname: 'Cabinet Inconnu', date_de_formation: '2026-12-01' } },
+    { id: '2', properties: { dealname: 'Cabinet Inconnu', date_de_formation: '2026-12-20' } },
+    { id: '3', properties: { dealname: 'Ancien Client', date_de_formation: '2026-11-10' } },
   ] });
   if (url.includes('/associations/deals/companies')) return response({ results: [{ from: { id: '1' }, to: [{ toObjectId: 11 }] }] });
   if (url.includes('/companies/batch/read')) return response({ results: [{ id: '11', properties: { name: 'EXAE CONSEIL' } }] });
@@ -45,6 +46,9 @@ describe('link proposals', () => {
     expect(exae.events[0].guests).toEqual([{ email: 'trainer@example.test', trainerId: null }]);
     expect(unknown).toMatchObject({ dealId: '2', suggestedFolderId: null, events: [] });
     expect(result.foldersWithoutDeal).toEqual(['Autre Client']);
+    // Out of the Q1 scope: past deal, no session from 15 Dec, no beta trainer.
+    expect(result.deals.map((deal: { dealId: string }) => deal.dealId)).toEqual(['1', '2']);
+    expect(result.outOfScope).toBe(1);
   });
 
   it('refuses an invalid validated row before touching any source', async () => {

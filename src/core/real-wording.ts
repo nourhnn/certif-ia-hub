@@ -11,6 +11,9 @@ export const realWording: readonly (readonly [string, string])[] = [
   ['Rappel PWA puis WhatsApp 48 h après : démonstration uniquement', 'Relances à faire manuellement pendant la bêta'],
   ['Démonstration locale', 'Bêta · enregistrement partiel'],
   ['FICHE FORMATION · DONNÉES FICTIVES', 'FICHE FORMATION'],
+  // Validated with Nour (15 Dec 2026): the /5 rating grades the trainer; the /10 score is the training NPS.
+  ['Note de formation', 'Note formateur'],
+  ['note de formation', 'note formateur'],
   ['FICHE SESSION · EXEMPLE FICTIF', 'FICHE SESSION'],
   ['Démo locale · données et actions fictives', 'Bêta privée · données réelles'],
   ['Version 1.0 · projet à valider · mode démonstration actif', 'Bêta privée · données réelles'],
@@ -67,7 +70,7 @@ export const realWording: readonly (readonly [string, string])[] = [
 ];
 
 export function applyRealWording(text: string): string {
-  if (!/d[ée]mo|fictif|fictive|simul/i.test(text)) return text;
+  if (!/d[ée]mo|fictif|fictive|simul|note de formation/i.test(text)) return text;
   let result = text;
   for (const [from, to] of realWording) if (result.includes(from)) result = result.split(from).join(to);
   return result;
