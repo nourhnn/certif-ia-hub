@@ -60,7 +60,8 @@ async function wonDeals({ token, since, fetchImpl }) {
       filterGroups: [{ filters: [
         { propertyName: 'pipeline', operator: 'EQ', value: amoPipeline },
         { propertyName: 'hs_is_closed_won', operator: 'EQ', value: 'true' },
-        { propertyName: 'date_de_formation', operator: 'GTE', value: since },
+        // Date properties are filtered with a midnight-UTC timestamp in milliseconds.
+        { propertyName: 'date_de_formation', operator: 'GTE', value: String(Date.parse(since + 'T00:00:00Z')) },
       ] }],
       properties: ['dealname', 'date_de_formation', 'nom_du_formateur_2', 'nom_de_la_formation_2'],
       sorts: [{ propertyName: 'date_de_formation', direction: 'ASCENDING' }], limit: 100, after,
