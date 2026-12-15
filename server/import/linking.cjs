@@ -190,7 +190,7 @@ async function applyLink({ body, caller, db, hubspotToken, accessToken, fetchImp
     catch (error) { result.steps.drive = { error: error.code || 'unavailable' }; }
   } else result.steps.drive = { skipped: 'Aucun dossier Drive rattaché' };
   if (eventIds.length) {
-    try { result.steps.calendar = await importFormationSessions({ formationId, eventIds, db, accessToken, fetchImpl }); }
+    try { result.steps.calendar = await importFormationSessions({ formationId, eventIds, requestedBy: caller.userId, db, accessToken, fetchImpl }); }
     catch (error) { result.steps.calendar = { error: error.code || 'unavailable' }; }
   } else result.steps.calendar = { skipped: 'Aucun événement retenu' };
   return result;

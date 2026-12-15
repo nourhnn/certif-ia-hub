@@ -43,7 +43,7 @@ function clientsPage(){
     <div class="toolbar"><div class="group">
       <button class="${state.clientView==='cards'?'primary':'secondary'} tiny" onclick="changeTab('clientView','cards')">${mobileIcon('grid',16)} Cartes</button>
       <button class="${state.clientView==='table'?'primary':'secondary'} tiny" onclick="changeTab('clientView','table')">${mobileIcon('list',16)} Tableau</button>
-    </div><span class="badge purple">HubSpot non connecté</span></div>
+    </div>${window.HubRuntime.mode==='real'?`<button class="secondary tiny" onclick="go('linking')">Rattacher les sources</button>`:'<span class="badge purple">HubSpot non connecté</span>'}</div>
     ${!rows.length?'<p class="empty">Aucun client trouvé.</p>':`<div class="cia-mobile-only">${window.HubComponents.renderDirectoryList(rows.map(c=>{
     const d=clientDetails[c.id];
     const clientFormations=new Set(formations.filter(f=>f.clientId===c.id).map(f=>f.id));
@@ -79,7 +79,9 @@ function clientFicheSection(c,tab){
     // Real Drive documents: metadata only in the page, file served by an authorized route on demand.
     const kinds={AUDIT:'Audit',CADRAGE:'Cadrage',PROGRAMME:'Programme',SUPPORT:'Support',BILANS:'Bilan',AUTRE:'Document'};
     const docs=(window.HubDemoData.realDocuments||[]).filter(doc=>ids.has(doc.formationId));
-    return `<h2 class="reference-fiche-sr">Documents</h2>${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<div class="reference-document-row"><button type="button" class="reference-fiche-row" onclick="hubDownloadDocument('${esc(doc.id)}',this)"><span class="reference-fiche-ico">${mobileIcon('docs',16)}</span><span class="grow"><strong>${esc(doc.title)}</strong><small>${esc([kinds[doc.kind]||'Document',doc.modifiedAt?'Modifié le '+fmtDate(doc.modifiedAt.slice(0,10)):'',doc.trainerVisible?'Partagé avec le formateur':'Réservé AMO'].filter(Boolean).join(' · '))}</small></span><span class="reference-download-label">Télécharger</span></button><button type="button" class="ghost tiny reference-share-toggle" onclick="hubShareDocument('${esc(doc.id)}',${doc.trainerVisible?'false':'true'})">${doc.trainerVisible?'Retirer le partage':'Partager au formateur'}</button></div>`).join('')}</div>`:'<p class="empty">Aucun document importé depuis Drive pour ce client.</p>'}`;
+    const unlinked=formations.filter(f=>ids.has(f.id)&&!f.driveFolderLinked);
+    const notice=unlinked.length?`<p class="client-drive-missing" role="note">${mobileIcon('warning',16)} Aucun dossier Drive rattaché${unlinked.length<ids.size?' pour '+unlinked.map(f=>esc(f.title)).join(', '):''}. <button class="text-link" onclick="go('linking')">Rattacher les sources</button></p>`:'';
+    return `<h2 class="reference-fiche-sr">Documents</h2>${notice}${docs.length?`<div class="reference-fiche-group">${docs.map(doc=>`<div class="reference-document-row"><button type="button" class="reference-fiche-row" onclick="hubDownloadDocument('${esc(doc.id)}',this)"><span class="reference-fiche-ico">${mobileIcon('docs',16)}</span><span class="grow"><strong>${esc(doc.title)}</strong><small>${esc([kinds[doc.kind]||'Document',doc.modifiedAt?'Modifié le '+fmtDate(doc.modifiedAt.slice(0,10)):'',doc.trainerVisible?'Partagé avec le formateur':'Réservé AMO'].filter(Boolean).join(' · '))}</small></span><span class="reference-download-label">Télécharger</span></button><button type="button" class="ghost tiny reference-share-toggle" onclick="hubShareDocument('${esc(doc.id)}',${doc.trainerVisible?'false':'true'})">${doc.trainerVisible?'Retirer le partage':'Partager au formateur'}</button></div>`).join('')}</div>`:'<p class="empty">Aucun document importé depuis Drive pour ce client.</p>'}`;
   }
   if(tab==='documents'){
     const docs=db.deliverables.filter(doc=>ids.has(doc.formationId)&&doc.versions?.length);

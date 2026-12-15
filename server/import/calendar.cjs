@@ -1,4 +1,5 @@
 'use strict';
+const { randomUUID } = require('node:crypto');
 /**
  * Google Agenda (contact@certif-ia.fr) → Hub sessions and trainer assignments for one formation.
  * Read-only on the agenda. The agenda is the reference for dates and hours (HubSpot dates go stale).
@@ -77,6 +78,43 @@ function calendarLister(accessToken, fetchImpl = fetch) {
   };
 }
 
+// Validated with Nour: the assigned trainer files the programme and the support, once per formation.
+const trainerKinds = [['PROGRAMME', 'Programme de formation', -7], ['SUPPORT', 'Support pédagogique', -3]];
+const activeAssignment = ['Confirmée', 'Réalisée', 'À revalider'];
+
+function shiftDay(date, days) {
+  const value = new Date(date + 'T12:00:00Z');
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+/**
+ * Creates the deliverables the assigned trainer must file, so they can deposit from day one.
+ * Anchored on the formation's first session with that trainer; existing rows are never touched.
+ */
+async function ensureTrainerDeliverables(db, formationId, requestedBy) {
+  if (!requestedBy) return 0;
+  const sessions = await db.select('hub_sessions', `select=id,date,status&formation_id=eq.${formationId}&order=date.asc`);
+  const live = sessions.filter(row => row.status !== 'Annulée');
+  if (!live.length) return 0;
+  const assignments = await db.select('hub_assignments', `select=session_id,trainer_id,status&session_id=in.(${live.map(row => row.id).join(',')})`);
+  const trainers = new Map();
+  for (const session of live) {
+    for (const row of assignments) if (row.session_id === session.id && activeAssignment.includes(row.status) && !trainers.has(row.trainer_id)) trainers.set(row.trainer_id, session);
+  }
+  if (!trainers.size) return 0;
+  const existing = await db.select('hub_deliverables', `select=trainer_id,kind&formation_id=eq.${formationId}`);
+  const rows = [];
+  for (const [trainerId, session] of trainers) {
+    for (const [kind, title, offset] of trainerKinds) {
+      if (existing.some(row => row.trainer_id === trainerId && row.kind === kind)) continue;
+      rows.push({ id: 'D-' + randomUUID(), formation_id: formationId, session_id: session.id, trainer_id: trainerId, kind, title, due_date: shiftDay(session.date, offset), created_by: requestedBy });
+    }
+  }
+  for (const row of rows) await db.insert('hub_deliverables', row);
+  return rows.length;
+}
+
 async function readEvents(accessToken, eventIds, fetchImpl) {
   const items = [];
   for (const id of eventIds) {
@@ -90,7 +128,7 @@ async function readEvents(accessToken, eventIds, fetchImpl) {
   return items;
 }
 
-async function importFormationSessions({ formationId, eventIds, db, accessToken, fetchImpl = fetch, now = () => new Date() }) {
+async function importFormationSessions({ formationId, eventIds, requestedBy, db, accessToken, fetchImpl = fetch, now = () => new Date() }) {
   if (!/^hs-deal-\d+$/.test(String(formationId))) throw Object.assign(new Error('Invalid formation'), { code: 'invalid-record' });
   if (eventIds !== undefined && (!Array.isArray(eventIds) || eventIds.length > 50 || !eventIds.every(id => /^[A-Za-z0-9_]+$/.test(String(id))))) throw Object.assign(new Error('Invalid events'), { code: 'invalid-record' });
   const [formation] = await db.select('hub_formations', `select=id,client_id,location&id=eq.${formationId}`);
@@ -150,7 +188,10 @@ async function importFormationSessions({ formationId, eventIds, db, accessToken,
   const removed = existing.filter(row => row.source === 'agenda' && !seen.has(row.id) && !['Annulée', 'Remplacée', 'À revalider'].includes(row.status));
   for (const row of removed) await db.update('hub_assignments', `id=eq.${encodeURIComponent(row.id)}`, { status: 'À revalider' });
 
+  const deliverablesCreated = await ensureTrainerDeliverables(db, formation.id, requestedBy);
+
   return {
+    deliverablesCreated,
     // Diagnostics without content: a calendar shared as free/busy only returns events without titles.
     accessRole: events.accessRole ?? null,
     eventsSeen: events.length,

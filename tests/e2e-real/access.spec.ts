@@ -45,6 +45,26 @@ async function mockBackend(page: Page, calls: string[] = []) {
     if (!account) return route.fulfill({ status: 401, json: { error: 'unauthorized' } });
     if (!account.membership) return route.fulfill({ status: 403, json: { error: 'forbidden' } });
     if (route.request().url().endsWith('/membership')) return route.fulfill({ status: 200, json: account.membership });
+    if (route.request().url().endsWith('/sync')) {
+      const body = JSON.parse(route.request().postData() || '{}');
+      calls.push('SYNC ' + body.action + ' ' + JSON.stringify(body));
+      if (account.membership.role !== 'amo') return route.fulfill({ status: 403, json: { error: 'Réservé aux AMO.' } });
+      if (body.action === 'propose-links') return route.fulfill({ status: 200, json: {
+        since: '2026-11-01',
+        deals: [
+          { dealId: '1', dealName: 'ACME', companyName: 'ACME Conseil', date: '2026-11-24', trainerLabel: 'Alpha Fictif', multipleTrainers: false, title: null,
+            folderCandidates: [{ id: 'folder-acme-0001', name: 'Acme', score: 1 }], suggestedFolderId: 'folder-acme-0001', folderAlreadyLinked: false,
+            suggestedTrainerId: 901, trainerAlreadyLinked: false,
+            events: [{ id: 'e1', date: '2026-12-08', summary: 'ACME', score: 1, guests: [{ email: 'alpha@perso.test', trainerId: null }] }] },
+          { dealId: '2', dealName: 'Beta Inconnu', companyName: null, date: '2026-12-01', trainerLabel: null, multipleTrainers: false, title: null,
+            folderCandidates: [], suggestedFolderId: null, folderAlreadyLinked: false, suggestedTrainerId: null, trainerAlreadyLinked: false, events: [] },
+        ],
+        folders: [{ id: 'folder-acme-0001', name: 'Acme' }, { id: 'folder-orph-0001', name: 'Orphelin' }],
+        trainers: [{ id: 901, name: 'Alpha Fictif' }],
+        foldersWithoutDeal: ['Orphelin'],
+      } });
+      if (body.action === 'apply-link') return route.fulfill({ status: 200, json: { runId: 1, status: 'succeeded', counts: { dealId: body.dealId, steps: { drive: body.folderId ? { documents: 3 } : { skipped: 'x' }, calendar: body.eventIds.length ? { sessions: 1 } : { skipped: 'x' } } } } });
+    }
     if (route.request().url().endsWith('/scoping')) {
       calls.push('SCOPING ' + route.request().postData());
       return route.fulfill({ status: 200, json: { status: 'done' } });
@@ -333,3 +353,35 @@ test('the AMO records a scoping call held outside the Hub with its real date', a
   await expect.poll(() => calls.find(call => call.startsWith('SCOPING'))).toContain('"doneOn":"2026-12-01"');
   expect(calls.find(call => call.startsWith('SCOPING'))).toContain('"formationId":"hs-deal-10"');
 });
+
+test('the AMO validates the proposed links before anything is imported', async ({ page }) => {
+  const calls: string[] = [];
+  await mockBackend(page, calls);
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/linking');
+  await page.getByRole('button', { name: 'Calculer les propositions' }).click();
+  await expect(page.getByRole('button', { name: /À vérifier/ })).toContainText('1');
+  await page.getByRole('button', { name: /Toutes/ }).click();
+  const acme = page.locator('.linking-row[data-deal="1"]');
+  await expect(acme.locator('select').first()).toHaveValue('folder-acme-0001');
+  await expect(acme).toContainText('Sera relié au formateur choisi : alpha@perso.test');
+  expect(calls.filter(call => call.startsWith('SYNC apply-link'))).toHaveLength(0);
+  await page.getByRole('button', { name: 'Valider et importer' }).click();
+  await expect(page.getByText('Import terminé.')).toBeVisible();
+  const applied = calls.filter(call => call.startsWith('SYNC apply-link'));
+  expect(applied).toHaveLength(2);
+  expect(applied[0]).toContain('"folderId":"folder-acme-0001"');
+  expect(applied[0]).toContain('"eventIds":["e1"]');
+  expect(applied[0]).toContain('"guestEmails":["alpha@perso.test"]');
+  expect(applied[1]).toContain('"folderId":null');
+  await expect(acme).toContainText('3 document(s) Drive · 1 session(s)');
+  await expect(page.locator('.linking-orphans')).toContainText('Orphelin');
+});
+
+test('a trainer cannot open the linking page', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'alpha@example.test', '000000');
+  await page.goto('/#/interne/linking');
+  await expect(page.getByRole('button', { name: 'Calculer les propositions' })).toHaveCount(0);
+});
+

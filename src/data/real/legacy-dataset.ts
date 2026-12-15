@@ -80,7 +80,7 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     DEMO_KEY: `${realDataPrefix}-${userKey}`,
     trainers,
     clients: snapshot.clients.map(client => ({ ...client })),
-    formations: snapshot.formations.map(formation => ({ id: formation.id, clientId: formation.clientId, title: formation.title, status: formation.status, owner: 'AMO', sessionIds: [...formation.sessionIds] })),
+    formations: snapshot.formations.map(formation => ({ id: formation.id, clientId: formation.clientId, title: formation.title, status: formation.status, owner: 'AMO', sessionIds: [...formation.sessionIds], driveFolderLinked: formation.driveFolderLinked === true })),
     seedSessions,
     initialData: {
       sessions: seedSessions,

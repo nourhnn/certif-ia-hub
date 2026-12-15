@@ -37,7 +37,7 @@ module.exports = async function handler(request, response) {
           async () => importFormationDocuments({ formationId: body.formationId, db, accessToken: await googleAccessToken(request) })));
       case 'import-calendar':
         return response.status(200).json(await journal(db, 'google-calendar', { formationId: body.formationId }, caller.userId,
-          async () => importFormationSessions({ formationId: body.formationId, eventIds: body.eventIds, db, accessToken: await googleAccessToken(request) })));
+          async () => importFormationSessions({ formationId: body.formationId, eventIds: body.eventIds, requestedBy: caller.userId, db, accessToken: await googleAccessToken(request) })));
       case 'import-notion':
         return response.status(200).json(await journal(db, 'notion', { dataSource: 'Formateurs du Hub' }, caller.userId,
           () => importTrainerProfiles({ db, token: process.env.HUB_BETA_NOTION_TOKEN })));

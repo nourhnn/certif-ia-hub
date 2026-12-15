@@ -86,3 +86,26 @@ describe('agenda import', () => {
     await expect(importFormationSessions({ formationId: 'hs-deal-1', db, accessToken: 't', fetchImpl: async () => ({ ok: false, status: 404 }) })).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
+
+describe('trainer deliverables after an agenda import', () => {
+  it('creates programme and support once per formation for the assigned trainer', async () => {
+    const inserted: Record<string, unknown>[] = [];
+    const tables: Record<string, Record<string, unknown>[]> = {
+      hub_formations: [formation], hub_clients: [{ id: 'hs-company-1', name: 'ACME' }],
+      hub_trainer_aliases: [{ kind: 'email', value: 'trainer@example.test', trainer_id: 7 }], hub_assignments: [], hub_deliverables: [],
+    };
+    const base = fakeDb(tables);
+    const db = {
+      ...base,
+      select: async (table: string, query: string) => {
+        if (table === 'hub_assignments' && query.includes('status')) return [{ session_id: 10, trainer_id: 7, status: 'Confirmée' }, { session_id: 11, trainer_id: 7, status: 'Confirmée' }];
+        if (table === 'hub_sessions' && query.includes('formation_id')) return [{ id: 10, date: '2026-12-08', status: 'Planifiée' }, { id: 11, date: '2027-01-05', status: 'Planifiée' }];
+        return base.select(table, query);
+      },
+      insert: async (_table: string, row: Record<string, unknown>) => { inserted.push(row); return [row]; },
+    };
+    const result = await importFormationSessions({ formationId: 'hs-deal-1', requestedBy: 'u-1', db, accessToken: 't', fetchImpl: calendar([event('e1')]), now: () => new Date('2026-12-10T12:00:00Z') });
+    expect(result.deliverablesCreated).toBe(2);
+    expect(inserted.map(row => [row.kind, row.session_id, row.trainer_id, row.due_date, row.created_by])).toEqual([['PROGRAMME', 10, 7, '2026-12-01', 'u-1'], ['SUPPORT', 10, 7, '2026-12-05', 'u-1']]);
+  });
+});

@@ -175,3 +175,6 @@ button.reference-fiche-row:hover{background:var(--fiche-fill)}
 .client-hubspot-link{display:inline-flex;align-items:center;margin-top:10px;min-height:40px;text-decoration:none}
 .client-note-text{display:block;white-space:pre-line;line-height:1.5;overflow-wrap:anywhere}
 .client-hubspot-note small{margin-top:6px}
+
+.client-drive-missing{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,#d97706 12%,transparent);font-size:13px}
+.client-drive-missing .text-link{border:0;background:none;padding:0;color:var(--pd-accent);font:inherit;font-weight:650;cursor:pointer}
