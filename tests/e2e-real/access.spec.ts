@@ -63,6 +63,7 @@ async function mockBackend(page: Page, calls: string[] = []) {
         trainers: [{ id: 901, name: 'Alpha Fictif' }],
         foldersWithoutDeal: ['Orphelin'],
       } });
+      if (body.action === 'link-evaluation') return route.fulfill({ status: 200, json: { linked: true } });
       if (body.action === 'apply-link') return route.fulfill({ status: 200, json: { runId: 1, status: 'succeeded', counts: { dealId: body.dealId, steps: { drive: body.folderId ? { documents: 3 } : { skipped: 'x' }, calendar: body.eventIds.length ? { sessions: 1 } : { skipped: 'x' } } } } });
     }
     if (route.request().url().endsWith('/scoping')) {
@@ -88,8 +89,15 @@ async function mockBackend(page: Page, calls: string[] = []) {
       })),
       clients: sees ? [{ id: 'hs-company-1', name: 'CLIENT FICTIF' }] : [],
       formations: sees ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test, 31000 Toulouse', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
-      sessions: !sees ? [] : [{ id: 501, formationId: 'hs-deal-10', date: '2027-01-05', start: '09:30', end: '17:30', city: null, address: '1 rue Test', people: null, required: 1, status: 'Planifiée', topic: null }],
-      assignments: sees ? [{ id: 'A1', sessionId: 501, trainerId: 901, status: 'Confirmée' }] : [],
+      sessions: !sees ? [] : [{ id: 501, formationId: 'hs-deal-10', date: '2027-01-05', start: '09:30', end: '17:30', city: null, address: '1 rue Test', people: null, required: 1, status: 'Planifiée', topic: null },
+        { id: 502, formationId: 'hs-deal-10', date: '2026-12-08', start: '09:30', end: '17:30', city: null, address: '1 rue Test', people: null, required: 1, status: 'Planifiée', topic: null }],
+      assignments: sees ? [{ id: 'A1', sessionId: 501, trainerId: 901, status: 'Confirmée' }, { id: 'A2', sessionId: 502, trainerId: 901, status: 'Confirmée' }] : [],
+      // Mirrors RLS: evaluations reach the AMO only.
+      evaluations: membership.role === 'amo' ? [
+        { id: 'tf-f1-r1', kind: 'nps', submittedAt: '2026-12-08T17:00:00Z', clientLabel: 'Client fictif', clientId: 'hs-company-1', sessionId: 502, match: 'auto', recommendation: 9, rating5: null, comments: {} },
+        { id: 'tf-f2-r2', kind: 'fin-de-formation', submittedAt: '2026-12-08T17:05:00Z', clientLabel: 'Client fictif', clientId: 'hs-company-1', sessionId: 502, match: 'auto', recommendation: null, rating5: 4, comments: { learned: 'Remarque anonyme' } },
+        { id: 'tf-f2-r3', kind: 'fin-de-formation', submittedAt: '2026-12-09T09:00:00Z', clientLabel: 'Inconnu SA', clientId: null, sessionId: null, match: 'unknown-client', recommendation: null, rating5: 5, comments: {} },
+      ] : undefined,
       proposals: [],
       deliverables: sees ? [{ id: DELIVERABLE, formationId: 'hs-deal-10', sessionId: 501, trainerId: 901, kind: 'PROGRAMME', title: 'Programme fictif', status: deliverableStatus, dueDate: '2026-12-29', versions: deliverableStatus === 'À fournir' ? [] : [{ id: '00000000-0000-4000-8000-0000000000e1', number: 1, filename: 'programme.pdf', mimeType: 'application/pdf', status: deliverableStatus, submittedAt: '2026-12-10T05:00:00Z', comment: null, note: null }] }] : [],
       availability: [],
@@ -379,7 +387,7 @@ test('the AMO validates the proposed links before anything is imported', async (
   expect(applied[0]).toContain('"guestEmails":["alpha@perso.test"]');
   expect(applied[1]).toContain('"folderId":null');
   await expect(acme).toContainText('3 document(s) Drive · 1 session(s)');
-  await expect(page.locator('.linking-orphans')).toContainText('Orphelin');
+  await expect(page.locator('.linking-orphans').last()).toContainText('Orphelin');
 });
 
 test('a trainer cannot open the linking page', async ({ page }) => {
@@ -411,4 +419,33 @@ test('a trainer session carries no staffing data about its own profile', async (
   await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
   expect(await page.evaluate('JSON.stringify(trainerProfileField(901).staffing ?? null)')).toBe('null');
   expect(await page.evaluate('trainers.find(t => t.id === 901).rate')).toBeNull();
+});
+
+test('Typeform answers tied to a past session count as held and feed the trainer indicators', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'amo@example.test');
+  await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
+  expect(await page.evaluate('db.sessions.find(s => s.id === 502).status')).toBe('Réalisée');
+  expect(await page.evaluate('db.sessions.find(s => s.id === 501).status')).toBe('Planifiée');
+  expect(await page.evaluate('trainerNpsValue(901)')).toBe(9);
+  expect(await page.evaluate('trainerFormationRating(901)')).toBe(4);
+  expect(await page.evaluate('trainerFormationRating(901, true)')).toBeNull();
+});
+
+test('the AMO attaches a Typeform answer the Hub could not match', async ({ page }) => {
+  const calls: string[] = [];
+  await mockBackend(page, calls);
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/linking');
+  await expect(page.locator('.linking-typeform')).toContainText('À rattacher à la main · 1');
+  await page.locator('.linking-evaluation select').selectOption('502');
+  await expect.poll(() => calls.find(call => call.startsWith('SYNC link-evaluation'))).toContain('"sessionId":502');
+  await expect(page.locator('.linking-evaluation')).toHaveCount(0);
+});
+
+test('a trainer never receives the Typeform answers', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'alpha@example.test');
+  await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
+  expect(await page.evaluate('JSON.stringify(window.HubDemoData.realEvaluations)')).toBe('[]');
 });

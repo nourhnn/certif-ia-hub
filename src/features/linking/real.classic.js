@@ -51,6 +51,40 @@
     } catch (error) { store.notion = { state: 'error', text: error.message || 'Mise à jour Notion impossible.' }; }
     render();
   };
+  window.linkingTypeform = async () => {
+    store.typeform = { state: 'loading' }; render();
+    try {
+      const run = await sync({ action: 'import-typeform' });
+      if (run.status !== 'succeeded') throw new Error(run.errorCode === 'unauthorized' ? 'Typeform refuse la clé du Hub.' : 'Import Typeform impossible.');
+      const c = run.counts || {};
+      store.typeform = { state: 'ok', text: `${c.read ?? 0} réponse(s) lue(s) · ${(c.auto ?? 0) + (c.amo ?? 0)} rattachée(s) · ${c.ambiguous ?? 0} ambiguë(s) · ${c.unmatched ?? 0} sans session · ${c.unknownClient ?? 0} client non reconnu. Rechargez le Hub pour voir les résultats.` };
+    } catch (error) { store.typeform = { state: 'error', text: error.message || 'Import Typeform impossible.' }; }
+    render();
+  };
+  window.linkingEvaluation = async (evaluationId, value) => {
+    if (!value) return;
+    try { await sync({ action: 'link-evaluation', evaluationId, sessionId: Number(value) }); (store.linkedEvaluations ||= new Set()).add(evaluationId); }
+    catch (error) { flash(error.message); }
+    render();
+  };
+  function evaluationsBlock() {
+    const pending = (window.HubDemoData.realEvaluations || []).filter(item => ['ambiguous', 'unmatched', 'unknown-client'].includes(item.match) && !store.linkedEvaluations?.has(item.id));
+    const labels = { ambiguous: 'Plusieurs sessions possibles', unmatched: 'Aucune session ce jour-là', 'unknown-client': 'Client non reconnu' };
+    const sessionsNear = item => db.sessions.filter(session => session.status !== 'Annulée' && Math.abs(Date.parse(session.date) - Date.parse(item.submittedAt.slice(0, 10))) <= 7 * 86400000
+      && (!item.clientId || formOf(session)?.clientId === item.clientId)).sort((a, b) => a.date.localeCompare(b.date));
+    const rows = pending.slice(0, 60).map(item => {
+      const options = sessionsNear(item);
+      return `<li class="linking-evaluation"><span class="grow"><strong>${esc(fmtDate(item.submittedAt.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' }))} · ${esc(item.clientLabel || 'Client non saisi')}</strong>
+        <small>${item.kind === 'nps' ? 'NPS ' + (item.recommendation ?? '—') + '/10' : 'Note ' + (item.rating5 ?? '—') + '/5'} · ${labels[item.match]}</small></span>
+        <select class="field" aria-label="Session à rattacher" onchange="linkingEvaluation('${esc(item.id)}',this.value)"><option value="">${options.length ? 'Choisir la session…' : 'Aucune session à ± 7 jours'}</option>
+        ${options.map(session => `<option value="${session.id}">${esc(fmtDate(session.date, { day: 'numeric', month: 'short' }))} · ${esc(clientOf(formOf(session)).name)}</option>`).join('')}</select></li>`;
+    }).join('');
+    return `<section class="linking-typeform"><h2 class="section-title">Évaluations Typeform</h2>
+      <p class="item-sub">Notes et remarques anonymes des formulaires NPS et fin de formation, rattachées par client et date. Réservé à l’AMO.</p>
+      <div class="linking-notion"><button class="secondary tiny" ${store.typeform?.state === 'loading' ? 'disabled' : ''} onclick="linkingTypeform()">${store.typeform?.state === 'loading' ? 'Import des évaluations…' : 'Importer les évaluations Typeform'}</button>${store.typeform?.text ? `<span class="${store.typeform.state === 'error' ? 'is-error' : ''}" role="status">${esc(store.typeform.text)}</span>` : ''}</div>
+      ${pending.length ? `<details class="linking-orphans linking-pending-evaluations" open><summary>À rattacher à la main · ${pending.length}</summary><ul class="linking-evaluations">${rows}</ul>${pending.length > 60 ? '<p class="item-sub">60 premières affichées, les plus récentes d’abord.</p>' : ''}</details>` : ''}
+    </section>`;
+  }
   const notionBlock = () => `<div class="linking-notion"><button class="secondary tiny" ${store.notion?.state === 'loading' ? 'disabled' : ''} onclick="linkingTrainers()">${store.notion?.state === 'loading' ? 'Mise à jour des formateurs…' : 'Mettre à jour les formateurs depuis Notion'}</button>${store.notion?.text ? `<span class="${store.notion.state === 'error' ? 'is-error' : ''}" role="status">${esc(store.notion.text)}</span>` : ''}</div>`;
 
   /** Guest emails that will become trainer aliases: only an unknown, single external guest per chosen event. */
@@ -118,7 +152,7 @@
     const head = `${intro('Rattacher les <em>sources.</em>', 'Transactions HubSpot gagnées depuis le 1er novembre : le Hub propose le dossier Drive, les sessions de l’agenda et le formateur. Rien n’est importé avant votre validation.')}`;
     if (window.HubRuntime.mode !== 'real') return head + '<p class="empty">Disponible dans la bêta privée, sur les données réelles.</p>';
     if (state.role !== 'amo') return head + '<p class="empty">Réservé aux AMO.</p>';
-    if (!store.data) return `${head}${notionBlock()}<div class="linking-start">${store.error ? `<p class="empty" role="alert">${esc(store.error)}</p>` : ''}
+    if (!store.data) return `${head}${notionBlock()}${evaluationsBlock()}<div class="linking-start">${store.error ? `<p class="empty" role="alert">${esc(store.error)}</p>` : ''}
       <button class="primary" ${store.phase === 'loading' ? 'disabled' : ''} onclick="linkingPropose()">${store.phase === 'loading' ? 'Lecture de HubSpot, du Drive et de l’agenda…' : 'Calculer les propositions'}</button>
       <p class="item-sub">Lecture seule : HubSpot, le dossier « 4. CLIENTS » du Drive et l’agenda contact@.</p></div>`;
     const deals = store.data.deals;
@@ -126,7 +160,7 @@
     const shown = deals.filter(deal => store.filter === 'all' || (store.filter === 'review' ? needsReview(deal) : !needsReview(deal)));
     const selected = deals.filter(deal => choiceFor(deal).include && !choiceFor(deal).result?.ok).length;
     const busy = store.phase === 'applying';
-    return `${head}${notionBlock()}
+    return `${head}${notionBlock()}${evaluationsBlock()}
       <div class="linking-toolbar"><div class="linking-tabs" role="group" aria-label="Filtrer les transactions">${[['review', 'À vérifier', counts.review], ['ready', 'Prêtes', counts.ready], ['all', 'Toutes', counts.all]].map(([key, label, count]) => `<button type="button" aria-pressed="${store.filter === key}" onclick="linkingFilter('${key}')">${label}<small>${count}</small></button>`).join('')}</div>
         <button class="ghost tiny" ${busy ? 'disabled' : ''} onclick="linkingPropose()">Recalculer</button></div>
       <div class="linking-list">${shown.map(dealRow).join('') || '<p class="empty">Aucune transaction dans cette vue.</p>'}</div>

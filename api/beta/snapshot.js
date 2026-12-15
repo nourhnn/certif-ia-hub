@@ -22,7 +22,7 @@ module.exports = async function handler(request, response) {
     };
     const amo = caller.role === 'amo';
     // Every read uses the caller's token: RLS and column grants decide what comes back.
-    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows, scopingRows, professionalRows, internalRows] = await Promise.all([
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows, scopingRows, professionalRows, internalRows, evaluationRows] = await Promise.all([
       read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
       read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
       amo
@@ -39,6 +39,7 @@ module.exports = async function handler(request, response) {
       amo ? read('hub_scoping_calls?select=formation_id,status,done_on,outside_hub') : Promise.resolve([]),
       read('hub_trainer_professional?select=trainer_id,career,education,expertise,achievements,linkedin,verticals'),
       amo ? read('hub_trainer_internal?select=*') : Promise.resolve([]),
+      amo ? read('hub_evaluations?select=id,kind,submitted_at,client_label,client_id,session_id,match,recommendation,rating5,comments&order=submitted_at.desc') : Promise.resolve([]),
     ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
@@ -110,6 +111,9 @@ module.exports = async function handler(request, response) {
         id: row.id, clientId: row.client_id, name: row.full_name, role: row.job_title ?? null,
         email: row.email ?? null, phone: row.phone ?? null, dealContact: row.deal_contact === true,
       })),
+      evaluations: evaluationRows.map(row => ({ id: row.id, kind: row.kind, submittedAt: row.submitted_at, clientLabel: row.client_label ?? null, clientId: row.client_id ?? null,
+        sessionId: row.session_id ?? null, match: row.match, recommendation: row.recommendation === null ? null : Number(row.recommendation),
+        rating5: row.rating5 === null ? null : Number(row.rating5), comments: row.comments && typeof row.comments === 'object' ? row.comments : {} })),
       scopingCalls: scopingRows.map(row => ({ formationId: row.formation_id, status: row.status, doneOn: row.done_on, outsideHub: row.outside_hub === true })),
       clientProfiles: profileRows.map(row => ({
         clientId: row.client_id, domain: row.domain ?? null, website: row.website ?? null, linkedin: row.linkedin ?? null,

@@ -6,7 +6,7 @@ const { importFormationDocuments } = require('../../server/import/drive.cjs');
 const { importTrainerProfiles } = require('../../server/import/notion.cjs');
 const { importFormationSessions } = require('../../server/import/calendar.cjs');
 const { proposeLinks, applyLink } = require('../../server/import/linking.cjs');
-const { describeForms } = require('../../server/import/typeform.cjs');
+const { describeForms, importEvaluations } = require('../../server/import/typeform.cjs');
 
 /**
  * AMO-triggered imports and AMO-validated links. Every run is journaled. Responses carry counts and
@@ -18,6 +18,8 @@ const { describeForms } = require('../../server/import/typeform.cjs');
  *   { action: 'link-trainer-alias', kind: 'hubspot_name' | 'email', value, trainerId }
  *   { action: 'link-drive-folder', formationId, folderId }
  *   { action: 'link-session-folder', sessionId, folderId }
+ *   { action: 'import-typeform' }  — evaluations: scores and anonymous comments, matched by client + date
+ *   { action: 'link-evaluation', evaluationId, sessionId }
  *   { action: 'describe-typeform' }  — read-only: questions and hidden fields of the evaluation forms
  *   { action: 'propose-links', since? }  — read-only proposals for the AMO to validate
  *   { action: 'apply-link', dealId, folderId|null, eventIds, trainerId|null, trainerLabel, guestEmails }
@@ -61,6 +63,16 @@ module.exports = async function handler(request, response) {
         const [session] = await db.select('hub_sessions', `select=id&id=eq.${body.sessionId}`);
         if (!session) return response.status(404).json({ error: 'Session inconnue.' });
         await db.upsert('hub_session_folders', [{ session_id: body.sessionId, folder_id: body.folderId, confirmed_by: caller.userId, confirmed_at: new Date().toISOString() }], 'session_id');
+        return response.status(200).json({ linked: true });
+      }
+      case 'import-typeform':
+        return response.status(200).json(await journal(db, 'typeform', {}, caller.userId, () => importEvaluations({ db, token: process.env.HUB_TYPEFORM_TOKEN })));
+      case 'link-evaluation': {
+        if (!/^tf-[A-Za-z0-9]+-[A-Za-z0-9]+$/.test(String(body.evaluationId)) || !Number.isSafeInteger(body.sessionId)) return response.status(422).json({ error: 'Lien invalide.' });
+        const [session] = await db.select('hub_sessions', `select=id,formation_id&id=eq.${body.sessionId}`);
+        if (!session) return response.status(404).json({ error: 'Session inconnue.' });
+        const [formation] = await db.select('hub_formations', `select=client_id&id=eq.${encodeURIComponent(session.formation_id)}`);
+        await db.update('hub_evaluations', `id=eq.${encodeURIComponent(body.evaluationId)}`, { session_id: session.id, client_id: formation?.client_id ?? null, match: 'amo' });
         return response.status(200).json({ linked: true });
       }
       case 'describe-typeform':

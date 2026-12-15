@@ -17,6 +17,10 @@ export interface RealClientProfile {
   address: string | null; postalCode: string | null; city: string | null; region: string | null; country: string | null;
   owner: string | null; lastActivityAt: string | null; lastContactedAt: string | null; hubspotUrl: string | null;
 }
+export interface RealEvaluation {
+  id: string; kind: 'nps' | 'fin-de-formation'; submittedAt: string; clientLabel: string | null; clientId: string | null; sessionId: number | null;
+  match: 'auto' | 'amo' | 'ambiguous' | 'unmatched' | 'unknown-client'; recommendation: number | null; rating5: number | null; comments: Record<string, string>;
+}
 export interface RealDocument { id: string; formationId: string; sessionId: number | null; kind: string; title: string; mimeType: string; modifiedAt: string | null; trainerVisible: boolean }
 export interface RealSession { id: number; formationId: string; date: string; start: string | null; end: string | null; city: string | null; address: string | null; people: number | null; required: number; status: string; topic: string | null }
 export interface RealSnapshot {
@@ -35,6 +39,7 @@ export interface RealSnapshot {
   /** AMO only; absent for trainers. */
   contacts?: RealContact[];
   clientProfiles?: RealClientProfile[];
+  evaluations?: RealEvaluation[];
   scopingCalls?: { formationId: string; status: 'done'; doneOn: string; outsideHub: boolean }[];
 }
 

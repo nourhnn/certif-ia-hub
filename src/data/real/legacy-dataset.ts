@@ -79,10 +79,15 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     projects: profile.professional?.achievements ? [profile.professional.achievements] : undefined,
   }]));
   // The agenda gives the address; the deal gives participants per session and the full address with the city.
+  // Evaluations tied to a session are evidence it took place: such a past session counts as held.
+  const evaluations = snapshot.evaluations ?? [];
+  const evaluated = new Set(evaluations.filter(item => item.sessionId !== null).map(item => item.sessionId));
+  const today = new Date().toISOString().slice(0, 10);
+  const held = (session: { id: number; date: string; status: string }) => session.status === 'Planifiée' && evaluated.has(session.id) && session.date <= today;
   const seedSessions = snapshot.sessions.map(session => {
     const formation = snapshot.formations.find(item => item.id === session.formationId);
     return {
-      ...session, start: session.start ?? '', end: session.end ?? '',
+      ...session, status: held(session) ? 'Réalisée' : session.status, heldEvidence: held(session) ? 'Évaluations reçues' : null, start: session.start ?? '', end: session.end ?? '',
       address: session.address ?? formation?.location ?? null,
       city: session.city ?? cityOf(session.address) ?? cityOf(formation?.location ?? null) ?? '',
       people: session.people ?? formation?.participants ?? null,
@@ -107,7 +112,10 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
         id: 'F' + call.formationId, formationId: call.formationId, status: 'done', completedOn: call.doneOn, outsideHub: call.outsideHub,
         duration: 30, proposals: [], date: call.doneOn, start: '', end: '', meet: '', notes: '', history: [], checklist: {}, trainerResponse: 'unknown', clientResponse: 'unknown',
       }])) },
-      assignments: snapshot.assignments.map(assignment => ({ ...assignment })),
+      assignments: snapshot.assignments.map(assignment => {
+        const session = snapshot.sessions.find(item => item.id === assignment.sessionId);
+        return session && held(session) && assignment.status === 'Confirmée' ? { ...assignment, status: 'Réalisée' } : { ...assignment };
+      }),
       deliverables: [
         // Trainer deliverables: versions point to the private bucket through `remote:` keys.
         ...snapshot.deliverables.map(item => ({
@@ -150,7 +158,14 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
       }];
     })),
     realDocuments: snapshot.documents.map(document => ({ ...document })),
-    missionRatings: {},
+    // Average of the answers tied to the session; not public until an AMO reviews them.
+    missionRatings: Object.fromEntries(snapshot.assignments.filter(assignment => evaluated.has(assignment.sessionId)).map(assignment => {
+      const answers = evaluations.filter(item => item.sessionId === assignment.sessionId);
+      const average = (values: (number | null)[]) => { const valid = values.filter((value): value is number => typeof value === 'number' && Number.isFinite(value)); return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : null; };
+      return [assignment.id, { nps: average(answers.map(item => item.recommendation)), formation5: average(answers.map(item => item.rating5)), public: false,
+        npsCount: answers.filter(item => item.recommendation !== null).length, formationCount: answers.filter(item => item.rating5 !== null).length, source: 'Typeform' }];
+    })),
+    realEvaluations: evaluations,
     proposedReliabilityWeights: null,
     historyScenarios: [],
     feedbackDemoSources: {},

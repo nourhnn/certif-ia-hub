@@ -22,6 +22,7 @@ insert into public.hub_sessions (source_key,formation_id,date,start_time,end_tim
  values ('k1','hs-deal-10','2027-01-05','09:30','17:30',now()),('k2','hs-deal-20','2027-01-06',null,null,now());
 insert into public.hub_assignments values ('A1',(select id from public.hub_sessions where source_key='k1'),901,'Confirmée','agenda'),
  ('A2',(select id from public.hub_sessions where source_key='k2'),902,'Annulée','agenda');
+insert into public.hub_evaluations (id,form_id,kind,submitted_at,match,rating5,source_observed_at) values ('tf-form1-resp1','form1','fin-de-formation',now(),'unknown-client',5,now());
 insert into public.hub_scoping_calls (formation_id,status,done_on,recorded_by) values ('hs-deal-10','done','2026-12-01','00000000-0000-4000-8000-0000000000a1');
 insert into public.hub_client_profiles (client_id,industry,employees_company,owner_name,source_observed_at) values ('hs-company-1','Conseil',26,'AMO Fictif',now());
 insert into public.hub_client_contacts values ('hs-contact-1','hs-company-1','Contact Fictif','Associé','contact@example.test','+33100000000',true,now());
@@ -55,6 +56,7 @@ select pg_temp.expect('amo trainer professional',(select count(*) from public.hu
 select pg_temp.expect('amo trainer internal',(select count(*) from public.hub_trainer_internal),2);
 select pg_temp.expect('amo scoping calls',(select count(*) from public.hub_scoping_calls),1);
 select pg_temp.expect('amo session folders',(select count(*) from public.hub_session_folders),0);
+select pg_temp.expect('amo evaluations',(select count(*) from public.hub_evaluations),1);
 do $$ begin delete from public.hub_scoping_calls; raise exception 'FAIL amo deletes from client'; exception when insufficient_privilege then raise notice 'ok amo client write refused'; end $$;
 select pg_temp.expect('amo internal fields',(select count(*) from public.hub_formations_amo where drive_folder_id='folderA'),1);
 reset role;
@@ -76,6 +78,7 @@ select pg_temp.expect('alpha own professional only',(select count(*) from public
 select pg_temp.expect('alpha no other professional',(select count(*) from public.hub_trainer_professional where trainer_id<>901),0);
 select pg_temp.expect('alpha no internal data, even own',(select count(*) from public.hub_trainer_internal),0);
 select pg_temp.expect('alpha scoping calls',(select count(*) from public.hub_scoping_calls),0);
+select pg_temp.expect('alpha evaluations',(select count(*) from public.hub_evaluations),0);
 do $$ begin insert into public.hub_session_folders (session_id,folder_id,confirmed_by) values (1,'abcdefghijkl','00000000-0000-4000-8000-0000000000a1'); raise exception 'FAIL alpha writes session folder'; exception when insufficient_privilege then raise notice 'ok alpha session folder write refused'; end $$;
 do $$ begin insert into public.hub_client_profiles (client_id,source_observed_at) values ('hs-company-2',now()); raise exception 'FAIL alpha writes profile'; exception when insufficient_privilege then raise notice 'ok alpha profile write refused'; end $$;
 select pg_temp.expect('alpha aliases',(select count(*) from public.hub_trainer_aliases),0);
