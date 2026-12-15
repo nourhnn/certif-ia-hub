@@ -31,3 +31,5 @@
   .linking-fields{grid-template-columns:1fr}
   .linking-footer{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
+.linking-notion{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 16px;font-size:13px;color:var(--pd-muted)}
+.linking-notion .is-error{color:#c2413b}

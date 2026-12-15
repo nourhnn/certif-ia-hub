@@ -41,6 +41,17 @@
     render();
   };
   window.linkingFilter = value => { store.filter = value; render(); };
+  window.linkingTrainers = async () => {
+    store.notion = { state: 'loading' }; render();
+    try {
+      const run = await sync({ action: 'import-notion' });
+      if (run.status !== 'succeeded') throw Object.assign(new Error(run.errorCode === 'unauthorized' ? 'Notion refuse l’accès : reconnectez l’intégration du Hub à la page des formateurs.' : 'Mise à jour Notion impossible.'), {});
+      const c = run.counts || {};
+      store.notion = { state: 'ok', text: `${c.upserted ?? 0} formateur(s) à jour · ${c.created ?? 0} nouveau(x) · ${c.professionalProfiles ?? 0} profil(s) professionnel(s)${c.invalid?.length ? ' · ' + c.invalid.length + ' fiche(s) incomplète(s)' : ''}${c.conflicts?.length ? ' · ' + c.conflicts.length + ' conflit(s)' : ''}` };
+    } catch (error) { store.notion = { state: 'error', text: error.message || 'Mise à jour Notion impossible.' }; }
+    render();
+  };
+  const notionBlock = () => `<div class="linking-notion"><button class="secondary tiny" ${store.notion?.state === 'loading' ? 'disabled' : ''} onclick="linkingTrainers()">${store.notion?.state === 'loading' ? 'Mise à jour des formateurs…' : 'Mettre à jour les formateurs depuis Notion'}</button>${store.notion?.text ? `<span class="${store.notion.state === 'error' ? 'is-error' : ''}" role="status">${esc(store.notion.text)}</span>` : ''}</div>`;
 
   /** Guest emails that will become trainer aliases: only an unknown, single external guest per chosen event. */
   function guestAliases(deal, choice) {
@@ -106,7 +117,7 @@
     const head = `${intro('Rattacher les <em>sources.</em>', 'Transactions HubSpot gagnées depuis le 1er novembre : le Hub propose le dossier Drive, les sessions de l’agenda et le formateur. Rien n’est importé avant votre validation.')}`;
     if (window.HubRuntime.mode !== 'real') return head + '<p class="empty">Disponible dans la bêta privée, sur les données réelles.</p>';
     if (state.role !== 'amo') return head + '<p class="empty">Réservé aux AMO.</p>';
-    if (!store.data) return `${head}<div class="linking-start">${store.error ? `<p class="empty" role="alert">${esc(store.error)}</p>` : ''}
+    if (!store.data) return `${head}${notionBlock()}<div class="linking-start">${store.error ? `<p class="empty" role="alert">${esc(store.error)}</p>` : ''}
       <button class="primary" ${store.phase === 'loading' ? 'disabled' : ''} onclick="linkingPropose()">${store.phase === 'loading' ? 'Lecture de HubSpot, du Drive et de l’agenda…' : 'Calculer les propositions'}</button>
       <p class="item-sub">Lecture seule : HubSpot, le dossier « 4. CLIENTS » du Drive et l’agenda contact@.</p></div>`;
     const deals = store.data.deals;
@@ -114,7 +125,7 @@
     const shown = deals.filter(deal => store.filter === 'all' || (store.filter === 'review' ? needsReview(deal) : !needsReview(deal)));
     const selected = deals.filter(deal => choiceFor(deal).include && !choiceFor(deal).result?.ok).length;
     const busy = store.phase === 'applying';
-    return `${head}
+    return `${head}${notionBlock()}
       <div class="linking-toolbar"><div class="linking-tabs" role="group" aria-label="Filtrer les transactions">${[['review', 'À vérifier', counts.review], ['ready', 'Prêtes', counts.ready], ['all', 'Toutes', counts.all]].map(([key, label, count]) => `<button type="button" aria-pressed="${store.filter === key}" onclick="linkingFilter('${key}')">${label}<small>${count}</small></button>`).join('')}</div>
         <button class="ghost tiny" ${busy ? 'disabled' : ''} onclick="linkingPropose()">Recalculer</button></div>
       <div class="linking-list">${shown.map(dealRow).join('') || '<p class="empty">Aucune transaction dans cette vue.</p>'}</div>
