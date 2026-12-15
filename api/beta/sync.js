@@ -6,6 +6,7 @@ const { importFormationDocuments } = require('../../server/import/drive.cjs');
 const { importTrainerProfiles } = require('../../server/import/notion.cjs');
 const { importFormationSessions } = require('../../server/import/calendar.cjs');
 const { proposeLinks, applyLink } = require('../../server/import/linking.cjs');
+const { describeForms } = require('../../server/import/typeform.cjs');
 
 /**
  * AMO-triggered imports and AMO-validated links. Every run is journaled. Responses carry counts and
@@ -17,6 +18,7 @@ const { proposeLinks, applyLink } = require('../../server/import/linking.cjs');
  *   { action: 'link-trainer-alias', kind: 'hubspot_name' | 'email', value, trainerId }
  *   { action: 'link-drive-folder', formationId, folderId }
  *   { action: 'link-session-folder', sessionId, folderId }
+ *   { action: 'describe-typeform' }  — read-only: questions and hidden fields of the evaluation forms
  *   { action: 'propose-links', since? }  — read-only proposals for the AMO to validate
  *   { action: 'apply-link', dealId, folderId|null, eventIds, trainerId|null, trainerLabel, guestEmails }
  */
@@ -61,6 +63,8 @@ module.exports = async function handler(request, response) {
         await db.upsert('hub_session_folders', [{ session_id: body.sessionId, folder_id: body.folderId, confirmed_by: caller.userId, confirmed_at: new Date().toISOString() }], 'session_id');
         return response.status(200).json({ linked: true });
       }
+      case 'describe-typeform':
+        return response.status(200).json(await describeForms({ token: process.env.HUB_TYPEFORM_TOKEN }));
       case 'propose-links':
         return response.status(200).json(await proposeLinks({ db, since: body.since ?? '2026-11-01', hubspotToken: process.env.HUB_HUBSPOT_TOKEN, accessToken: await googleAccessToken(request) }));
       case 'apply-link':

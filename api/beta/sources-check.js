@@ -20,6 +20,8 @@ async function probe(run) {
 }
 function httpError(response) { return Object.assign(new Error('HTTP ' + response.status), { code: response.status === 401 ? 'unauthorized' : response.status === 403 || response.status === 404 ? 'forbidden' : 'unavailable', status: response.status }); }
 
+const { typeformGet } = require('../../server/import/typeform.cjs');
+
 module.exports = async function handler(request, response) {
   if (!prepareResponse(request, response)) return;
   const caller = await resolveCaller(request);
@@ -54,10 +56,14 @@ module.exports = async function handler(request, response) {
       const res = await fetch('https://api.notion.com/v1/data_sources/430c6d0e-b96e-81fc-bb06-000b34de2e96/query', { method: 'POST', headers: { Authorization: 'Bearer ' + env.HUB_BETA_NOTION_TOKEN, 'Notion-Version': '2026-03-11', 'Content-Type': 'application/json' }, body: JSON.stringify({ page_size: 1 }), signal: timeout() });
       if (!res.ok) throw httpError(res);
     }),
+    probe(async () => {
+      if (!env.HUB_TYPEFORM_TOKEN) throw Object.assign(new Error('missing'), { code: 'not-configured' });
+      await typeformGet('/forms/dC321Zc5?fields=id', env.HUB_TYPEFORM_TOKEN, fetch);
+    }),
   ]);
-  const [hubspot, drive, calendar, supabaseServer, notion] = results;
+  const [hubspot, drive, calendar, supabaseServer, notion, typeform] = results;
   return response.status(200).json({
     checkedAt: new Date().toISOString(),
-    sources: { hubspot, drive, 'google-calendar': calendar, notion, typeform: { state: 'pending' }, 'supabase-server': supabaseServer },
+    sources: { hubspot, drive, 'google-calendar': calendar, notion, typeform, 'supabase-server': supabaseServer },
   });
 };
