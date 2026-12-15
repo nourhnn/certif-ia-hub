@@ -153,6 +153,7 @@ async function proposeLinks({ db, hubspotToken, accessToken, since = '2026-11-01
       ...deal, trainerLabel: label, multipleTrainers: Boolean(deal.trainerLabel && /[;,]/.test(deal.trainerLabel)),
       folderCandidates: folder.ranked.slice(0, 5), suggestedFolderId: suggestedFolder, folderAlreadyLinked: Boolean(current),
       suggestedTrainerId: trainer, trainerAlreadyLinked: known !== null,
+      trainerEmails: profiles.length ? Object.fromEntries(profiles.map(profile => [profile.trainer_id, aliasRows.some(row => row.kind === 'email' && row.trainer_id === profile.trainer_id)])) : {},
       events: matched.map(event => ({ id: event.id, date: event.date, summary: event.summary, score: event.score,
         guests: event.guests.map(email => ({ email, trainerId: aliasOf('email', email) })) })),
     };
@@ -184,7 +185,10 @@ async function applyLink({ body, caller, db, hubspotToken, accessToken, fetchImp
   if (trainerId !== null) {
     const label = String(body.trainerLabel || '').trim();
     if (label) await db.upsert('hub_trainer_aliases', [{ kind: 'hubspot_name', value: normalizeLabel(label), trainer_id: trainerId, ...confirmed }], 'kind,value');
-    if (guestEmails.length) await db.upsert('hub_trainer_aliases', guestEmails.map(email => ({ kind: 'email', value: email, trainer_id: trainerId, ...confirmed })), 'kind,value');
+    // A guest becomes the trainer's address only when the referential gives the trainer none:
+    // otherwise an unknown guest is someone else (co-trainer, replacement) and must stay unknown.
+    const known = guestEmails.length ? await db.select('hub_trainer_aliases', `select=value&kind=eq.email&trainer_id=eq.${trainerId}`) : [];
+    if (guestEmails.length && !known.length && !body.multipleTrainers) await db.upsert('hub_trainer_aliases', guestEmails.map(email => ({ kind: 'email', value: email, trainer_id: trainerId, ...confirmed })), 'kind,value');
   }
   const result = { dealId, steps: {} };
   result.steps.hubspot = await importDeals({ dealIds: [dealId], db, token: hubspotToken, fetchImpl });

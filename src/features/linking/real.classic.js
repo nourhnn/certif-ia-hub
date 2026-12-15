@@ -55,7 +55,8 @@
 
   /** Guest emails that will become trainer aliases: only an unknown, single external guest per chosen event. */
   function guestAliases(deal, choice) {
-    if (!choice.trainerId) return [];
+    // Never when the trainer already has an address, nor when HubSpot lists several trainers.
+    if (!choice.trainerId || deal.multipleTrainers || deal.trainerEmails?.[choice.trainerId]) return [];
     const emails = new Set();
     for (const event of deal.events.filter(item => choice.eventIds.includes(item.id))) {
       if (event.guests.length === 1 && event.guests[0].trainerId === null) emails.add(event.guests[0].email);
@@ -71,7 +72,7 @@
       const choice = choiceFor(deal);
       try {
         const result = await sync({ action: 'apply-link', dealId: deal.dealId, folderId: choice.folderId || null, eventIds: choice.eventIds,
-          trainerId: choice.trainerId === '' ? null : choice.trainerId, trainerLabel: deal.trainerLabel, guestEmails: guestAliases(deal, choice) });
+          trainerId: choice.trainerId === '' ? null : choice.trainerId, trainerLabel: deal.trainerLabel, multipleTrainers: deal.multipleTrainers, guestEmails: guestAliases(deal, choice) });
         const steps = result.counts?.steps || result.steps || {};
         choice.result = { ok: true, documents: steps.drive?.documents ?? null, sessions: steps.calendar?.sessions ?? null,
           warnings: [steps.drive?.error && 'Drive : ' + steps.drive.error, steps.calendar?.error && 'Agenda : ' + steps.calendar.error].filter(Boolean) };

@@ -79,3 +79,18 @@ describe('session folders', () => {
     expect(rows.map(row => [row.title, row.session_id, row.kind])).toEqual([['Réponses.pdf', 10, 'AUDIT'], ['Audit commun.pdf', null, 'AUDIT']]);
   });
 });
+
+describe('guest aliases', () => {
+  it('never maps an unknown guest to a trainer who already has an address', async () => {
+    const upserts: { table: string; rows: unknown }[] = [];
+    const db = {
+      select: async (table: string) => table === 'hub_trainer_aliases' ? [{ value: 'trainer@perso.test' }] : [],
+      upsert: async (table: string, rows: unknown) => { upserts.push({ table, rows }); },
+      update: async () => undefined, insert: async () => [{}],
+    };
+    const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ results: [], properties: {}, id: '1' }) });
+    await applyLink({ body: { dealId: '1', folderId: null, eventIds: [], trainerId: 8, trainerLabel: 'Ruben Fictif', guestEmails: ['other@perso.test'] }, caller: { userId: 'u' }, db, hubspotToken: 't', accessToken: 'g', fetchImpl }).catch(() => undefined);
+    const emailAliases = upserts.filter(item => item.table === 'hub_trainer_aliases' && JSON.stringify(item.rows).includes('"kind":"email"'));
+    expect(emailAliases).toHaveLength(0);
+  });
+});
