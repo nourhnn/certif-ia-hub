@@ -23,6 +23,11 @@ async function typeformGet(path, token, fetchImpl) {
 function flattenFields(fields, out = []) {
   for (const field of fields || []) {
     if (field.type === 'group' || field.type === 'inline_group') flattenFields(field.properties?.fields, out);
+    else if (field.type === 'contact_info' && Array.isArray(field.properties?.fields)) {
+      // Contact blocks answer field by field: each sub-field (company included) has its own ref.
+      out.push({ id: String(field.id), ref: field.ref ? String(field.ref) : null, type: 'contact_info', title: String(field.title || '').slice(0, 200), scale: null, choices: null });
+      flattenFields(field.properties.fields.map(sub => ({ ...sub, title: `${field.title || ''} › ${sub.title || sub.type}` })), out);
+    }
     else out.push({
       id: String(field.id), ref: field.ref ? String(field.ref) : null, type: String(field.type),
       title: String(field.title || '').replace(/\{\{[^}]*\}\}/g, '…').slice(0, 200),
