@@ -30,6 +30,12 @@ export function cityOf(address: string | null): string | null {
   return match?.[1]?.trim() || null;
 }
 
+/** Q1 status from the referential, in the Hub's ranking vocabulary. */
+function ratingLabel(status: string | null): string {
+  const labels: Record<string, string> = { 'N°10': 'Numéro 10', 'Back up': 'Back-up', 'Étoile montante': 'Étoile montante', 'Spécialiste': 'Spécialiste', 'À tester': 'À tester', 'En attente': 'En attente', 'Sorti du pool': 'Sorti du pool' };
+  return status ? labels[status] ?? status : '';
+}
+
 export function industryLabel(code: string | null): string {
   if (!code) return '';
   return industries[code] ?? code.toLowerCase().split('_').join(' ').replace(/^./, letter => letter.toUpperCase());
@@ -48,19 +54,29 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
       initials: initials(profile.name),
       city: profile.city ?? '',
       skills: [...profile.skills],
-      rating: '',
-      rate: null as number | null,
+      rating: ratingLabel(profile.staffing?.statusQ1 ?? null),
+      rate: profile.staffing?.dailyRateTtc ?? null,
       available: 'unknown' as const,
       color,
       accent,
-      email: '',
+      email: profile.staffing?.email ?? '',
+      phone: profile.staffing?.phone ?? '',
       history: [] as string[],
       verified: [] as string[],
     };
   });
   const trainerDetails = Object.fromEntries(snapshot.trainers.map(profile => [profile.id, {
-    linkedin: '', domain: '', experience: [], knowledge: [...profile.skills], strengths: [], improvements: [],
-    nps: null, activity: profile.activity, llm: [...profile.models], redCard: false,
+    linkedin: profile.professional?.linkedin ?? '', domain: (profile.professional?.verticals ?? []).join(', '),
+    experience: profile.professional?.career ? [profile.professional.career] : [], knowledge: profile.professional?.expertise ? [profile.professional.expertise] : [...profile.skills],
+    education: profile.professional?.education ? [profile.professional.education] : [], projects: profile.professional?.achievements ? [profile.professional.achievements] : [],
+    strengths: [], improvements: [], nps: null, activity: profile.activity, llm: [...profile.models], redCard: false,
+    phone: profile.staffing?.phone ?? '', staffing: profile.staffing ?? null,
+  }]));
+  // Client presentation: the professional path, never the internal staffing notes.
+  const profiles = Object.fromEntries(snapshot.trainers.filter(profile => profile.professional).map(profile => [profile.id, {
+    bio: [profile.professional?.career, profile.professional?.achievements].filter(Boolean).join(' ') || undefined,
+    education: profile.professional?.education ? [profile.professional.education] : undefined,
+    projects: profile.professional?.achievements ? [profile.professional.achievements] : undefined,
   }]));
   // The agenda gives the address; the deal gives participants per session and the full address with the city.
   const seedSessions = snapshot.sessions.map(session => {
@@ -85,6 +101,7 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     initialData: {
       sessions: seedSessions,
       proposals: [...snapshot.proposals],
+      profiles,
       // Scoping outcomes recorded on the server; everything else about a call is still in-memory during the beta.
       scoping: { calls: Object.fromEntries((snapshot.scopingCalls ?? []).map(call => ['F' + call.formationId, {
         id: 'F' + call.formationId, formationId: call.formationId, status: 'done', completedOn: call.doneOn, outsideHub: call.outsideHub,

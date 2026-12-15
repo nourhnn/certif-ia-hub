@@ -41,7 +41,7 @@ module.exports = async function handler(request, response) {
           async () => importFormationSessions({ formationId: body.formationId, eventIds: body.eventIds, requestedBy: caller.userId, db, accessToken: await googleAccessToken(request) })));
       case 'import-notion':
         return response.status(200).json(await journal(db, 'notion', { dataSource: 'Formateurs du Hub' }, caller.userId,
-          () => importTrainerProfiles({ db, token: process.env.HUB_BETA_NOTION_TOKEN })));
+          () => importTrainerProfiles({ db, token: process.env.HUB_BETA_NOTION_TOKEN, requestedBy: caller.userId })));
       case 'link-trainer-alias': {
         if (!['hubspot_name', 'email'].includes(body.kind) || typeof body.value !== 'string' || !Number.isSafeInteger(body.trainerId)) return response.status(422).json({ error: 'Lien invalide.' });
         const value = body.kind === 'email' ? body.value.trim().toLowerCase() : normalizeLabel(body.value);

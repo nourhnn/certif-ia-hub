@@ -81,7 +81,11 @@ async function mockBackend(page: Page, calls: string[] = []) {
     return route.fulfill({ status: 200, json: {
       version: 1, generatedAt: '2026-12-10T03:00:00Z',
       sources: { hubspot: pending, notion: { state: 'ok', lastSuccessAt: '2026-12-08T17:00:00Z' }, drive: pending, 'google-calendar': pending, typeform: pending },
-      trainers: visible,
+      trainers: visible.map(profile => ({ ...profile,
+        professional: profile.id === 901 ? { career: 'Parcours fictif de data analyst.', education: 'Licence fictive.', expertise: 'SQL fictif.', achievements: 'Coach IA fictif.', linkedin: 'https://www.linkedin.com/in/fictif/', verticals: ['IA généraliste'] } : null,
+        // Mirrors RLS: staffing data reaches the AMO only, never the trainer, even for their own profile.
+        staffing: membership.role === 'amo' && profile.id === 901 ? { statusQ1: 'N°10', email: 'alpha@perso.test', phone: '06 00 00 00 00', dailyRateTtc: 1000, provenance: 'Reco', notes: 'Repère fictif', decision: 'Décision fictive', toConfirm: null, historicRank: 'N°10', historicMissions: 4, historicNote: 8.5 } : null,
+      })),
       clients: sees ? [{ id: 'hs-company-1', name: 'CLIENT FICTIF' }] : [],
       formations: sees ? [{ id: 'hs-deal-10', clientId: 'hs-company-1', title: 'FORMATION FICTIVE', status: 'Sessions en attente (agenda)', sessionIds: [], location: '1 rue Test, 31000 Toulouse', hours: '9h - 17h', participants: 12, plannedTrainerId: 901, driveFolderLinked: true }] : [],
       sessions: !sees ? [] : [{ id: 501, formationId: 'hs-deal-10', date: '2027-01-05', start: '09:30', end: '17:30', city: null, address: '1 rue Test', people: null, required: 1, status: 'Planifiée', topic: null }],
@@ -380,8 +384,31 @@ test('the AMO validates the proposed links before anything is imported', async (
 
 test('a trainer cannot open the linking page', async ({ page }) => {
   await mockBackend(page);
-  await signIn(page, 'alpha@example.test', '000000');
+  await signIn(page, 'alpha@example.test');
+  await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
   await page.goto('/#/interne/linking');
   await expect(page.getByRole('button', { name: 'Calculer les propositions' })).toHaveCount(0);
 });
 
+
+test('the AMO sees the referential profile of a trainer; the trainer never receives the staffing data', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'amo@example.test');
+  await page.goto('/#/interne/trainer-detail/901');
+  const main = page.locator('#main-content');
+  await expect(main).toContainText('Parcours fictif de data analyst.');
+  await page.getByRole('tab', { name: 'Interne' }).or(page.getByRole('button', { name: 'Interne' })).first().click();
+  await expect(main).toContainText('Référentiel Q1 2027');
+  await expect(main).toContainText('Repère fictif');
+  await expect(main.locator('.trainer-referential .client-fact-missing')).toHaveText('Non documenté');
+  await page.getByRole('tab', { name: 'Performances' }).or(page.getByRole('button', { name: 'Performances' })).first().click();
+  await expect(main).toContainText('4 mission(s) · note 8,5 (champ « NPS moyen » du registre)');
+});
+
+test('a trainer session carries no staffing data about its own profile', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'alpha@example.test');
+  await page.waitForSelector('html[data-hub-ready=true]', { state: 'attached' });
+  expect(await page.evaluate('JSON.stringify(trainerProfileField(901).staffing ?? null)')).toBe('null');
+  expect(await page.evaluate('trainers.find(t => t.id === 901).rate')).toBeNull();
+});

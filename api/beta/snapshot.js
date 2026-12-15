@@ -22,7 +22,7 @@ module.exports = async function handler(request, response) {
     };
     const amo = caller.role === 'amo';
     // Every read uses the caller's token: RLS and column grants decide what comes back.
-    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows, scopingRows] = await Promise.all([
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows, scopingRows, professionalRows, internalRows] = await Promise.all([
       read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
       read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
       amo
@@ -37,6 +37,8 @@ module.exports = async function handler(request, response) {
       amo ? read('hub_client_contacts?select=id,client_id,full_name,job_title,email,phone,deal_contact&order=deal_contact.desc,full_name.asc') : Promise.resolve([]),
       amo ? read('hub_client_profiles?select=*') : Promise.resolve([]),
       amo ? read('hub_scoping_calls?select=formation_id,status,done_on,outside_hub') : Promise.resolve([]),
+      read('hub_trainer_professional?select=trainer_id,career,education,expertise,achievements,linkedin,verticals'),
+      amo ? read('hub_trainer_internal?select=*') : Promise.resolve([]),
     ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
@@ -46,6 +48,20 @@ module.exports = async function handler(request, response) {
       activity: row.activity,
       skills: Array.isArray(row.skills) ? row.skills.filter(value => typeof value === 'string') : [],
       models: Array.isArray(row.models) ? row.models.filter(value => typeof value === 'string') : [],
+      professional: (() => {
+        const detail = professionalRows.find(item => item.trainer_id === row.trainer_id);
+        return detail ? { career: detail.career ?? null, education: detail.education ?? null, expertise: detail.expertise ?? null, achievements: detail.achievements ?? null,
+          linkedin: detail.linkedin ?? null, verticals: Array.isArray(detail.verticals) ? detail.verticals : [] } : null;
+      })(),
+      // AMO only (RLS): coordinates, rate, Q1 status and historical figures as written in Notion.
+      staffing: (() => {
+        const detail = internalRows.find(item => item.trainer_id === row.trainer_id);
+        return detail ? { statusQ1: detail.status_q1 ?? null, email: detail.email ?? null, phone: detail.phone ?? null,
+          dailyRateTtc: detail.daily_rate_ttc === null || detail.daily_rate_ttc === undefined ? null : Number(detail.daily_rate_ttc),
+          provenance: detail.provenance ?? null, notes: detail.staffing_notes ?? null, decision: detail.decision_q1 ?? null, toConfirm: detail.to_confirm ?? null,
+          historicRank: detail.historic_rank ?? null, historicMissions: detail.historic_missions ?? null,
+          historicNote: detail.historic_note === null || detail.historic_note === undefined ? null : Number(detail.historic_note) } : null;
+      })(),
     }));
     const lastSuccess = source => runs.find(run => run.source === source)?.finished_at ?? null;
     const observed = rows.map(row => Date.parse(row?.source_observed_at)).filter(Number.isFinite);

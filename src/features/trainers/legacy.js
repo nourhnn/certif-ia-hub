@@ -159,14 +159,28 @@ function trainerFicheContent(t,tab){
  else if(tab==='career')content=`<div class="profile-columns">${[...professionalFacts(t,x),['Domaine',x.domain],['Forces',x.strengths],['Axes d’amélioration (interne)',x.improvements]].map(([label,value])=>professionalFactCard(label,value)).join('')}</div>`;
  else if(tab==='missions')content=`<h3 class="section-title">Historique des missions</h3>${aa.slice().sort((a,b)=>(sessionById(b.sessionId)?.date||'').localeCompare(sessionById(a.sessionId)?.date||'')).map(a=>{let s=sessionById(a.sessionId),r=missionRatings[a.id];if(!s)return '';return `<div class="line-item"><div class="grow"><strong>${esc(clientOf(formOf(s)).name)} · ${esc(formOf(s).title)}</strong><div class="item-sub">${fmtDate(s.date)} · ${esc(s.city)}</div></div>${badge(a.status)} ${badge(r?.score!=null?r.score+'/10 · démo':'Non évaluée')}<button class="ghost" onclick="openSession(${s.id})">Détail ↗</button></div>`}).join('')||'<div class="empty">Aucune mission.</div>'}`;
  else if(tab==='performance')content=`<div class="cards">${metric('NPS moyen',trainerNps(t.id),'Sur 10')}${metric('Satisfaction',trainerSatisfaction(t.id),'Sur 5')}${metric('Missions réalisées',completedTrainerMissionCount(t.id),'Dans l’historique local')}${metric('TJM TTC',money(t.rate),'Par jour')}</div><p class="item-sub">Réponse aux propositions · ${esc(responseRate(t))}</p>${reliabilityCard(t)}`;
- else if(tab==='internal')content=internalReviewsCard(t);
+ else if(tab==='internal')content=trainerReferentialCard(x)+internalReviewsCard(t);
  else if(tab==='notes')content=`<section class="ops-profile-section"><header class="fiche-notes-header">
    <h2>Notes internes</h2><button class="primary tiny" onclick="openModal('trainer-observation',${t.id})">Nouvelle observation</button></header>
    <div class="stack">${observations.map(internalReviewEntry).join('')||'<p class="empty">Aucune observation enregistrée.</p>'}</div></section>`;
  else content=trainerFicheAvailability(t);
+ if(tab==='performance'&&x.staffing)content+=trainerHistoricLine(x.staffing);
  return content;
 }
 
+/** Referential data (Notion « Formateurs du Hub »), AMO only. A blank stays « Non documenté ». */
+function trainerReferentialCard(x){
+ const r=x.staffing;if(!r)return '';
+ const row=(label,value)=>`<div><dt>${label}</dt><dd>${value?esc(value):'<span class="client-fact-missing">Non documenté</span>'}</dd></div>`;
+ return `<section class="ops-profile-section trainer-referential"><h2>Référentiel Q1 2027</h2><dl class="fiche-facts">
+  ${row('Statut Q1',r.statusQ1)}${row('TJM TTC',Number.isFinite(r.dailyRateTtc)?money(r.dailyRateTtc):'')}${row('Provenance',r.provenance)}${row('Verticales',x.domain)}
+  ${row('Repères staffing',r.notes)}${row('Décision Q1',r.decision)}${row('À confirmer',r.toConfirm)}</dl>
+  <p class="item-sub">Source : référentiel Notion, réservé à l’équipe interne. Jamais visible par le formateur.</p></section>`;
+}
+function trainerHistoricLine(r){
+ const parts=[r.historicRank&&'classement '+r.historicRank,Number.isFinite(r.historicMissions)&&r.historicMissions+' mission(s)',Number.isFinite(r.historicNote)&&'note '+String(r.historicNote).replace('.',',')+' (champ « NPS moyen » du registre)'].filter(Boolean);
+ return parts.length?`<p class="item-sub trainer-historic">Historique Q4, tel qu’écrit dans le registre et non recalculé : ${esc(parts.join(' · '))}.</p>`:'';
+}
 function selectTrainerFicheTab(tab){
  if(state.role!=='amo'||state.page!=='trainer-detail')return;
  const t=trainerById(state.selectedTrainer),root=document.querySelector('.reference-fiche-trainer');
