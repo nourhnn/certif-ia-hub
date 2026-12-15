@@ -41,7 +41,7 @@ describe('Typeform evaluations', () => {
   const nps = { id: 'dC321Zc5', usage: 'nps' };
 
   it('keeps scores, client and anonymous comments, never name or email', () => {
-    const row = mapResponse({ response_id: 'abc123', submitted_at: '2026-12-08T17:10:00Z', hidden: { client: '' }, answers: [
+    const row = mapResponse({ response_id: 'abc123', submitted_at: '2026-12-08T17:10:00Z', hidden: { client: 'xxxxx' }, answers: [
       { field: { ref: 'c7c2d12e-2de4-45b4-8cd2-8f9e27bbfa8d' }, text: 'Prénom Fictif' },
       { field: { ref: 'd9248de5-e3da-40d4-9735-be5d74865f56' }, email: 'participant@fictif.test' },
       { field: { ref: 'f2401e63-420d-4715-b4f0-7801e117e507' }, text: 'ACME Conseil' },

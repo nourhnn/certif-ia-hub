@@ -74,7 +74,10 @@ function mapResponse(item, form, observedAt) {
   if (!fields || !item.submitted_at || !/^[A-Za-z0-9]+$/.test(String(item.response_id || item.token || ''))) return null;
   const numberAt = ref => { const value = answerOf(item, ref)?.number; return Number.isFinite(value) ? value : null; };
   const company = form.usage === 'nps' ? answerOf(item, fields.contact)?.contact_info?.company ?? answerOf(item, fields.contact)?.contact_info?.company_name : answerOf(item, fields.company)?.text;
-  const label = String(item.hidden?.client || company || '').trim().slice(0, 200) || null;
+  // Most links still carry the placeholder « xxxxx » in the hidden field: only a real value counts.
+  const hidden = String(item.hidden?.client || '').trim();
+  const usableHidden = hidden && !/^x+$/i.test(hidden) && !/^\{\{.*\}\}$/.test(hidden) && hidden.toLowerCase() !== 'client' ? hidden : '';
+  const label = String(usableHidden || company || '').trim().slice(0, 200) || null;
   const comments = Object.fromEntries(Object.entries(fields.comments).map(([key, ref]) => [key, anonymous(answerOf(item, ref)?.text)]).filter(([, value]) => value));
   return {
     id: `tf-${form.id}-${item.response_id || item.token}`, form_id: form.id, kind: form.usage, submitted_at: new Date(item.submitted_at).toISOString(),
