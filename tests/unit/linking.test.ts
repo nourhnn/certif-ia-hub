@@ -54,3 +54,28 @@ describe('link proposals', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('session folders', () => {
+  it('gives documents of a session sub-folder that session, others stay formation-level', async () => {
+    const { importFormationDocuments } = require('../../server/import/drive.cjs');
+    const tree: Record<string, { id: string; name: string; mimeType: string }[]> = {
+      'parent-folder-01': [{ id: 'team-a-folder-01', name: 'Équipe A', mimeType: 'application/vnd.google-apps.folder' }, { id: 'common', name: 'Audit commun.pdf', mimeType: 'application/pdf' }],
+      'team-a-folder-01': [{ id: 'audit-a-folder', name: 'Audit', mimeType: 'application/vnd.google-apps.folder' }],
+      'audit-a-folder': [{ id: 'filea', name: 'Réponses.pdf', mimeType: 'application/pdf' }],
+    };
+    const upserts: { table: string; rows: Record<string, unknown>[] }[] = [];
+    const db = {
+      select: async (table: string) => table === 'hub_formations' ? [{ id: 'hs-deal-1', drive_folder_id: 'parent-folder-01' }]
+        : table === 'hub_sessions' ? [{ id: 10 }, { id: 11 }]
+        : table === 'hub_session_folders' ? [{ session_id: 10, folder_id: 'team-a-folder-01' }] : [],
+      upsert: async (table: string, rows: Record<string, unknown>[]) => { upserts.push({ table, rows }); },
+    };
+    const fetchImpl = async (url: string) => {
+      const parent = /'([^']+)' in parents/.exec(decodeURIComponent(url.replace(/\+/g, ' ')))![1]!;
+      return { ok: true, status: 200, json: async () => ({ files: tree[parent] ?? [] }) };
+    };
+    await importFormationDocuments({ formationId: 'hs-deal-1', db, accessToken: 'g', fetchImpl });
+    const rows = upserts.find(item => item.table === 'hub_documents')!.rows;
+    expect(rows.map(row => [row.title, row.session_id, row.kind])).toEqual([['Réponses.pdf', 10, 'AUDIT'], ['Audit commun.pdf', null, 'AUDIT']]);
+  });
+});

@@ -16,6 +16,7 @@ const { proposeLinks, applyLink } = require('../../server/import/linking.cjs');
  *   { action: 'import-calendar', formationId, eventIds? }
  *   { action: 'link-trainer-alias', kind: 'hubspot_name' | 'email', value, trainerId }
  *   { action: 'link-drive-folder', formationId, folderId }
+ *   { action: 'link-session-folder', sessionId, folderId }
  *   { action: 'propose-links', since? }  — read-only proposals for the AMO to validate
  *   { action: 'apply-link', dealId, folderId|null, eventIds, trainerId|null, trainerLabel, guestEmails }
  */
@@ -51,6 +52,13 @@ module.exports = async function handler(request, response) {
       case 'link-drive-folder': {
         if (!/^hs-deal-\d+$/.test(String(body.formationId)) || !/^[A-Za-z0-9_-]{10,}$/.test(String(body.folderId))) return response.status(422).json({ error: 'Lien invalide.' });
         await db.update('hub_formations', `id=eq.${body.formationId}`, { drive_folder_id: body.folderId });
+        return response.status(200).json({ linked: true });
+      }
+      case 'link-session-folder': {
+        if (!Number.isSafeInteger(body.sessionId) || !/^[A-Za-z0-9_-]{10,}$/.test(String(body.folderId))) return response.status(422).json({ error: 'Lien invalide.' });
+        const [session] = await db.select('hub_sessions', `select=id&id=eq.${body.sessionId}`);
+        if (!session) return response.status(404).json({ error: 'Session inconnue.' });
+        await db.upsert('hub_session_folders', [{ session_id: body.sessionId, folder_id: body.folderId, confirmed_by: caller.userId, confirmed_at: new Date().toISOString() }], 'session_id');
         return response.status(200).json({ linked: true });
       }
       case 'propose-links':

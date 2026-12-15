@@ -50,6 +50,7 @@ select pg_temp.expect('amo deliverables',(select count(*) from public.hub_delive
 select pg_temp.expect('amo contacts',(select count(*) from public.hub_client_contacts),1);
 select pg_temp.expect('amo client profiles',(select count(*) from public.hub_client_profiles),1);
 select pg_temp.expect('amo scoping calls',(select count(*) from public.hub_scoping_calls),1);
+select pg_temp.expect('amo session folders',(select count(*) from public.hub_session_folders),0);
 do $$ begin delete from public.hub_scoping_calls; raise exception 'FAIL amo deletes from client'; exception when insufficient_privilege then raise notice 'ok amo client write refused'; end $$;
 select pg_temp.expect('amo internal fields',(select count(*) from public.hub_formations_amo where drive_folder_id='folderA'),1);
 reset role;
@@ -68,6 +69,7 @@ do $$ begin update public.hub_deliverables set status='Validé'; raise exception
 select pg_temp.expect('alpha contacts',(select count(*) from public.hub_client_contacts),0);
 select pg_temp.expect('alpha client profiles',(select count(*) from public.hub_client_profiles),0);
 select pg_temp.expect('alpha scoping calls',(select count(*) from public.hub_scoping_calls),0);
+do $$ begin insert into public.hub_session_folders (session_id,folder_id,confirmed_by) values (1,'abcdefghijkl','00000000-0000-4000-8000-0000000000a1'); raise exception 'FAIL alpha writes session folder'; exception when insufficient_privilege then raise notice 'ok alpha session folder write refused'; end $$;
 do $$ begin insert into public.hub_client_profiles (client_id,source_observed_at) values ('hs-company-2',now()); raise exception 'FAIL alpha writes profile'; exception when insufficient_privilege then raise notice 'ok alpha profile write refused'; end $$;
 select pg_temp.expect('alpha aliases',(select count(*) from public.hub_trainer_aliases),0);
 do $$ begin perform drive_folder_id from public.hub_formations; raise exception 'FAIL alpha read internal column'; exception when insufficient_privilege then raise notice 'ok alpha internal column refused'; end $$;

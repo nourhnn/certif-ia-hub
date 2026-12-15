@@ -54,17 +54,21 @@ async function importFormationDocuments({ formationId, db, accessToken, fetchImp
   const list = driveLister(accessToken, fetchImpl);
   const observedAt = now();
   const rows = [];
-  const walk = async (folderId, folderName, depth) => {
+  // A sub-folder the AMO dedicated to one session gives its documents that session.
+  const sessions = await db.select('hub_sessions', `select=id&formation_id=eq.${formation.id}`);
+  const sessionFolders = sessions.length ? await db.select('hub_session_folders', `select=session_id,folder_id&session_id=in.(${sessions.map(row => row.id).join(',')})`) : [];
+  const sessionOf = new Map(sessionFolders.map(row => [row.folder_id, row.session_id]));
+  const walk = async (folderId, folderName, depth, sessionId) => {
     for (const item of await list(folderId)) {
-      if (item.mimeType === folderMime) { if (depth < 2) await walk(item.id, item.name, depth + 1); continue; }
+      if (item.mimeType === folderMime) { if (depth < 3) await walk(item.id, item.name, depth + 1, sessionOf.get(item.id) ?? sessionId); continue; }
       if (!/^[A-Za-z0-9_-]+$/.test(item.id)) continue;
       rows.push({
-        id: `drive-${item.id}`, formation_id: formation.id, kind: documentKind(item.name, folderName), title: item.name,
+        id: `drive-${item.id}`, formation_id: formation.id, session_id: sessionId ?? null, kind: documentKind(item.name, folderName), title: item.name,
         mime_type: item.mimeType, drive_file_id: item.id, modified_at: item.modifiedTime ?? null, source_observed_at: observedAt,
       });
     }
   };
-  await walk(formation.drive_folder_id, '', 0);
+  await walk(formation.drive_folder_id, '', 0, null);
   await db.upsert('hub_documents', rows);
   return { documents: rows.length, byKind: rows.reduce((acc, row) => ({ ...acc, [row.kind]: (acc[row.kind] || 0) + 1 }), {}) };
 }
