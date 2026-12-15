@@ -93,17 +93,6 @@
   }
   const notionBlock = () => `<div class="linking-notion"><button class="secondary tiny" ${store.notion?.state === 'loading' ? 'disabled' : ''} onclick="linkingTrainers()">${store.notion?.state === 'loading' ? 'Mise à jour des formateurs…' : 'Mettre à jour les formateurs depuis Notion'}</button>${store.notion?.text ? `<span class="${store.notion.state === 'error' ? 'is-error' : ''}" role="status">${esc(store.notion.text)}</span>` : ''}</div>`;
 
-  /** Guest emails that will become trainer aliases: only an unknown, single external guest per chosen event. */
-  function guestAliases(deal, choice) {
-    // Never when the trainer already has an address, nor when HubSpot lists several trainers.
-    if (!choice.trainerId || deal.multipleTrainers || deal.trainerEmails?.[choice.trainerId]) return [];
-    const emails = new Set();
-    for (const event of deal.events.filter(item => choice.eventIds.includes(item.id))) {
-      if (event.guests.length === 1 && event.guests[0].trainerId === null) emails.add(event.guests[0].email);
-    }
-    return [...emails];
-  }
-
   window.linkingApply = async () => {
     const deals = (store.data?.deals || []).filter(deal => choiceFor(deal).include && !choiceFor(deal).result?.ok);
     if (!deals.length) return;
@@ -112,7 +101,7 @@
       const choice = choiceFor(deal);
       try {
         const result = await sync({ action: 'apply-link', dealId: deal.dealId, folderId: choice.folderId || null, eventIds: choice.eventIds,
-          trainerId: choice.trainerId === '' ? null : choice.trainerId, trainerLabel: deal.trainerLabel, multipleTrainers: deal.multipleTrainers, guestEmails: guestAliases(deal, choice) });
+          trainerId: choice.trainerId === '' ? null : choice.trainerId, trainerLabel: deal.trainerLabel, multipleTrainers: deal.multipleTrainers, guestEmails: [] });
         const steps = result.counts?.steps || result.steps || {};
         choice.result = { ok: true, documents: steps.drive?.documents ?? null, sessions: steps.calendar?.sessions ?? null,
           warnings: [steps.drive?.error && 'Drive : ' + steps.drive.error, steps.calendar?.error && 'Agenda : ' + steps.calendar.error].filter(Boolean) };
@@ -129,7 +118,6 @@
     const folderOptions = [['', 'Aucun dossier Drive'], ...deal.folderCandidates.map(item => [item.id, `${item.name} · ${Math.round(item.score * 100)} %`]),
       ...data.folders.filter(item => !suggested.has(item.id)).map(item => [item.id, item.name])];
     const trainerOptions = [['', deal.trainerLabel ? 'Profil non rattaché' : 'Aucun formateur dans HubSpot'], ...data.trainers.map(item => [item.id, item.name])];
-    const aliases = guestAliases(deal, choice);
     const result = choice.result;
     return `<article class="linking-row ${choice.include ? '' : 'is-excluded'}" data-deal="${esc(deal.dealId)}">
       <header class="linking-row-head">
@@ -148,7 +136,6 @@
         ${deal.events.length ? deal.events.map(event => `<label class="linking-event"><input type="checkbox" ${choice.eventIds.includes(event.id) ? 'checked' : ''} onchange="linkingSet('${esc(deal.dealId)}','event','${esc(event.id)}')">
           <span><strong>${esc(fmtDate(event.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}</strong> · ${esc(event.summary)}${event.guests.length ? `<small>${event.guests.map(guest => esc(guest.email)).join(', ')}</small>` : ''}</span></label>`).join('')
           : '<p class="item-sub">Aucun événement ne porte ce nom de client. Les sessions pourront être rattachées plus tard.</p>'}
-        ${aliases.length ? `<p class="item-sub">Sera relié au formateur choisi : ${aliases.map(esc).join(', ')}</p>` : ''}
       </fieldset>
       ${result ? `<p class="linking-result ${result.ok ? '' : 'is-error'}" role="status">${result.ok ? `${result.documents ?? 0} document(s) Drive · ${result.sessions ?? 0} session(s)${result.warnings.length ? ' · ' + result.warnings.map(esc).join(' · ') : ''}` : esc(result.error)}</p>` : ''}
     </article>`;

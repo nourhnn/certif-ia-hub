@@ -85,10 +85,10 @@ describe('session folders', () => {
 });
 
 describe('guest aliases', () => {
-  it('never maps an unknown guest to a trainer who already has an address', async () => {
+  it('never turns an agenda guest into a trainer address, even for a trainer without one', async () => {
     const upserts: { table: string; rows: unknown }[] = [];
     const db = {
-      select: async (table: string) => table === 'hub_trainer_aliases' ? [{ value: 'trainer@perso.test' }] : [],
+      select: async () => [],
       upsert: async (table: string, rows: unknown) => { upserts.push({ table, rows }); },
       update: async () => undefined, insert: async () => [{}],
     };

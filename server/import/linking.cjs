@@ -193,10 +193,8 @@ async function applyLink({ body, caller, db, hubspotToken, accessToken, fetchImp
   if (trainerId !== null) {
     const label = String(body.trainerLabel || '').trim();
     if (label) await db.upsert('hub_trainer_aliases', [{ kind: 'hubspot_name', value: normalizeLabel(label), trainer_id: trainerId, ...confirmed }], 'kind,value');
-    // A guest becomes the trainer's address only when the referential gives the trainer none:
-    // otherwise an unknown guest is someone else (co-trainer, replacement) and must stay unknown.
-    const known = guestEmails.length ? await db.select('hub_trainer_aliases', `select=value&kind=eq.email&trainer_id=eq.${trainerId}`) : [];
-    if (guestEmails.length && !known.length && !body.multipleTrainers) await db.upsert('hub_trainer_aliases', guestEmails.map(email => ({ kind: 'email', value: email, trainer_id: trainerId, ...confirmed })), 'kind,value');
+    // A guest is never turned into a trainer's address here (Michel → Laurent, Charles-Antoine → Ruben):
+    // addresses come from the Notion referential or from the AMO, nowhere else.
   }
   const result = { dealId, steps: {} };
   result.steps.hubspot = await importDeals({ dealIds: [dealId], db, token: hubspotToken, fetchImpl });

@@ -377,7 +377,7 @@ test('the AMO validates the proposed links before anything is imported', async (
   await page.getByRole('button', { name: /Toutes/ }).click();
   const acme = page.locator('.linking-row[data-deal="1"]');
   await expect(acme.locator('select').first()).toHaveValue('folder-acme-0001');
-  await expect(acme).toContainText('Sera relié au formateur choisi : alpha@perso.test');
+  await expect(acme).not.toContainText('Sera relié au formateur choisi');
   expect(calls.filter(call => call.startsWith('SYNC apply-link'))).toHaveLength(0);
   await page.getByRole('button', { name: 'Valider et importer' }).click();
   await expect(page.getByText('Import terminé.')).toBeVisible();
@@ -385,7 +385,7 @@ test('the AMO validates the proposed links before anything is imported', async (
   expect(applied).toHaveLength(2);
   expect(applied[0]).toContain('"folderId":"folder-acme-0001"');
   expect(applied[0]).toContain('"eventIds":["e1"]');
-  expect(applied[0]).toContain('"guestEmails":["alpha@perso.test"]');
+  expect(applied[0]).toContain('"guestEmails":[]');
   expect(applied[1]).toContain('"folderId":null');
   await expect(acme).toContainText('3 document(s) Drive · 1 session(s)');
   await expect(page.locator('.linking-orphans').last()).toContainText('Orphelin');
