@@ -117,6 +117,19 @@ async function signIn(page: Page, email: string, code = '12345678') {
 }
 const demoNames = /Laurent Morel|Sophie Bernard|Groupe Atlas|Studio Nova/;
 
+test('a brand welcome greets the trainer after sign-in, then fades out over the Hub', async ({ page }) => {
+  await mockBackend(page);
+  await signIn(page, 'alpha@example.test');
+  const welcome = page.locator('.hub-welcome');
+  await expect(welcome).toBeVisible();
+  await expect(welcome.locator('.hub-welcome-greeting')).toContainText('Bonjour Alpha');
+  if (process.env.WELCOME_SHOTS) for (const [index, wait] of [[1, 150], [2, 450], [3, 400], [4, 500]] as const) {
+    await page.waitForTimeout(wait);
+    await page.screenshot({ path: `/home/claude/shots/welcome-${test.info().project.name}-${index}.png` });
+  }
+  await expect(welcome).toHaveCount(0, { timeout: 5000 });
+});
+
 test('an anonymous visitor only sees the sign-in gate, without any demo or real data', async ({ page }) => {
   await mockBackend(page);
   await page.goto('/#/interne/trainers');
