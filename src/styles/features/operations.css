@@ -643,3 +643,12 @@
 .ops-staff-session-header { padding-bottom: 12px; border-bottom: 1px solid var(--pd-line); }
 .ops-staff-session-header h2 { margin: 0; font: 650 19px var(--ds-font); }
 .ops-staff-session-header p { color: var(--pd-muted); }
+/* Staffing per formation: the sessions a proposal covers, all ticked by default. */
+.proposal-sessions{border:0;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.proposal-sessions legend{font-weight:700;margin-bottom:4px}
+.proposal-sessions .item-sub{margin:0 0 4px}
+.proposal-session{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:13px}
+.proposal-session input{margin-top:3px;accent-color:var(--purple)}
+.proposal-session small{display:block;color:var(--red);font-size:11.5px;margin-top:2px}
+.proposal-session.is-blocked{opacity:.65;cursor:not-allowed}
+.ops-job-sessions{font-weight:600}

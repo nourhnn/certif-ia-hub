@@ -107,3 +107,12 @@
   .reference-sheet-body{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
 }
 @media(max-width:640px){.top-right .reference-preview-trigger,.top-right .reference-more-trigger{display:none}}
+/* Sign-out (real mode): one red action with its icon, in the sidebar, the "Plus" sheet and the settings sheet. */
+.hub-signout,.reference-signout{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:#e5566c;font:600 13px/1.2 inherit;cursor:pointer;transition:background-color 160ms ease-out,color 160ms ease-out}
+.hub-signout{min-height:40px;margin:8px 0 4px;padding:9px 10px;border-radius:10px;text-align:left}
+.hub-signout:hover,.hub-signout:focus-visible{background:rgba(229,86,108,.12);color:#ff7a8d;outline:none}
+.hub-signout svg,.reference-signout svg{flex-shrink:0}
+.reference-signout-group{margin-top:22px}
+.reference-signout{justify-content:center;min-height:50px;padding:0 16px;font-size:15px}
+.reference-signout:active{background:rgba(229,86,108,.08)}
+.mobile-more-settings .hub-signout{justify-content:center;min-height:48px;font-size:15px;background:rgba(229,86,108,.08)}

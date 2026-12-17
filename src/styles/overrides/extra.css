@@ -1,4 +1,4 @@
-/* Certif-IA Hub V1.7 — évolutions dans la grammaire graphique d'origine */
+/* Certif-ia Hub V1.7 — évolutions dans la grammaire graphique d'origine */
 .metric-action{appearance:none;width:100%;text-align:left;font:inherit;position:relative;cursor:pointer;transition:transform .16s,border-color .16s;}
 .metric-action:hover,.metric-action:focus-visible{transform:translateY(-2px);border-color:#b7a0f2;outline-color:#7134f5}
 .metric-arrow{position:absolute;right:17px;top:15px;color:#7134f5;font-weight:800;font-size:18px}
@@ -141,7 +141,7 @@
 }
 @media(max-width:365px){.main{padding-left:11px!important;padding-right:11px!important}.mobile-dock-label{font-size:9px}.metric{padding:12px 10px!important}.metric strong{font-size:22px!important}.mobile-head-center strong{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.mobile-more-sheet,.mobile-sheet-overlay,.modal,.main>.card,.main>.two-col,.main>.trainer-grid,.main>.folder-grid{animation:none!important}.mobile-dock-item,.mobile-dock-icon{transition:none!important}}
-/* Certif-IA Hub V1.9 — composants livrables et performances, style initial inchangé. */
+/* Certif-ia Hub V1.9 — composants livrables et performances, style initial inchangé. */
 .trainer-stats.v19-three{grid-template-columns:repeat(3,minmax(0,1fr));padding:11px;gap:6px}
 .trainer-stats.v19-three>div{min-width:0}
 .trainer-stats.v19-three strong{font-size:12px;letter-spacing:-.2px;white-space:normal;overflow-wrap:anywhere}
@@ -931,3 +931,8 @@ html[data-hub-appearance] :is(.primary,.mobile-dock-item.is-active .mobile-dock-
   .planning-calendar .agenda-day-summary .empty { margin: 4px 0; padding: 6px 0; }
   :root[data-proposal] .scope-detail > .scope-actionrow { padding-inline: 14px; }
 }
+.profile-editor .field-hint{font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.4}
+.profile-editor .field[readonly]{background:var(--bg);color:var(--muted);cursor:not-allowed}
+.profile-editor textarea.field{min-height:84px;resize:vertical;line-height:1.5}
+.profile-editor .field:invalid:not(:placeholder-shown):not(:focus){border-color:var(--red)}
+.profile-editor .profile-select{display:grid;gap:6px;font-size:13px;font-weight:700}

@@ -54,7 +54,7 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
     const draw = (step: 'email' | 'code', message = '', error = '') => {
       root.innerHTML = `<main class="auth-gate" aria-labelledby="auth-title">
         <section class="auth-card">
-          <img class="auth-logo auth-logo-light" src="assets/agenda-logo-light.png" alt="Certif-IA">
+          <img class="auth-logo auth-logo-light" src="assets/agenda-logo-light.png" alt="Certif-ia">
           <img class="auth-logo auth-logo-dark" src="assets/agenda-logo-dark.png" alt="">
           <p class="auth-eyebrow">Hub · Bêta privée</p>
           <h1 id="auth-title">${step === 'email' ? 'Connexion' : 'Saisissez votre code'}</h1>
@@ -71,7 +71,7 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
             <button class="primary auth-submit" type="submit">${step === 'email' ? 'Recevoir un code' : 'Se connecter'}</button>
             ${step === 'code' ? '<button class="ghost auth-back" type="button" data-auth-back>Changer d’adresse ou renvoyer un code</button>' : ''}
           </form>
-          <p class="auth-foot">Accès réservé aux personnes invitées par Certif-IA.</p>
+          <p class="auth-foot">Accès réservé aux personnes invitées par Certif-ia.</p>
         </section>
       </main>`;
       const form = root.querySelector('form') as HTMLFormElement;
@@ -104,7 +104,7 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
 
 export function renderBlockingState(root: HTMLElement, title: string, detail: string, action?: { label: string; run: () => void }): void {
   root.innerHTML = `<main class="auth-gate" aria-labelledby="auth-state-title"><section class="auth-card">
-    <img class="auth-logo auth-logo-light" src="assets/agenda-logo-light.png" alt="Certif-IA">
+    <img class="auth-logo auth-logo-light" src="assets/agenda-logo-light.png" alt="Certif-ia">
     <img class="auth-logo auth-logo-dark" src="assets/agenda-logo-dark.png" alt="">
     <h1 id="auth-state-title">${esc(title)}</h1><p class="auth-lead">${esc(detail)}</p>
     ${action ? `<button class="primary auth-submit" type="button" data-auth-action>${esc(action.label)}</button>` : ''}

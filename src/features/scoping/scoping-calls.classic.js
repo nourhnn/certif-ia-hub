@@ -1,4 +1,4 @@
-/* Certif-IA Hub — Calls de cadrage V1 (ajout local, aucune API réelle).
+/* Certif-ia Hub — Calls de cadrage V1 (ajout local, aucune API réelle).
  * Chargé après hub.js, operations.js, proposition.js et agenda-v2.js.
  * N'altère pas les objets métier existants ; les informations restent en localStorage.
  */

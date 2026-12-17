@@ -1,5 +1,5 @@
 
-/* Certif-IA Hub — KPI V2, ajouts limités aux vues concernées. */
+/* Certif-ia Hub — KPI V2, ajouts limités aux vues concernées. */
 .hub-v2-kpis{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
 .hub-v2-kpi{flex:1 1 105px;min-width:0;display:grid;gap:5px;border:1px solid #ece5f4;background:#faf8fe;border-radius:11px;padding:10px 12px}
 .hub-v2-kpi small{font-size:11px;color:#746a80;font-weight:650}

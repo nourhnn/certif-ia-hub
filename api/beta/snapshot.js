@@ -22,7 +22,7 @@ module.exports = async function handler(request, response) {
     };
     const amo = caller.role === 'amo';
     // Every read uses the caller's token: RLS and column grants decide what comes back.
-    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows, scopingRows, professionalRows, internalRows, evaluationRows] = await Promise.all([
+    const [rows, clientRows, formationRows, sessionRows, assignmentRows, documentRows, runs, deliverableRows, versionRows, contactRows, profileRows, scopingRows, professionalRows, internalRows, evaluationRows, photoRows] = await Promise.all([
       read('hub_trainer_profiles?select=trainer_id,display_name,preferred_name,activity,city,skills,models,source_observed_at&order=display_name.asc'),
       read('hub_clients?select=id,name,source_observed_at&order=name.asc'),
       amo
@@ -40,6 +40,8 @@ module.exports = async function handler(request, response) {
       read('hub_trainer_professional?select=trainer_id,career,education,expertise,achievements,linkedin,verticals'),
       amo ? read('hub_trainer_internal?select=*') : Promise.resolve([]),
       amo ? read('hub_evaluations?select=id,kind,submitted_at,client_label,client_id,session_id,match,recommendation,rating5,comments&order=submitted_at.desc') : Promise.resolve([]),
+      // AMO: every photo; trainer: their own (RLS).
+      read('hub_trainer_photos?select=trainer_id,mime_type,data_base64'),
     ]);
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
@@ -49,6 +51,10 @@ module.exports = async function handler(request, response) {
       activity: row.activity,
       skills: Array.isArray(row.skills) ? row.skills.filter(value => typeof value === 'string') : [],
       models: Array.isArray(row.models) ? row.models.filter(value => typeof value === 'string') : [],
+      photo: (() => {
+        const image = photoRows.find(item => item.trainer_id === row.trainer_id);
+        return image && /^image\/(webp|jpeg|png)$/.test(image.mime_type) && /^[A-Za-z0-9+/=]+$/.test(image.data_base64 || '') ? `data:${image.mime_type};base64,${image.data_base64}` : null;
+      })(),
       professional: (() => {
         const detail = professionalRows.find(item => item.trainer_id === row.trainer_id);
         return detail ? { career: detail.career ?? null, education: detail.education ?? null, expertise: detail.expertise ?? null, achievements: detail.achievements ?? null,
@@ -69,8 +75,10 @@ module.exports = async function handler(request, response) {
     const status = Object.fromEntries(sources.map(source => [source, { state: 'pending', lastSuccessAt: null }]));
     if (observed.length) status.notion = { state: 'ok', lastSuccessAt: new Date(Math.max(...observed)).toISOString() };
     // A source is "ok" only once a real import succeeded; a trainer sees the state of their own data.
-    if (lastSuccess('hubspot') || (!amo && formationRows.length)) status.hubspot = { state: 'ok', lastSuccessAt: lastSuccess('hubspot') };
-    if (lastSuccess('drive')) status.drive = { state: 'ok', lastSuccessAt: lastSuccess('drive') };
+    // Data imported through « Rattacher les sources » counts as synchronised, even without a journaled run of that source.
+    if (lastSuccess('hubspot') || formationRows.length) status.hubspot = { state: 'ok', lastSuccessAt: lastSuccess('hubspot') };
+    if (lastSuccess('drive') || documentRows.length) status.drive = { state: 'ok', lastSuccessAt: lastSuccess('drive') };
+    if (lastSuccess('typeform') || evaluationRows.length || !amo) status.typeform = { state: 'ok', lastSuccessAt: lastSuccess('typeform') };
     if (lastSuccess('google-calendar') || sessionRows.length) status['google-calendar'] = { state: 'ok', lastSuccessAt: lastSuccess('google-calendar') };
     const sessionIdsByFormation = new Map();
     for (const session of sessionRows) sessionIdsByFormation.set(session.formation_id, [...(sessionIdsByFormation.get(session.formation_id) || []), Number(session.id)]);

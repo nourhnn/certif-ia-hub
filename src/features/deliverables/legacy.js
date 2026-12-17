@@ -580,7 +580,7 @@ function deliveryHeading(person){
   const title=person?'Mes <em>livrables.</em>':'Livrables &amp; <em>bilans.</em>';
   const description=person?'Documents attendus pour vos missions, regroupés par client, avec leur état de dépôt et de validation.':
     'Tableau de conformité par formation : audit, cadrage, programme, support et bilan. Ouvrez une case pour valider, refuser ou relancer.';
-  return `<header class="delivery-heading"><p>${person?'Portail formateur':'Certif-IA / Espace interne'}</p><h1>${title}</h1><div>${description}</div></header>`;
+  return `<header class="delivery-heading"><p>${person?'Portail formateur':'Certif-ia / Espace interne'}</p><h1>${title}</h1><div>${description}</div></header>`;
 }
 const deliveryStates={
   late:['bad','En retard'],review:['v','À valider'],refused:['warn','Refusé'],

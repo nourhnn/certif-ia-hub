@@ -53,7 +53,7 @@ function trainersPage(){
 function selectTrainerForStaff(id){if(state.role==='amo')openModal('trainer-staffing',id)}
 function referenceFicheAction(label,icon,action='',href=''){
   const markup=`<span>${mobileIcon(icon,18)}</span>${label}`;
-  if(href)return `<a href="${esc(href)}">${markup}</a>`;
+  if(href)return `<a href="${esc(href)}" ${/^https:/.test(href)?'target="_blank" rel="noopener noreferrer"':''}>${markup}</a>`;
   return `<button type="button" ${action?`onclick="${action}"`:'disabled'}>${markup}</button>`;
 }
 
@@ -199,7 +199,8 @@ function trainerDetail(){
    referenceFicheAction('Appel','phone','',telephone?'tel:'+telephone:''),
    referenceFicheAction('E-mail','mail','',t.email?'mailto:'+t.email:''),
    referenceFicheAction('Note','edit',`openModal('trainer-observation',${t.id})`),
-   referenceFicheAction('Staffing','staff',`selectTrainerForStaff(${t.id})`)
+   referenceFicheAction('Staffing','staff',`selectTrainerForStaff(${t.id})`),
+   referenceFicheAction('LinkedIn','linkedin','',/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(x.linkedin||t.linkedin||'')?(x.linkedin||t.linkedin):'')
  ];
  const availability=t.available==='yes'?referenceFichePill('Disponible déclaré','reference-fiche-ok'):
    t.available==='no'?referenceFichePill('Occupé déclaré','reference-fiche-warn'):referenceFichePill('Disponibilité inconnue');

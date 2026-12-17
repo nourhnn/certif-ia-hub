@@ -5,7 +5,7 @@ export type SourceState = 'pending' | 'ok' | 'stale' | 'error';
 export interface SourceStatus { state: SourceState; lastSuccessAt: string | null; detail?: string }
 export interface RealTrainerProfessional { career: string | null; education: string | null; expertise: string | null; achievements: string | null; linkedin: string | null; verticals: string[] }
 export interface RealTrainerStaffing { statusQ1: string | null; email: string | null; phone: string | null; dailyRateTtc: number | null; provenance: string | null; notes: string | null; decision: string | null; toConfirm: string | null; historicRank: string | null; historicMissions: number | null; historicNote: number | null }
-export interface RealTrainerProfile { id: number; name: string; preferredName: string | null; city: string | null; activity: 'Actif' | 'En pause' | 'Inactif'; skills: string[]; models: string[]; professional?: RealTrainerProfessional | null; staffing?: RealTrainerStaffing | null }
+export interface RealTrainerProfile { id: number; name: string; preferredName: string | null; city: string | null; activity: 'Actif' | 'En pause' | 'Inactif'; skills: string[]; models: string[]; photo?: string | null; professional?: RealTrainerProfessional | null; staffing?: RealTrainerStaffing | null }
 export interface RealClient { id: string; name: string }
 export interface RealFormation { id: string; clientId: string; title: string; status: string; sessionIds: number[]; location?: string | null; hours?: string | null; participants?: number | null; plannedTrainerId?: number | null; driveFolderLinked?: boolean | null }
 export interface RealContact { id: string; clientId: string; name: string; role: string | null; email: string | null; phone: string | null; dealContact: boolean }

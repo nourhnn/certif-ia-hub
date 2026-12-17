@@ -123,7 +123,7 @@ describe('invitation rule', () => {
 });
 
 describe('invités de l’agenda', () => {
-  it('garde un formateur organisateur de l’invitation et écarte les adresses Certif-IA', () => {
+  it('garde un formateur organisateur de l’invitation et écarte les adresses Certif-ia', () => {
     const { guests } = require('../../server/import/calendar.cjs');
     const list = guests({ attendees: [
       { email: 'contact@certif-ia.fr', self: true },

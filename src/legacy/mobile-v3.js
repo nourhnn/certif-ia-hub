@@ -1,4 +1,4 @@
-/* Certif-IA Hub · Mobile V3
+/* Certif-ia Hub · Mobile V3
  * Mobile-only experience on top of the existing operational data and routes.
  * No API or notification behavior is introduced. Desktop is unchanged.
  */

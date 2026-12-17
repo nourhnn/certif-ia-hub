@@ -1,4 +1,4 @@
-/* Certif-IA Hub V3 — UX structure, not a visual skin
+/* Certif-ia Hub V3 — UX structure, not a visual skin
    Compact, contextual, HIG-inspired interaction patterns. */
 :root[data-proposal]{
  --cia-v3-bg:var(--pd-bg,#f7f6fa);

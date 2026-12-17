@@ -3,7 +3,9 @@ import { escapeHtml as esc } from '../utils/html';
 import { renderKpiReading } from './analytical-kpi';
 export { badge } from './status-badge';
 export { formatKpi } from './kpi-format';
-export function intro(title: string,sub: string,ey='CERTIF-IA / ESPACE INTERNE'): string {return `<div class="eyebrow">${esc(ey)}</div><h1 class="headline">${title}</h1><div class="subtitle">${sub}</div>`}
+/** The brand is always written « Certif-ia », even inside an uppercase eyebrow. */
+export function brandSafe(text: string): string {return esc(text).replace(/Certif-ia/g,'<span class="brand-name">Certif-ia</span>');}
+export function intro(title: string,sub: string,ey='Certif-ia / Espace interne'): string {return `<div class="eyebrow">${brandSafe(ey)}</div><h1 class="headline">${title}</h1><div class="subtitle">${sub}</div>`}
 export function cardTitle(title: string,sub=''): string {return `<div class="card-head"><div><h3 class="section-title">${title}</h3>${sub?`<p class="section-caption">${sub}</p>`:''}</div></div>`}
 export function metric(name: unknown,val: unknown,sub: unknown,target='',filter='all'): string {return `<${target?'button':'div'} class="card metric ${target?'metric-action':''}" ${target?`onclick="dashboardGo('${target}','${filter}')" aria-label="Ouvrir ${esc(name)}"`:''}><small>${esc(name)}</small>${typeof val==='number'?renderKpiReading({kind:'value',value:val}):val==='—'||val==null?renderKpiReading({kind:'unavailable'}):`<strong>${esc(val)}</strong>`}<span class="trend">${esc(sub||(isRealMode()?'':'Données fictives'))}</span>${target?'<span class="metric-arrow" aria-hidden="true">›</span>':''}</${target?'button':'div'}>`}
 export function eventButton(text: string,action: string,cls='secondary',attrs=''): string {return `<button class="${cls}" ${attrs} onclick="${action}">${text}</button>`}

@@ -73,7 +73,9 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
     phone: profile.staffing?.phone ?? '', staffing: profile.staffing ?? null,
   }]));
   // Client presentation: the professional path, never the internal staffing notes.
-  const profiles = Object.fromEntries(snapshot.trainers.filter(profile => profile.professional).map(profile => [profile.id, {
+  // Photos come from the private photo table, as data URLs held in memory only.
+  const profiles = Object.fromEntries(snapshot.trainers.filter(profile => profile.professional || profile.photo).map(profile => [profile.id, {
+    photo: profile.photo?.startsWith('data:image/') ? profile.photo : undefined,
     bio: [profile.professional?.career, profile.professional?.achievements].filter(Boolean).join(' ') || undefined,
     education: profile.professional?.education ? [profile.professional.education] : undefined,
     projects: profile.professional?.achievements ? [profile.professional.achievements] : undefined,

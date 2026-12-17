@@ -151,7 +151,7 @@ async function exportMonthlyChart(){
     @keyframes grow{from{transform:scaleX(0)}}@keyframes rise{from{transform:scaleY(0)}}@keyframes ring{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
     @media(max-width:640px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-  </style><main><header>${logo}<div class="eyebrow">CERTIF-IA HUB</div><h1>Monthly AMO</h1><div>${esc(period)}</div></header>
+  </style><main><header>${logo}<div class="eyebrow"><span style="text-transform:none">Certif-ia</span> Hub</div><h1>Monthly AMO</h1><div>${esc(period)}</div></header>
   <div class="stats">${stats.map(([name,value])=>`<div><span>${name}</span><strong>${value}</strong></div>`).join('')}</div>
   <div class="grid">${trends}
   ${ring('Couverture du staffing',r.staffed,r.sessions.length,`${r.staffed} session(s) entièrement staffée(s) sur ${r.sessions.length}`)}
@@ -295,9 +295,9 @@ async function reportLogo(){
       reader.onerror=()=>reject(reader.error);
       reader.readAsDataURL(file);
     });
-    return `<img class="report-logo" src="${esc(data)}" alt="Certif-IA">`;
+    return `<img class="report-logo" src="${esc(data)}" alt="Certif-ia">`;
   }catch(e){
-    return '<strong class="report-brand">Certif-IA</strong>';
+    return '<strong class="report-brand">Certif-ia</strong>';
   }
 }
 

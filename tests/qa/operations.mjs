@@ -239,10 +239,10 @@ try {
       await panel.getByText('Proposition sans réponse',{exact:true}).waitFor();
     });
 
-    await run('Staffing · choix de session mobile, filtres combinés et NPS',async page=>{
+    await run('Staffing · choix de formation mobile, filtres combinés et NPS',async page=>{
       await page.goto(url+'#/interne/staffing');
   await page.waitForSelector('html[data-hub-ready="true"]',{state:'attached'});
-      const sessions=page.getByRole('combobox',{name:'Session à examiner'});
+      const sessions=page.getByRole('combobox',{name:'Formation à examiner'});
       await sessions.waitFor();
       const previous=await sessions.inputValue();
       const next=await sessions.locator('option').evaluateAll((options,current)=>options.find(option=>option.value!==current)?.value,previous);
@@ -418,9 +418,9 @@ try {
       await page.getByText('Ponctualité des livrables',{exact:true}).waitFor();
       assert.doesNotMatch(await page.locator('#app').innerHTML(),/Note de démonstration privée|Carton jaune|Vérification corrective de démonstration/);
       await button(page,'Modifier mon profil').click();
-      await page.getByLabel('Préférences de déplacement',{exact:true}).fill('Paris et visio');
+      await page.getByLabel('Préférences de déplacement',{exact:true}).selectOption('Ma région');
       await button(page,'Enregistrer').click();
-      await page.locator('.fiche-facts').getByText('Paris et visio',{exact:true}).waitFor();
+      await page.locator('.fiche-facts').getByText('Ma région',{exact:true}).waitFor();
     });
   }
 

@@ -40,7 +40,9 @@ const symbols:Readonly<Record<string,string>>=Object.freeze({
   "profile": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21v-2a8 8 0 0 1 16 0v2\"/>",
   "back": "<path d=\"m14 6-6 6 6 6\"/>",
   "bell": "<path d=\"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4\"/>",
-  "chevron": "<path d=\"m9 18 6-6-6-6\"/>"
+  "chevron": "<path d=\"m9 18 6-6-6-6\"/>",
+  "linkedin": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><path d=\"M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7\"/>",
+  "logout": "<path d=\"M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11\"/>"
 });
 export function mobileIcon(name:string,size=21):string {
  const dimension=Number.isFinite(size)&&size>0?size:21;

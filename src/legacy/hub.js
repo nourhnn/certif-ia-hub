@@ -1,5 +1,5 @@
 'use strict';
-// Certif-IA Hub — maquette interactive HTML, reprise fidèle du prototype fourni.
+// Certif-ia Hub — maquette interactive HTML, reprise fidèle du prototype fourni.
 // Les données et toutes les actions restent fictives : aucune API, aucun envoi réel.
 const {DEMO_KEY,trainers,clients,formations,seedSessions,initialData,trainerDetails,clientDetails,missionRatings,proposedReliabilityWeights,historyScenarios}=window.HubDemoData;
 function initV17(){window.HubMigrations.initializeDemo({db,historyScenarios,seedSessions,initialData,feedbackDemoSources,parisToday,shiftDate,clone,save,sessionById,docCategory,documentDeadline,feedbackRecord,syncDocumentDeadlines});}
@@ -86,9 +86,10 @@ function filtersBar(placeholder,options){return window.HubComponents.renderFilte
 function onSearch(v){state.search=v;window.HubCore.renderPreservingSearchSelection(document,render)}
 function onFilter(v){state.filter=v;render()}
 function hubAccountLabel(){const id=window.HubRuntime.identity;if(!id)return '';return id.role==='amo'?'AMO · Espace interne':'Formateur · '+(trainerById(id.trainerId)?.name||'profil non trouvé');}
-function hubSourcesNotice(){if(window.HubRuntime.mode!=='real')return '';const names={hubspot:'HubSpot (clients, formations, sessions)',drive:'Google Drive (documents)','google-calendar':'Google Agenda (disponibilités)',typeform:'Typeform (évaluations)',notion:'Notion (profils)'};const waiting=Object.entries(window.HubRuntime.sources).filter(([,s])=>s.state!=='ok').map(([k,s])=>names[k]+(s.state==='pending'?' en attente de raccordement':s.state==='stale'?' à rafraîchir':' en erreur'));return waiting.length?'Données partielles · '+waiting.join(' · ')+'. Les écrans concernés restent vides tant que la source n’est pas synchronisée : une absence n’y signifie pas zéro.':'';}
+function hubSourcesNotice(){if(window.HubRuntime.mode!=='real')return '';const base='Bêta privée · Certaines données sont encore incomplètes ou en cours de synchronisation. Une information manque ou vous semble fausse ? Signalez-la à Nour.';if(window.HubRuntime.identity?.role!=='amo')return base;const names={hubspot:'HubSpot',drive:'Google Drive','google-calendar':'Google Agenda',typeform:'Typeform',notion:'Notion'};const waiting=Object.entries(window.HubRuntime.sources).filter(([,s])=>s.state!=='ok').map(([k,s])=>names[k]+(s.state==='pending'?' en attente':s.state==='stale'?' à rafraîchir':' en erreur'));return waiting.length?base+' Sources : '+waiting.join(', ')+' (une absence ne signifie pas zéro).':base;}
 /** Authorized download: the token travels in a header, the file never lands in a shared cache. */
 async function hubDownloadDocument(id,trigger){if(window.HubRuntime.mode!=='real')return;const label=trigger?.querySelector('.reference-download-label');if(label)label.textContent='Préparation…';try{const session=JSON.parse(localStorage.getItem('certifia-hub-auth')||'null');const response=await fetch('/api/beta/document?id='+encodeURIComponent(id),{headers:{Authorization:'Bearer '+(session?.accessToken||'')},cache:'no-store'});if(!response.ok){const body=await response.json().catch(()=>null);flash(body?.error||'Téléchargement impossible.');return;}const name=(/filename\*=UTF-8''([^;]+)/.exec(response.headers.get('content-disposition')||'')||[])[1];const url=URL.createObjectURL(await response.blob());const link=document.createElement('a');link.href=url;link.download=name?decodeURIComponent(name):'document';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch{flash('Téléchargement impossible.');}finally{if(label)label.textContent='Télécharger';}}
+function hubAccountInitials(){const id=window.HubRuntime.identity;if(!id)return '';if(id.role==='amo'){let email='';try{email=JSON.parse(localStorage.getItem('certifia-hub-auth')||'null')?.email||''}catch(e){}return (email.charAt(0)||'A').toUpperCase();}const name=trainerById(id.trainerId)?.name||'';return name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();}
 function hubSignOut(){if(window.HubRuntime.mode!=='real')return;window.HubRuntime.signOut().finally(()=>location.replace(location.pathname));}
 function setRole(value){if(window.HubRuntime.mode==='real')return;window.HubCore.changeRole(state,value);if(state.role==='formateur'){try{localStorage.setItem(DEMO_KEY+'-active-trainer',state.trainerId)}catch(e){}}navigateHash();render()}
 function go(page){window.HubCore.changePage(state,page);navigateHash();render();window.scrollTo(0,0)}
@@ -133,8 +134,8 @@ function render(){
  window.HubComponents.decoratePageHeading(app,state.page,state.role==='formateur');
  return result;
 }
-function renderBase(){syncOperationalNotices();const frame=$('document-file-frame');if(frame)URL.revokeObjectURL(frame.src);let trainer=state.role==='formateur';if(!validPages(state.role).includes(state.page))state.page=trainer?'trainer-home':'home';let nav=window.HubComponents.desktopNav(trainer);let pageTitle=window.HubComponents.shellPageTitle(nav,state.page);if(state.page==='client-detail')pageTitle=clientById(state.selectedClient)?.name||clients[0]?.name||pageTitle;if(state.page==='trainer-detail')pageTitle=trainerById(state.selectedTrainer)?.name||pageTitle;let people=trainerById(state.trainerId);document.title='Certif-IA Hub — '+pageTitle;
-$('app').innerHTML=window.HubComponents.renderAppShell({trainer,trainerId:state.trainerId,fromStaff:state.trainerFromStaff,menuOpen:state.menuOpen,nav,page:state.page,trainers,mobileHeadHtml:mobileHead(trainer,pageTitle),breadcrumbsHtml:breadcrumbs(pageTitle),searchHtml:hubSearchTrigger(),notificationsHtml:notificationBell(),settingsHtml:settingsButton(),profilePhotoHtml:trainer?photoContent(people):'',contentHtml:()=>pageContent(),dockHtml:()=>mobileDock(trainer),moreHtml:()=>mobileMoreSheet(),modalHtml:()=>state.modal?modalView():'',realMode:window.HubRuntime.mode==='real'?{accountLabel:hubAccountLabel(),sourcesNotice:hubSourcesNotice()}:undefined});
+function renderBase(){syncOperationalNotices();const frame=$('document-file-frame');if(frame)URL.revokeObjectURL(frame.src);let trainer=state.role==='formateur';if(!validPages(state.role).includes(state.page))state.page=trainer?'trainer-home':'home';let nav=window.HubComponents.desktopNav(trainer);let pageTitle=window.HubComponents.shellPageTitle(nav,state.page);if(state.page==='client-detail')pageTitle=clientById(state.selectedClient)?.name||clients[0]?.name||pageTitle;if(state.page==='trainer-detail')pageTitle=trainerById(state.selectedTrainer)?.name||pageTitle;let people=trainerById(state.trainerId);document.title='Certif-ia Hub — '+pageTitle;
+$('app').innerHTML=window.HubComponents.renderAppShell({trainer,trainerId:state.trainerId,fromStaff:state.trainerFromStaff,menuOpen:state.menuOpen,nav,page:state.page,trainers,mobileHeadHtml:mobileHead(trainer,pageTitle),breadcrumbsHtml:breadcrumbs(pageTitle),searchHtml:hubSearchTrigger(),notificationsHtml:notificationBell(),settingsHtml:settingsButton(),profilePhotoHtml:trainer?photoContent(people):'',contentHtml:()=>pageContent(),dockHtml:()=>mobileDock(trainer),moreHtml:()=>mobileMoreSheet(),modalHtml:()=>state.modal?modalView():'',realMode:window.HubRuntime.mode==='real'?{accountLabel:hubAccountLabel(),sourcesNotice:hubSourcesNotice(),initials:hubAccountInitials()}:undefined});
  decorateMobileTables();
  syncOperationalFocus();
  if(state.modal?.kind==='hub-search'){
@@ -151,7 +152,7 @@ function pageContentBase(){return ({home:homePage,planning:planningPage,formatio
 // Le module de présentation fournit l’accueil après l’initialisation du Hub.
 function modalBox(title,desc,content){return `<h2>${title}</h2><p>${desc}</p>${content}`}
 function breadcrumbs(pageTitle){
-  let items=[['Certif-IA',state.role==='formateur'?"go('trainer-home')":"go('home')"],[pageTitle]];
+  let items=[['Certif-ia',state.role==='formateur'?"go('trainer-home')":"go('home')"],[pageTitle]];
   if(['session-detail','formation-detail'].includes(state.page)){
     const session=state.page==='session-detail'?sessionById(state.selectedSession):null;
     const formation=session?formOf(session):formations.find(f=>f.id===state.selectedFormation);
@@ -191,6 +192,6 @@ function feedbackRecord(sessionId,day,trainerId){
 
 hubThemeSettings.initialize(()=>localStorage);
 
-let savedAppearance='violet';try{savedAppearance=localStorage.getItem('certifia-hub-appearance')}catch(e){}applyHubAppearance(savedAppearance);
+applyHubAppearance('gradient');
 initV17();state.calendarDate=parisToday();const upcomingStaffing=db.sessions.filter(s=>s.date>=state.calendarDate&&s.status!=='Annulée'&&openCount(s)>0).sort((a,b)=>a.date.localeCompare(b.date))[0];if(upcomingStaffing)state.selectedSession=upcomingStaffing.id;try{const id=Number(localStorage.getItem(DEMO_KEY+'-active-trainer'));if(trainerById(id))state.trainerId=id}catch(e){}simulateDueReminders(true);restoreHash();deliverInboxReminders();render();setInterval(()=>{simulateDueReminders(true);refreshOperationalInbox()},60000);
 window.HubCore.bindNavigationEvents(window,document,{onRoute:()=>{restoreHash();render()},onEscape:()=>{if(state.modal)closeModal();else if(state.mobileMore)closeMobileMore();}});

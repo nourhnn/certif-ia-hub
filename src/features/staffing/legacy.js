@@ -6,21 +6,25 @@ function createProposal(){
   if(state.role!=='amo')return;
   const session=sessionById(state.selectedSession);
   const trainerIds=[state.candidate,...[...document.querySelectorAll('input[name=proposal-trainer]:checked')].map(el=>Number(el.value))];
+  // By default one trainer covers every open session of the formation; unticked sessions stay open for someone else.
+  const picked=[...document.querySelectorAll('input[name=proposal-session]:checked')].map(el=>sessionById(Number(el.value))).filter(Boolean);
+  const sessions=picked.length?picked:[session];
+  if(document.querySelector('input[name=proposal-session]')&&!picked.length)return flash('Choisissez au moins une session.');
   const amount=$('proposal-amount')?.valueAsNumber;
   const modes=[...document.querySelectorAll('input[name=proposal-mode]:checked')].map(el=>el.value);
   if(!Number.isFinite(amount)||amount<=0||!modes.length)return flash('Indiquez un montant et au moins une modalité.');
-  for(const trainerId of trainerIds){
-    const block=staffingBlock(session,trainerById(trainerId));
-    if(block)return flash(block);
-    if(activeProposal(session.id,trainerId))return flash('Une proposition active existe déjà pour ce formateur.');
+  for(const target of sessions)for(const trainerId of trainerIds){
+    const block=staffingBlock(target,trainerById(trainerId));
+    if(block)return flash(fmtDate(target.date,{day:'numeric',month:'short'})+' · '+block);
+    if(activeProposal(target.id,trainerId))return flash('Une proposition active existe déjà pour ce formateur le '+fmtDate(target.date,{day:'numeric',month:'short'})+'.');
   }
   let sequence=Math.max(1,...db.proposals.map(p=>Number(p.id.slice(1))).filter(Number.isFinite));
-  const batchId=trainerIds.length>1?'batch-'+(sequence+1):null;
+  const batchId=trainerIds.length*sessions.length>1?'batch-'+(sequence+1):null;
   const backupAllowed=Boolean($('proposal-backup')?.checked);
-  for(const trainerId of trainerIds){
+  for(const target of sessions)for(const trainerId of trainerIds){
     const id='P'+(++sequence);
-    db.proposals.push({id,sessionId:session.id,trainerId,status:'Brouillon',approved:false,sent:false,amount,modes,batchId,backupAllowed,conditions:`${amount} € / jour · ${modes.join(' ou ')}`,created:parisToday(),expires:null});
-    log('Proposition préparée',id+' · session '+session.id);
+    db.proposals.push({id,sessionId:target.id,trainerId,status:'Brouillon',approved:false,sent:false,amount,modes,batchId,backupAllowed,conditions:`${amount} € / jour · ${modes.join(' ou ')}`,created:parisToday(),expires:null});
+    log('Proposition préparée',id+' · session '+target.id);
   }
   state.staffTab='proposals';
   closeModal();
@@ -182,11 +186,24 @@ function prepareProposal(id){
   openModal('prepare-proposal');
 }
 
+/** Every open session of the formation is ticked by default: one trainer usually runs them all. */
+function proposalSessionsField(selected,trainer){
+  const siblings=db.sessions.filter(x=>x.formationId===selected.formationId&&!['Réalisée','Annulée'].includes(x.status)&&openCount(x)>0)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  if(siblings.length<2)return '';
+  return `<fieldset class="proposal-sessions"><legend>Sessions proposées</legend>
+    <p class="item-sub">Par défaut, le même formateur assure toutes les sessions de la formation. Décochez une session pour la confier à quelqu’un d’autre.</p>
+    ${siblings.map(x=>{const block=staffingBlock(x,trainer)||(activeProposal(x.id,trainer.id)?'Proposition déjà active':'');
+      return `<label class="proposal-session ${block?'is-blocked':''}"><input type="checkbox" name="proposal-session" value="${x.id}" ${block?'disabled':'checked'}>
+      <span><strong>${esc(fmtDate(x.date,{weekday:'short',day:'numeric',month:'short'}))}</strong> · ${esc(x.start+'–'+x.end)}${x.city?' · '+esc(x.city):''}${block?`<small>${esc(block)}</small>`:''}</span></label>`;}).join('')}
+  </fieldset>`;
+}
 function proposalModal(){
   const s=sessionById(state.selectedSession),t=trainerById(state.candidate);
   if(!s||!t)return '';
   return modalBox('Préparer une proposition',esc(clientOf(formOf(s)).name)+' · '+fmtDate(s.date)+' · '+esc(s.start+'–'+s.end),`
     <div class="info"><small>Formateur disponible</small><strong>${trainerName(t)}</strong></div>
+    ${proposalSessionsField(s,t)}
     <div class="proposal-fields"><label for="proposal-amount">Montant journalier (€)<input class="field" type="number" id="proposal-amount" min="0.01" step="0.01" inputmode="decimal" value="${t.rate}"></label>
     <fieldset><legend>Modalités possibles</legend><div class="choice-pills">${['Présentiel','Visio'].map((mode,i)=>`<div class="proposal-choice"><input id="proposal-mode-${i}" type="checkbox" name="proposal-mode" value="${mode}" ${s.modality==='Hybride'||(s.modality==='Distanciel'?'Visio':'Présentiel')===mode?'checked':''}><label for="proposal-mode-${i}">${mode}</label></div>`).join('')}</div></fieldset></div>
     <label class="item-sub"><input type="checkbox" id="proposal-backup"> Activer la liste de remplacement</label>
@@ -215,7 +232,7 @@ function whatsAppPanel(id){
   const specialization=clientDetails[f.clientId]?.industry||s.topic||f.title;
   const text=`Bonjour ${t.name.split(' ')[0]},
 
-Nous souhaitons te proposer une mission Certif-IA.
+Nous souhaitons te proposer une mission Certif-ia.
 
 Client : ${clientOf(f).name}
 Formation : ${f.title}
@@ -228,7 +245,7 @@ ${p.conditions?'Conditions : '+p.conditions+'\n':''}
 Peux-tu nous confirmer ta disponibilité pour ce créneau ?
 
 Merci,
-L’équipe Certif-IA`;
+L’équipe Certif-ia`;
   return modalBox('Suggestion WhatsApp','Message proposé après l’envoi simulé. Le Hub ne transmet aucun message.',`
     <label for="whatsapp-text" class="form-label">Message à copier</label><textarea class="field whatsapp-text" id="whatsapp-text" rows="9">${esc(text)}</textarea>
     <div class="modal-actions"><button class="secondary" onclick="closeModal()">Fermer</button><button class="primary" onclick="copyWhatsApp()">Copier le message</button><button class="secondary" onclick="declareWhatsAppSent()">Déclarer un envoi manuel</button></div>`);
