@@ -8,6 +8,33 @@ export const CODE_LENGTH = 8;
 const codeCells = (): string => Array.from({ length: CODE_LENGTH }, (_, index) =>
   `<input class="auth-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="${CODE_LENGTH}" ${index === 0 ? 'autocomplete="one-time-code" autofocus' : 'autocomplete="off"'} aria-label="Chiffre ${index + 1} sur ${CODE_LENGTH}" data-digit="${index}">`).join('');
 
+/** Brand panel shown beside the form on wide screens; hidden on phones, where the form stands alone. */
+const authAside = (): string => `<aside class="auth-aside" aria-hidden="true">
+  <img class="auth-aside-logo" src="assets/agenda-logo-dark.png" alt="">
+  <div class="auth-aside-copy">
+    <p class="auth-aside-kicker">Hub · Bêta privée</p>
+    <p class="auth-aside-title">Toutes vos formations, au même endroit.</p>
+    <ul class="auth-aside-list">
+      <li><span>${icon('calendar')}</span>Vos missions, vos dates et vos lieux</li>
+      <li><span>${icon('docs')}</span>Les documents et cadrages de chaque client</li>
+      <li><span>${icon('check')}</span>Vos disponibilités, partagées en un geste</li>
+    </ul>
+  </div>
+  <p class="auth-aside-foot">Certif-ia · Formation professionnelle à l’intelligence artificielle</p>
+</aside>`;
+
+const icons: Record<string, string> = {
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  docs: '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 13h10M7 17h7"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  back: '<path d="m14 6-6 6 6 6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+};
+function icon(name: string, size = 18): string {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? ''}</svg>`;
+}
+
 /** One box per digit: typing moves forward, Backspace moves back, a pasted or autofilled code fills every box. */
 function wireCodeCells(form: HTMLFormElement, onComplete: () => void): void {
   const cells = [...form.querySelectorAll<HTMLInputElement>('.auth-digit')];
@@ -53,26 +80,29 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
     let email = '';
     const draw = (step: 'email' | 'code', message = '', error = '') => {
       root.innerHTML = `<main class="auth-gate" aria-labelledby="auth-title">
-        <section class="auth-card">
+        ${authAside()}
+        <div class="auth-stage">
+        <section class="auth-card auth-step-${step}">
           <img class="auth-logo auth-logo-light" src="assets/agenda-logo-light.png" alt="Certif-ia">
           <img class="auth-logo auth-logo-dark" src="assets/agenda-logo-dark.png" alt="">
-          <p class="auth-eyebrow">Hub · Bêta privée</p>
+          <p class="auth-eyebrow">${step === 'email' ? 'Hub · Bêta privée' : `${icon('mail', 14)}Code envoyé`}</p>
           <h1 id="auth-title">${step === 'email' ? 'Connexion' : 'Saisissez votre code'}</h1>
           <p class="auth-lead">${step === 'email'
             ? 'Indiquez l’adresse e-mail sur laquelle vous avez reçu votre invitation.'
-            : `Si cette adresse est invitée, un code vient d’être envoyé à <strong>${esc(email)}</strong>.`}</p>
+            : `Si cette adresse est invitée, un code vient d’être envoyé à <strong>${esc(email)}</strong>. Il est valable quelques minutes.`}</p>
           ${notice && step === 'email' ? `<p class="auth-notice" role="status">${esc(notice)}</p>` : ''}
           <form class="auth-form" novalidate>
             ${step === 'email'
-              ? '<label for="auth-email">Adresse e-mail</label><input class="field" id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" required autofocus>'
+              ? `<label for="auth-email">Adresse e-mail</label><div class="auth-input">${icon('mail')}<input class="field" id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="prenom@exemple.fr" spellcheck="false" autocapitalize="off" value="${esc(email)}" required autofocus></div>`
               : `<fieldset class="auth-code-group"><legend>Code à ${CODE_LENGTH} chiffres</legend><div class="auth-digits" role="group" aria-label="Code à ${CODE_LENGTH} chiffres">${codeCells()}</div><input type="hidden" name="code"></fieldset>`}
             <p class="auth-error" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
             <p class="auth-message" role="status" ${message ? '' : 'hidden'}>${esc(message)}</p>
             <button class="primary auth-submit" type="submit">${step === 'email' ? 'Recevoir un code' : 'Se connecter'}</button>
-            ${step === 'code' ? '<button class="ghost auth-back" type="button" data-auth-back>Changer d’adresse ou renvoyer un code</button>' : ''}
+            ${step === 'code' ? `<button class="ghost auth-back" type="button" data-auth-back>${icon('back', 16)}Changer d’adresse ou renvoyer un code</button>` : ''}
           </form>
-          <p class="auth-foot">Accès réservé aux personnes invitées par Certif-ia.</p>
+          <p class="auth-foot">${icon('lock', 14)}Accès réservé aux personnes invitées par Certif-ia.</p>
         </section>
+        </div>
       </main>`;
       const form = root.querySelector('form') as HTMLFormElement;
       const submit = form.querySelector('.auth-submit') as HTMLButtonElement;
@@ -103,11 +133,11 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
 }
 
 export function renderBlockingState(root: HTMLElement, title: string, detail: string, action?: { label: string; run: () => void }): void {
-  root.innerHTML = `<main class="auth-gate" aria-labelledby="auth-state-title"><section class="auth-card">
+  root.innerHTML = `<main class="auth-gate" aria-labelledby="auth-state-title">${authAside()}<div class="auth-stage"><section class="auth-card">
     <img class="auth-logo auth-logo-light" src="assets/agenda-logo-light.png" alt="Certif-ia">
     <img class="auth-logo auth-logo-dark" src="assets/agenda-logo-dark.png" alt="">
     <h1 id="auth-state-title">${esc(title)}</h1><p class="auth-lead">${esc(detail)}</p>
     ${action ? `<button class="primary auth-submit" type="button" data-auth-action>${esc(action.label)}</button>` : ''}
-  </section></main>`;
+  </section></div></main>`;
   if (action) root.querySelector('[data-auth-action]')?.addEventListener('click', action.run);
 }
