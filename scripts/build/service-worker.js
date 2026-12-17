@@ -22,4 +22,5 @@ self.addEventListener('fetch',event=>{
   }
   try{return await fetch(event.request);}catch{return new Response('Ressource indisponible hors ligne',{status:503});}
  })());
-});
+});// The real-data beta asks a waiting worker to take over at once (stale code must not read new data).
+self.addEventListener('message', event => { if (event.data === 'hub-skip-waiting') self.skipWaiting(); });

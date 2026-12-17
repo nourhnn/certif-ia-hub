@@ -1,6 +1,6 @@
 (function agendaAddon(){
   'use strict';
-  // Certif-IA Hub — Agenda Formateur V2 (démo uniquement).
+  // Certif-ia Hub — Agenda Formateur V2 (démo uniquement).
   // La synchronisation Google/Outlook réelle nécessite une API et OAuth sécurisés.
 
 

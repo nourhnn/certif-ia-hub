@@ -5,6 +5,7 @@ const symbols:Readonly<Record<string,string>>=Object.freeze({
   "moon": "<path d=\"M20.9 14.3A9 9 0 0 1 9.7 3.1 9 9 0 1 0 20.9 14.3Z\"/>",
   "display": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 21h8m-4-4v4\"/>",
   "plus": '<path d="M12 5v14M5 12h14"/>',
+  "copy": '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   "eye": '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
   "mobile": '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
   "swap": '<path d="M4 8h15m-4-4 4 4-4 4m5 4H5m4-4-4 4 4 4"/>',
@@ -39,7 +40,9 @@ const symbols:Readonly<Record<string,string>>=Object.freeze({
   "profile": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21v-2a8 8 0 0 1 16 0v2\"/>",
   "back": "<path d=\"m14 6-6 6 6 6\"/>",
   "bell": "<path d=\"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4\"/>",
-  "chevron": "<path d=\"m9 18 6-6-6-6\"/>"
+  "chevron": "<path d=\"m9 18 6-6-6-6\"/>",
+  "linkedin": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><path d=\"M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7\"/>",
+  "logout": "<path d=\"M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11\"/>"
 });
 export function mobileIcon(name:string,size=21):string {
  const dimension=Number.isFinite(size)&&size>0?size:21;

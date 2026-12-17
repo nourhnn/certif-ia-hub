@@ -6,21 +6,25 @@ function createProposal(){
   if(state.role!=='amo')return;
   const session=sessionById(state.selectedSession);
   const trainerIds=[state.candidate,...[...document.querySelectorAll('input[name=proposal-trainer]:checked')].map(el=>Number(el.value))];
+  // By default one trainer covers every open session of the formation; unticked sessions stay open for someone else.
+  const picked=[...document.querySelectorAll('input[name=proposal-session]:checked')].map(el=>sessionById(Number(el.value))).filter(Boolean);
+  const sessions=picked.length?picked:[session];
+  if(document.querySelector('input[name=proposal-session]')&&!picked.length)return flash('Choisissez au moins une session.');
   const amount=$('proposal-amount')?.valueAsNumber;
   const modes=[...document.querySelectorAll('input[name=proposal-mode]:checked')].map(el=>el.value);
   if(!Number.isFinite(amount)||amount<=0||!modes.length)return flash('Indiquez un montant et au moins une modalité.');
-  for(const trainerId of trainerIds){
-    const block=staffingBlock(session,trainerById(trainerId));
-    if(block)return flash(block);
-    if(activeProposal(session.id,trainerId))return flash('Une proposition active existe déjà pour ce formateur.');
+  for(const target of sessions)for(const trainerId of trainerIds){
+    const block=staffingBlock(target,trainerById(trainerId));
+    if(block)return flash(fmtDate(target.date,{day:'numeric',month:'short'})+' · '+block);
+    if(activeProposal(target.id,trainerId))return flash('Une proposition active existe déjà pour ce formateur le '+fmtDate(target.date,{day:'numeric',month:'short'})+'.');
   }
   let sequence=Math.max(1,...db.proposals.map(p=>Number(p.id.slice(1))).filter(Number.isFinite));
-  const batchId=trainerIds.length>1?'batch-'+(sequence+1):null;
+  const batchId=trainerIds.length*sessions.length>1?'batch-'+(sequence+1):null;
   const backupAllowed=Boolean($('proposal-backup')?.checked);
-  for(const trainerId of trainerIds){
+  for(const target of sessions)for(const trainerId of trainerIds){
     const id='P'+(++sequence);
-    db.proposals.push({id,sessionId:session.id,trainerId,status:'Brouillon',approved:false,sent:false,amount,modes,batchId,backupAllowed,conditions:`${amount} € / jour · ${modes.join(' ou ')}`,created:parisToday(),expires:null});
-    log('Proposition préparée',id+' · session '+session.id);
+    db.proposals.push({id,sessionId:target.id,trainerId,status:'Brouillon',approved:false,sent:false,amount,modes,batchId,backupAllowed,conditions:`${amount} € / jour · ${modes.join(' ou ')}`,created:parisToday(),expires:null});
+    log('Proposition préparée',id+' · session '+target.id);
   }
   state.staffTab='proposals';
   closeModal();
@@ -182,11 +186,24 @@ function prepareProposal(id){
   openModal('prepare-proposal');
 }
 
+/** Every open session of the formation is ticked by default: one trainer usually runs them all. */
+function proposalSessionsField(selected,trainer){
+  const siblings=db.sessions.filter(x=>x.formationId===selected.formationId&&!['Réalisée','Annulée'].includes(x.status)&&openCount(x)>0)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  if(siblings.length<2)return '';
+  return `<fieldset class="proposal-sessions"><legend>Sessions proposées</legend>
+    <p class="item-sub">Par défaut, le même formateur assure toutes les sessions de la formation. Décochez une session pour la confier à quelqu’un d’autre.</p>
+    ${siblings.map(x=>{const block=staffingBlock(x,trainer)||(activeProposal(x.id,trainer.id)?'Proposition déjà active':'');
+      return `<label class="proposal-session ${block?'is-blocked':''}"><input type="checkbox" name="proposal-session" value="${x.id}" ${block?'disabled':'checked'}>
+      <span><strong>${esc(fmtDate(x.date,{weekday:'short',day:'numeric',month:'short'}))}</strong> · ${esc(x.start+'–'+x.end)}${x.city?' · '+esc(x.city):''}${block?`<small>${esc(block)}</small>`:''}</span></label>`;}).join('')}
+  </fieldset>`;
+}
 function proposalModal(){
   const s=sessionById(state.selectedSession),t=trainerById(state.candidate);
   if(!s||!t)return '';
   return modalBox('Préparer une proposition',esc(clientOf(formOf(s)).name)+' · '+fmtDate(s.date)+' · '+esc(s.start+'–'+s.end),`
     <div class="info"><small>Formateur disponible</small><strong>${trainerName(t)}</strong></div>
+    ${proposalSessionsField(s,t)}
     <div class="proposal-fields"><label for="proposal-amount">Montant journalier (€)<input class="field" type="number" id="proposal-amount" min="0.01" step="0.01" inputmode="decimal" value="${t.rate}"></label>
     <fieldset><legend>Modalités possibles</legend><div class="choice-pills">${['Présentiel','Visio'].map((mode,i)=>`<div class="proposal-choice"><input id="proposal-mode-${i}" type="checkbox" name="proposal-mode" value="${mode}" ${s.modality==='Hybride'||(s.modality==='Distanciel'?'Visio':'Présentiel')===mode?'checked':''}><label for="proposal-mode-${i}">${mode}</label></div>`).join('')}</div></fieldset></div>
     <label class="item-sub"><input type="checkbox" id="proposal-backup"> Activer la liste de remplacement</label>
@@ -215,7 +232,7 @@ function whatsAppPanel(id){
   const specialization=clientDetails[f.clientId]?.industry||s.topic||f.title;
   const text=`Bonjour ${t.name.split(' ')[0]},
 
-Nous souhaitons te proposer une mission Certif-IA.
+Nous souhaitons te proposer une mission Certif-ia.
 
 Client : ${clientOf(f).name}
 Formation : ${f.title}
@@ -228,7 +245,7 @@ ${p.conditions?'Conditions : '+p.conditions+'\n':''}
 Peux-tu nous confirmer ta disponibilité pour ce créneau ?
 
 Merci,
-L’équipe Certif-IA`;
+L’équipe Certif-ia`;
   return modalBox('Suggestion WhatsApp','Message proposé après l’envoi simulé. Le Hub ne transmet aucun message.',`
     <label for="whatsapp-text" class="form-label">Message à copier</label><textarea class="field whatsapp-text" id="whatsapp-text" rows="9">${esc(text)}</textarea>
     <div class="modal-actions"><button class="secondary" onclick="closeModal()">Fermer</button><button class="primary" onclick="copyWhatsApp()">Copier le message</button><button class="secondary" onclick="declareWhatsAppSent()">Déclarer un envoi manuel</button></div>`);
@@ -259,7 +276,8 @@ function declareWhatsAppSent(){
   flash('Déclaration enregistrée.');
 }
 
-function staffingCandidateCard(t,s,score=compatDetails(t,s),experience=candidateExperience(t,s),nps=trainerNpsValue(t.id)){
+function staffingCandidateCard(t,s,score=compatDetails(t,s),experience=candidateExperience(t,s),nps=trainerNpsValue(t.id),assessment=staffingCandidateAssessment(s,t)){
+ const gaps=window.HubDomain.candidateDataGaps({skills:[...(t.skills||[]),...(t.verified||[])],city:t.city,rate:t.rate});
  const preferences=window.trainerAvailabilityPreferences?.(t.id);
  const reasons=new Set([...score.reasons,mobilitySummary(t,s)]);
  const capacity=preferences?.monthlyTarget;
@@ -268,11 +286,13 @@ function staffingCandidateCard(t,s,score=compatDetails(t,s),experience=candidate
  const scoreLabel=score.total===null?'Non calculée':score.total+' %';
  if(experience.verified)reasons.add('Expertise vérifiée');
  if(experience.sameClient)reasons.add('Est déjà intervenu chez ce client');
- return `<article class="staffing-profile"><header class="staffing-profile-head">${trainerAvatar(t,42)}<div class="grow"><button type="button" class="staffing-profile-name ops-profile-link" onclick="state.trainerDetailTab='overview';openTrainer(${t.id})">${esc(t.name)} ${mobileIcon('chevron',14)}</button><div class="staffing-location">${mobileIcon('pin',13)} ${esc(t.city)}</div></div><div class="staffing-rate"><strong>${Number.isFinite(t.rate)?esc(money(t.rate)):'Non renseigné'}</strong><span>TTC / jour</span></div>${trainerReviewButtons(t)}</header>
+ const standing=`<div class="ops-candidate-standing" data-standing="${esc(assessment.standing)}"><strong>${esc(assessment.label)}</strong><span>${esc(assessment.detail)}</span>${gaps.length?`<span class="ops-candidate-gaps">Données à compléter dans le référentiel : ${esc(gaps.join(', '))}</span>`:''}</div>`;
+ const action=assessment.canPrepare?`<button class="primary tiny" onclick="prepareProposal(${t.id})">Préparer une proposition ${mobileIcon('chevron',14)}</button>`:`<button class="secondary tiny" disabled aria-disabled="true" title="${esc(assessment.detail)}">${esc(assessment.standing==='to-verify'?'Confirmer la disponibilité':assessment.label)}</button>`;
+ return `<article class="staffing-profile" data-standing="${esc(assessment.standing)}"><header class="staffing-profile-head">${trainerAvatar(t,42)}<div class="grow"><button type="button" class="staffing-profile-name ops-profile-link" onclick="state.trainerDetailTab='overview';openTrainer(${t.id})">${esc(t.name)} ${mobileIcon('chevron',14)}</button><div class="staffing-location">${mobileIcon('pin',13)} ${esc(t.city||'Ville non renseignée')}</div></div><div class="staffing-rate"><strong>${Number.isFinite(t.rate)?esc(money(t.rate)):'Non renseigné'}</strong><span>TTC / jour</span></div>${trainerReviewButtons(t)}</header>${standing}
  <div class="ops-candidate-facts">${trainerRatingBadge(t.rating)}<span class="ops-candidate-nps"><small>NPS indicatif</small><strong>${Number.isFinite(nps)?trainerNps(t.id,nps):'Non renseigné'}</strong></span></div>
  <div class="ops-candidate-availability"><span class="staffing-availability">${mobileIcon('check',14)} ${esc(score.check?.label||'Disponibilité non vérifiée')}</span><button class="ghost tiny" aria-label="Vérifier le planning de ${esc(t.name)}" onclick="openTrainerPlanning(${t.id})">Vérifier le planning</button></div>
  <div class="staffing-criteria">${[...reasons].map(r=>`<span>${esc(r)}</span>`).join('')}</div>
- <div class="ops-candidate-context">${reliabilityBadge(t)} · ${experience.finished} mission(s) terminée(s) recensée(s) · Objectif mensuel : ${capacity??'non renseigné'}<br>Satisfaction : ${trainerSatisfaction(t.id)}</div><footer class="staffing-profile-footer"><button class="staffing-match" onclick="openModal('matching',${t.id})" aria-label="Détail de compatibilité de ${esc(t.name)} : ${scoreLabel}"><span>Compatibilité indicative</span><strong>${scoreLabel}</strong><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button><button class="primary tiny" onclick="prepareProposal(${t.id})">Préparer une proposition ${mobileIcon('chevron',14)}</button></footer></article>`;
+ <div class="ops-candidate-context">${reliabilityBadge(t)} · ${experience.finished} mission(s) terminée(s) recensée(s) · Objectif mensuel : ${capacity??'non renseigné'}<br>Satisfaction : ${trainerSatisfaction(t.id)}</div><footer class="staffing-profile-footer"><button class="staffing-match" onclick="openModal('matching',${t.id})" aria-label="Détail de compatibilité de ${esc(t.name)} : ${scoreLabel}"><span>Compatibilité indicative</span><strong>${scoreLabel}</strong><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></button>${action}</footer></article>`;
 }
 
 function matchingDetailsModal(id){

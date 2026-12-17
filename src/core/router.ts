@@ -1,6 +1,6 @@
 export type Role = 'amo' | 'formateur';
 const routes = {
-  amo: ['home','planning','formations','formation-detail','session-detail','trainers','trainer-detail','clients','client-detail','staffing','documents','reporting','scoping-calls','mobile-tasks'],
+  amo: ['home','planning','formations','formation-detail','session-detail','trainers','trainer-detail','clients','client-detail','staffing','documents','reporting','scoping-calls','mobile-tasks','linking'],
   formateur: ['trainer-home','trainer-missions','trainer-calendar','trainer-docs','trainer-profile','trainer-folder','trainer-scoping','trainer-tasks']
 } as const;
 export type Page = typeof routes.amo[number] | typeof routes.formateur[number];

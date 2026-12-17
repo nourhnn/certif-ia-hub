@@ -24,6 +24,7 @@ const internalKinds = [
   'trainer-observation',
   'agenda-formation',
   'client-fiche-more',
+  'client-fiche-contact',
   'folder',
   'review',
   'create-extra-deliverable',

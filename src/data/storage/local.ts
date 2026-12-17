@@ -26,3 +26,8 @@ export function loadData<T extends {sessions: unknown[]}>(storage: StorageLike, 
 export function saveData(storage: StorageLike, key: string, data: unknown): void {
   try { storage.setItem(key,JSON.stringify({version:1,data})); } catch { /* legacy quota/unavailable fallback */ }
 }
+
+/** Strict write used where the UI must report a failed save (quota, private mode). */
+export function persistStrict(storage: Pick<Storage,'setItem'>, key: string, data: unknown): void {
+  storage.setItem(key,JSON.stringify({version:1,data}));
+}

@@ -51,10 +51,31 @@ function trainerCalendarBase(){
       ${slots.length>4?`<button class="secondary tiny" aria-expanded="${state.slotsExpanded}" onclick="changeTab('slotsExpanded',${!state.slotsExpanded})">${state.slotsExpanded?'Voir moins':`Voir plus (${slots.length-4})`}</button>`:''}
     </section>`;
 }
+/** Commune suggestions from the public French address API (geo.api.gouv.fr); without network the field stays free text. */
+let profileCityTimer=0;
+function suggestProfileCities(input){
+  clearTimeout(profileCityTimer);
+  const query=input.value.trim();
+  const list=$('profile-city-options');
+  if(!list||query.length<2)return;
+  profileCityTimer=setTimeout(async()=>{
+    try{
+      const response=await fetch('https://geo.api.gouv.fr/communes?nom='+encodeURIComponent(query)+'&fields=nom,codeDepartement&boost=population&limit=6',{cache:'force-cache'});
+      if(!response.ok)return;
+      const towns=await response.json();
+      list.innerHTML=towns.map(town=>`<option value="${esc(town.nom)}">${esc(town.nom)} (${esc(town.codeDepartement)})</option>`).join('');
+    }catch(error){}
+  },180);
+}
 function trainerProfile(){
   const t=trainerById(state.trainerId);
   const p=db.profiles?.[t.id]||{};
-  const field=(label,name,value,type='text',required=false)=>`<label>${label}<input class="field" name="${name}" type="${type}" autocomplete="${({name:'name',city:'address-level2',email:'email',phone:'tel',linkedin:'url'})[name]||'off'}" value="${esc(value)}" ${required?'required':''}></label>`;
+  const real=window.HubRuntime?.mode==='real';
+  // Each field matches what it holds: keyboard, autofill, format hint and suggestions.
+  const field=(label,name,value,type='text',required=false,extra='',hint='')=>`<label>${label}<input class="field" name="${name}" type="${type}" autocomplete="${({name:'name',city:'address-level2',email:'email',phone:'tel',linkedin:'url'})[name]||'off'}" value="${esc(value)}" ${required?'required':''} ${extra}>${hint?`<small class="field-hint">${hint}</small>`:''}</label>`;
+  const area=(label,name,value,placeholder)=>`<label class="profile-wide">${label}<textarea class="field" name="${name}" rows="3" placeholder="${esc(placeholder)}">${esc(Array.isArray(value)?value.join('\n'):value)}</textarea></label>`;
+  const mobilityOptions=['Ma ville uniquement','Ma région','Toute la France','France et étranger','À distance uniquement'];
+  const mobility=`<div class="profile-select"><label for="profile-mobility">Préférences de déplacement</label><select class="field" id="profile-mobility" name="mobility"><option value="">Non renseigné</option>${[...new Set([...mobilityOptions,...(p.mobility&&!mobilityOptions.includes(p.mobility)?[p.mobility]:[])])].map(option=>`<option ${option===p.mobility?'selected':''}>${esc(option)}</option>`).join('')}</select></div>`;
   const detail=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value??'Non renseigné')}</dd></div>`;
   const editing=state.profileEdit;
   const heading=`<header class="reference-personal-heading"><div><p>Portail formateur</p>
@@ -64,10 +85,17 @@ function trainerProfile(){
   return `<div class="reference-fiche-personal">${heading}
     ${state.profileEdit?`<form class="profile-grid profile-editor ops-trainer-profile" onsubmit="event.preventDefault();saveTrainerProfile(this)">
       <section class="card">${cardTitle('Identité et coordonnées','Les informations utilisées pour vos missions.')}<div class="form-grid">
-      ${field('Nom complet','name',t.name,'text',true)}${field('Ville','city',t.city,'text',true)}${field('Adresse e-mail','email',t.email,'email',true)}${field('Téléphone','phone',p.phone,'tel')}</div><div class="profile-picture-editor"><div class="profile-picture-preview" aria-hidden="true">${trainerAvatar(t,54)}</div><div><strong>Photo de profil</strong><p class="item-sub">Choisissez une image JPG, PNG ou WebP sur votre appareil.</p></div></div>
-      <div class="profile-photo-upload"><label for="profile-photo-file">Importer une photo</label><input id="profile-photo-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="selectProfilePhoto(this.files[0])"><small id="profile-photo-status" role="status"></small></div></section>
+      ${field('Nom complet','name',t.name,'text',true,'autocapitalize="words" spellcheck="false"')}
+      ${field('Ville','city',t.city,'text',true,'list="profile-city-options" autocapitalize="words" spellcheck="false" oninput="suggestProfileCities(this)"','Commencez à taper : les communes correspondantes s’affichent.')}<datalist id="profile-city-options"></datalist>
+      ${field('Adresse e-mail','email',t.email,'email',true,real?'readonly inputmode="email"':'inputmode="email" spellcheck="false"',real?'Adresse de connexion au Hub : demandez à Nour pour la modifier.':'')}
+      ${field('Téléphone','phone',p.phone,'tel',false,'inputmode="tel" placeholder="06 12 34 56 78" pattern="[+0-9 .()-]{10,20}"')}</div><div class="profile-picture-editor"><div class="profile-picture-preview" aria-hidden="true">${trainerAvatar(t,54)}</div><div><strong>Photo de profil</strong><p class="item-sub">${real?'Votre photo est fournie par Certif-ia. Écrivez à Nour pour la changer.':'Choisissez une image JPG, PNG ou WebP sur votre appareil.'}</p></div></div>
+      ${real?'':`<div class="profile-photo-upload"><label for="profile-photo-file">Importer une photo</label><input id="profile-photo-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="selectProfilePhoto(this.files[0])"><small id="profile-photo-status" role="status"></small></div>`}</section>
       <section class="card">${cardTitle('Profil professionnel','Présentez vos compétences et votre expérience.')}<div class="form-grid">
-      ${field('Expertises déclarées (séparées par des virgules)','skills',t.skills.join(', '))}${field('LinkedIn','linkedin',p.linkedin,'url')}${field('Formations','education',p.education)}${field('Projets','projects',p.projects)}${field('Préférences de déplacement','mobility',p.mobility)}
+      ${field('Expertises','skills',t.skills.join(', '),'text',false,'placeholder="IA générative, Copilot, RH…"','Séparez chaque expertise par une virgule.')}
+      ${field('Profil LinkedIn','linkedin',p.linkedin||trainerProfileField(t.id)?.linkedin,'url',false,'inputmode="url" spellcheck="false" placeholder="https://www.linkedin.com/in/votre-profil" pattern="https://([a-z]+\\.)?linkedin\\.com/.+"')}
+      ${mobility}
+      ${area('Formations et certifications','education',p.education,'Un diplôme ou une certification par ligne')}
+      ${area('Projets et références','projects',p.projects,'Un projet par ligne')}
       <label class="profile-wide">Présentation<textarea class="field" name="bio" rows="4">${esc(p.bio)}</textarea></label></div></section>
       <div class="profile-actions"><button type="button" class="secondary" onclick="changeTab('profileEdit',false)">Annuler</button><button class="primary">Enregistrer</button></div>
     </form>`:`<div class="reference-personal-grid">
@@ -93,8 +121,8 @@ function trainerProfile(){
 
 }
 
-function missionAuditDisplay(s){let d=db.deliverables.find(d=>d.sessionId===s.id&&docCategory(d)==='AUDIT'&&(state.role==='amo'||trainerCanReadDocument(d)));let ready=!!d?.versions?.length;return `<div class="info"><small>Audit client</small><strong>${ready?'Reçu — démo':'En attente'}</strong><p class="item-sub">${ready?'Audit référencé dans le dossier : accès réel au document après connexion Drive.':'L’audit n’a pas encore été reçu pour cette mission.'}</p></div>`;}
-function missionPublicFeedback(s){let a=db.assignments.find(a=>a.sessionId===s.id&&a.trainerId===state.trainerId),r=a&&missionRatings[a.id];if(!r||!r.public)return '<div class="info"><small>Retour client</small><strong>Pas encore communiqué</strong></div>';return `<div class="info"><small>Évaluations communicables — données fictives</small><strong>NPS ${esc(r.nps??'—')}/10 · Note Certif ${esc(r.certif??'—')}/10 · Participants ${esc(r.participants??'—')}/10</strong><p class="item-sub">Mission ${esc(r.period)} · Ponctualité documentaire : à mesurer.</p></div>`;}
+function missionAuditDisplay(s){let d=db.deliverables.find(d=>d.sessionId===s.id&&docCategory(d)==='AUDIT'&&(state.role==='amo'||trainerCanReadDocument(d)));let ready=!!d?.versions?.length;return `<div class="info"><small>Audit client</small><strong>${ready?(window.HubRuntime?.mode==='real'?'Reçu':'Reçu — démo'):'En attente'}</strong><p class="item-sub">${ready?(window.HubRuntime?.mode==='real'?'Audit disponible dans le dossier de la mission.':'Audit référencé dans le dossier : accès réel au document après connexion Drive.'):'L’audit n’a pas encore été reçu pour cette mission.'}</p></div>`;}
+function missionPublicFeedback(s){let a=db.assignments.find(a=>a.sessionId===s.id&&a.trainerId===state.trainerId),r=a&&missionRatings[a.id];if(!r||!r.public)return '<div class="info"><small>Retour client</small><strong>Pas encore communiqué</strong></div>';return `<div class="info"><small>${window.HubRuntime?.mode==='real'?'Évaluations communicables':'Évaluations communicables — données fictives'}</small><strong>NPS ${esc(r.nps??'—')}/10 · Note Certif ${esc(r.certif??'—')}/10 · Participants ${esc(r.participants??'—')}/10</strong><p class="item-sub">Mission ${esc(r.period)} · Ponctualité documentaire : à mesurer.</p></div>`;}
 
 
 function trainerDocuments(){
@@ -127,7 +155,7 @@ function saveTrainerProfile(form){
   db.profiles||={};
   const before=db.profiles[state.trainerId];
   db.profiles[state.trainerId]=data;
-  try{localStorage.setItem(DEMO_KEY,JSON.stringify({version:1,data:db}))}
+  try{window.HubStorage.persistStrict(localStorage,DEMO_KEY,db)}
   catch(e){if(before)db.profiles[state.trainerId]=before;else delete db.profiles[state.trainerId];return flash('Le navigateur ne peut pas enregistrer cette photo.')}
   state.profilePhotoDraft=null;
   state.profileEdit=false;

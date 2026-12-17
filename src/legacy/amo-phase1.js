@@ -180,7 +180,7 @@ function saveClientPresentation(form) {
   const previous = db.clientPresentations;
   db.clientPresentations = {...previous, [trainer.id]: record};
   try {
-    localStorage.setItem(DEMO_KEY, JSON.stringify({version:1, data:db}));
+    window.HubStorage.persistStrict(localStorage, DEMO_KEY, db);
   } catch {
     db.clientPresentations = previous;
     return flash('Le navigateur n’a pas pu enregistrer la présentation.');
@@ -200,7 +200,7 @@ function clientPresentationMessage() {
   const text = currentClientPresentation();
   if (!text) return '';
   const message = 'Bonjour,\n\nEn amont de notre call de cadrage, voici la présentation de la personne qui interviendra pour votre formation.\n\n' +
-    text + '\n\nAu plaisir d’échanger avec vous lors du cadrage.\n\nBien cordialement,\nL’équipe Certif-IA';
+    text + '\n\nAu plaisir d’échanger avec vous lors du cadrage.\n\nBien cordialement,\nL’équipe Certif-ia';
   return modalBox('Message de présentation', '', `<label class="amo-message-field">Corps du message
     <textarea class="field" id="amo-client-message" rows="10">${esc(message)}</textarea></label>
     <div class="modal-actions"><button class="secondary" onclick="closeModal()">Fermer</button>

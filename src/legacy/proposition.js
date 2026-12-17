@@ -13,7 +13,7 @@ function homeButton(label,action,icon='',kind=''){
 }
 function homeHeading(person,name){
   return `<p class="ch-date-line">${fmtDate(parisToday(),{weekday:'long',day:'numeric',month:'long'})}</p>
-   <div class="ch-phead"><h1 class="ch-h1">Bonjour <em>${esc(name)}.</em></h1>
+   <div class="ch-phead"><h1 class="ch-h1">Bonjour${name?` <em>${esc(name)}.</em>`:'.'}</h1>
    ${person?homeButton('Mon agenda',"state.agendaV2Tab='calendar';go('trainer-calendar')",'calendar'):homeButton('Ouvrir le planning',"go('planning')",'calendar')}</div>
    ${person?`<div class="ch-shortcuts">${homeButton('Mes disponibilités',"state.agendaV2Tab='availability';go('trainer-calendar')",'calendar')}${homeButton('Mon profil',"go('trainer-profile')",'profile')}</div>`:''}`;
 }
@@ -100,6 +100,18 @@ function homeDayCard(person,sessions,day){
    ${!person&&!standalone?`<div class="ch-s ch-navy-fact">${mobileIcon('profile',13)}${esc(homePeople(next)||homeSessionStatus(next)[0])}</div>`:''}
    <button onclick="${homeSessionAction(next,person)}">Voir la ${noun}${mobileIcon('chevron',16)}</button></div>`;
 }
+/** Shows the first rows and folds the rest behind « Voir plus », so home cards stay short. */
+function homeFold(rows,limit,noun){
+  if(rows.length<=limit)return rows.join('');
+  const rest=rows.slice(limit);
+  return rows.slice(0,limit).join('')+`<details class="ch-more-alerts ch-more-rows"><summary class="ch-list-i">${mobileIcon('chevron',15)}<span>Voir ${rest.length} ${noun} de plus</span><span>Réduire</span></summary>${rest.join('')}</details>`;
+}
+function homeGreetingName(){
+  if(window.HubRuntime?.mode!=='real')return 'Nour';
+  let email='';try{email=JSON.parse(localStorage.getItem('certifia-hub-auth')||'null')?.email||''}catch(e){}
+  const local=email.split('@')[0].split(/[._-]/)[0]||'';
+  return local?local.charAt(0).toUpperCase()+local.slice(1):'';
+}
 function homeList(title,link,rows,empty){
   return `<section class="ch-card"><header class="ch-card-h"><h2>${title}</h2>${link}</header>
    ${rows||`<div class="ch-empty">${empty}</div>`}</section>`;
@@ -119,13 +131,14 @@ function homeScoping(){
   const labels={todo:'À planifier',pending:'À confirmer',confirmed:'Confirmé'};
   const rows=formations.map(formation=>[formation,window.amoScopingStatus?.(formation.id)||'todo'])
     .filter(([formation,status])=>formation.status!=='Annulée'&&labels[status])
+    .sort((a,b)=>['todo','pending','confirmed'].indexOf(a[1])-['todo','pending','confirmed'].indexOf(b[1]))
     .map(([formation,status])=>{
       const record=db.scoping?.calls?.['F'+formation.id];
       return `<button class="ch-list-i" onclick="openAmoScoping('${esc(formation.id)}')"><span class="ch-ico-t ${status==='todo'?'ch-bad':''}">${mobileIcon('phone',16)}</span>
        <span class="grow"><span class="ch-t">${esc(clientOf(formation).name)}</span><span class="ch-s">${record?.date?fmtDate(record.date)+(record.start?' · '+esc(record.start):''):'Date à définir'}</span></span>
        <span class="ch-pill ${status==='confirmed'?'ch-ok':'ch-warn'}">${labels[status]}</span></button>`;
-    }).join('');
-  return homeList('Calls de cadrage',homeButton('Tout voir',"go('scoping-calls')",'','ch-ghost ch-sm'),rows,'Aucun call en cours.');
+    });
+  return homeList('Calls de cadrage',homeButton('Tout voir',"go('scoping-calls')",'','ch-ghost ch-sm'),homeFold(rows,4,rows.length-4>1?'calls':'call'),'Aucun call en cours.');
 }
 function proposalAmoHome(){
   const today=parisToday();
@@ -133,11 +146,11 @@ function proposalAmoHome(){
   const upcoming=sessions.filter(s=>!s.eventType&&s.date>=today&&s.status!=='Réalisée');
   const staff=upcoming.filter(s=>openCount(s)>0).length;
   return `<div class="claude-home ch-amo">
-   ${homeHeading(false,'Nour')}
+   ${homeHeading(false,homeGreetingName())}
    ${homeStats([['Formations',new Set(upcoming.map(s=>s.formationId)).size,'dossiers en cours',"go('formations')"],['Staffing',staff,staff===1?'session à compléter':'sessions à compléter',"dashboardGo('staffing','all')"],['Formateurs',trainers.length,'profils référencés',"go('trainers')"]])}
    <div class="ch-home-grid"><aside class="ch-rail">${homeWeekPanel(false,sessions)}<div class="ch-scoping">${homeScoping()}</div></aside>
    <div class="ch-work">${homePriority(false,amoDashboardAlerts(upcoming,today))}
-   ${homeList('Les prochaines sessions',homeButton('Toutes les formations '+mobileIcon('chevron',13),"go('formations')",'','ch-ghost ch-sm'),upcoming.map(session=>homeSessionRow(session,false)).join(''),'Aucune session à venir.')}</div>
+   ${homeList('Les prochaines sessions',homeButton('Toutes les formations '+mobileIcon('chevron',13),"go('formations')",'','ch-ghost ch-sm'),homeFold(upcoming.map(session=>homeSessionRow(session,false)),5,upcoming.length-5>1?'sessions':'session'),'Aucune session à venir.')}</div>
    </div></div>`;
 }
 function trainerHome(){
