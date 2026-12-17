@@ -61,11 +61,11 @@ function referenceInitials(name){
   return name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();
 }
 
-function referenceSheetRow({title,subtitle='',icon='',trailing='',initials='',large=false,danger=false,action='',href='',download=''}){
+function referenceSheetRow({title,subtitle='',icon='',trailing='',initials='',photo='',large=false,danger=false,action='',href='',download=''}){
   const tag=href?'a':action?'button':'div';
   const navigation=href?`href="${esc(href)}" ${download?`download="${esc(download)}"`:'target="_blank" rel="noopener noreferrer"'}`:'';
   return `<${tag} class="reference-sheet-row" ${tag==='button'?'type="button"':''} ${navigation} ${action?`onclick="${action}"`:''}>
-    ${initials?`<span class="reference-avatar ${large?'reference-avatar-large':''}" aria-hidden="true">${esc(initials)}</span>`:icon?`<span class="reference-sheet-icon ${danger?'reference-sheet-danger':''}">${mobileIcon(icon,16)}</span>`:''}
+    ${photo?`<span class="reference-avatar reference-avatar-photo ${large?'reference-avatar-large':''}" aria-hidden="true"><img src="${esc(photo)}" alt=""></span>`:initials?`<span class="reference-avatar ${large?'reference-avatar-large':''}" aria-hidden="true">${esc(initials)}</span>`:icon?`<span class="reference-sheet-icon ${danger?'reference-sheet-danger':''}">${mobileIcon(icon,16)}</span>`:''}
     <span class="reference-sheet-copy"><strong ${large?'class="reference-profile-name"':''}>${esc(title)}</strong>${subtitle?`<small>${esc(subtitle)}</small>`:''}</span>
     ${trailing?mobileIcon(trailing,15):''}
   </${tag}>`;
@@ -129,7 +129,7 @@ function hubSettingsPanel(){
     ${referenceSheetGrip('closeModal()')}
     ${referenceSheetHeader('Réglages','closeModal()','settings-heading')}
     <div class="reference-sheet-body">
-      ${person?referenceSheetGroup('',[referenceSheetRow({title:person.name,subtitle:'Mon profil'+(person.email?' · '+person.email:''),initials:referenceInitials(person.name),large:true,trailing:'chevron',action:"go('trainer-profile')"})]):''}
+      ${person?referenceSheetGroup('',[referenceSheetRow({title:person.name,subtitle:'Mon profil'+(person.email?' · '+person.email:''),initials:referenceInitials(person.name),photo:db.profiles?.[person.id]?.photo||'',large:true,trailing:'chevron',action:"go('trainer-profile')"})]):''}
       <h3 class="reference-sheet-label">Apparence</h3>
       <div class="reference-segment" role="group" aria-label="Apparence">${[['auto','Auto'],['light','Clair'],['dark','Sombre']].map(([key,label])=>`
         <button id="hub-theme-${key}" type="button" aria-pressed="${theme===key}" onclick="setReferenceTheme('${key}')">${label}</button>`).join('')}</div>

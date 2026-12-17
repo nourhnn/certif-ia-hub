@@ -116,3 +116,4 @@
 .reference-signout{justify-content:center;min-height:50px;padding:0 16px;font-size:15px}
 .reference-signout:active{background:rgba(229,86,108,.08)}
 .mobile-more-settings .hub-signout{justify-content:center;min-height:48px;font-size:15px;background:rgba(229,86,108,.08)}
+.reference-avatar-photo{overflow:hidden;padding:0}.reference-avatar-photo img{width:100%;height:100%;object-fit:cover;display:block}
