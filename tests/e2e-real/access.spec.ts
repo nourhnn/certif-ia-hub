@@ -123,7 +123,7 @@ test('a brand welcome greets the trainer after sign-in, then fades out over the 
   const welcome = page.locator('.hub-welcome');
   await expect(welcome).toBeVisible();
   await expect(welcome.locator('.hub-welcome-greeting')).toContainText('Bonjour Alpha');
-  if (process.env.WELCOME_SHOTS) for (const [index, wait] of [[1, 150], [2, 450], [3, 400], [4, 500]] as const) {
+  if (process.env.WELCOME_SHOTS) for (const [index, wait] of [[1, 250], [2, 300], [3, 300], [4, 350], [5, 450], [6, 600]] as const) {
     await page.waitForTimeout(wait);
     await page.screenshot({ path: `/home/claude/shots/welcome-${test.info().project.name}-${index}.png` });
   }

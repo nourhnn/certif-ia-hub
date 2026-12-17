@@ -1,7 +1,8 @@
 import { escapeHtml as esc } from '../../utils/html';
+import { LOGO_CERTIF_GLYPHS, LOGO_IA_GLYPHS, LOGO_VIEWBOX } from './logo-glyphs';
 
 /** Shortest time the welcome stays up, so the logo animation can finish even when the data is already there. */
-const MINIMUM_DISPLAY_MS = 2100;
+const MINIMUM_DISPLAY_MS = 2700;
 const EXIT_MS = 420;
 
 export interface Welcome {
@@ -12,8 +13,8 @@ export interface Welcome {
 }
 
 /**
- * Brand welcome shown while the Hub loads after sign-in: « Certif » appears letter by letter,
- * « ia » is written like a pen stroke, a light sweeps the logo, then the greeting.
+ * Brand welcome shown while the Hub loads after sign-in: the logo is written glyph by glyph
+ * (outline traced like a pen, then filled), « ia » in one gradient stroke, then the greeting.
  * Mounted on <body> so it covers the Hub while it renders underneath.
  */
 export function startWelcome(doc: Document = document): Welcome {
@@ -22,13 +23,14 @@ export function startWelcome(doc: Document = document): Welcome {
   layer.className = 'hub-welcome';
   layer.setAttribute('role', 'status');
   layer.setAttribute('aria-live', 'polite');
+  // Each glyph is first traced as an outline (the pen), then filled; « ia » follows in one gradient stroke.
+  const certif = LOGO_CERTIF_GLYPHS.map((d, index) => `<path class="wel-glyph" style="--i:${index}" pathLength="1" d="${d}"/>`).join('');
+  const ia = LOGO_IA_GLYPHS.map((d, index) => `<path class="wel-glyph wel-ia" style="--i:${index}" pathLength="1" d="${d}"/>`).join('');
   layer.innerHTML = `<div class="hub-welcome-mark" aria-hidden="true">
-      <span class="hub-welcome-certif">
-        <img class="hub-welcome-ink" src="assets/brand/logo-certif-ink.png" alt="">
-        <img class="hub-welcome-white" src="assets/brand/logo-certif-white.png" alt="">
-      </span>
-      <img class="hub-welcome-ia" src="assets/brand/logo-ia.png" alt="">
-      <span class="hub-welcome-shine"></span>
+      <svg viewBox="${LOGO_VIEWBOX}" class="hub-welcome-svg">
+        <defs><linearGradient id="wel-ia-grad" x1="700" y1="0" x2="999" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4b35ff"/><stop offset="1" stop-color="#b53bff"/></linearGradient></defs>
+        <g class="wel-certif">${certif}</g><g class="wel-ia-group">${ia}</g>
+      </svg>
     </div>
     <p class="hub-welcome-greeting"><span class="hub-welcome-text">Ouverture de votre espace…</span></p>
     <span class="hub-welcome-bar" aria-hidden="true"><span></span></span>
