@@ -28,7 +28,7 @@ async function mockBackend(page: Page, calls: string[] = []) {
     if (url.pathname === '/auth/v1/otp') return route.fulfill({ status: 200, json: {} });
     if (url.pathname === '/auth/v1/verify') {
       const account = accounts.find(item => item.email === body?.email);
-      if (!account || body?.token !== '123456') return route.fulfill({ status: 403, json: { error: 'invalid' } });
+      if (!account || body?.token !== '12345678') return route.fulfill({ status: 403, json: { error: 'invalid' } });
       return route.fulfill({ status: 200, json: { access_token: account.token, refresh_token: 'r-' + account.token, expires_in: 3600, user: { id: account.userId, email: account.email } } });
     }
     if (url.pathname === '/auth/v1/token') {
@@ -109,12 +109,11 @@ async function mockBackend(page: Page, calls: string[] = []) {
   });
 }
 
-async function signIn(page: Page, email: string, code = '123456') {
+async function signIn(page: Page, email: string, code = '12345678') {
   await page.goto('/');
   await page.getByLabel('Adresse e-mail').fill(email);
   await page.getByRole('button', { name: 'Recevoir un code' }).click();
-  await page.getByLabel('Code à 6 chiffres').fill(code);
-  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.getByLabel('Chiffre 1 sur 8').fill(code);
 }
 const demoNames = /Laurent Morel|Sophie Bernard|Groupe Atlas|Studio Nova/;
 
@@ -129,8 +128,25 @@ test('an anonymous visitor only sees the sign-in gate, without any demo or real 
 
 test('a wrong code is refused with a neutral message', async ({ page }) => {
   await mockBackend(page);
-  await signIn(page, 'alpha@example.test', '000000');
+  await signIn(page, 'alpha@example.test', '00000000');
   await expect(page.getByRole('alert')).toHaveText('Code incorrect ou expiré.');
+});
+
+test('the code is typed one digit per box, with Backspace going back and auto-submit on the last digit', async ({ page }) => {
+  await mockBackend(page);
+  await page.goto('/');
+  await page.getByLabel('Adresse e-mail').fill('alpha@example.test');
+  await page.getByRole('button', { name: 'Recevoir un code' }).click();
+  await expect(page.locator('.auth-digit')).toHaveCount(8);
+  await page.getByLabel('Chiffre 1 sur 8').click();
+  await page.keyboard.type('1239');
+  await expect(page.getByLabel('Chiffre 5 sur 8')).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(page.getByLabel('Chiffre 4 sur 8')).toHaveValue('');
+  await expect(page.getByLabel('Chiffre 4 sur 8')).toBeFocused();
+  await page.keyboard.type('45678');
+  await expect(page.getByRole('heading', { name: 'Connexion' })).toHaveCount(0);
+  await expect(page.locator('.auth-gate')).toHaveCount(0);
 });
 
 test('an account without active membership is blocked', async ({ page }) => {

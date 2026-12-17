@@ -11,7 +11,18 @@
 .auth-form { display: grid; gap: 8px; margin: 18px 0 8px; }
 .auth-form label { font-size: 13px; font-weight: 500; }
 .auth-form .field { width: 100%; min-height: 48px; font-size: 16px; }
-.auth-code { letter-spacing: .4em; font-variant-numeric: tabular-nums; }
+.auth-code-group { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+.auth-code-group legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 500; }
+/* One box per digit; boxes shrink with the screen so eight always fit at 320px. */
+.auth-digits { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(5px, 1.6vw, 8px); }
+.auth-digit { width: 100%; min-width: 0; height: 56px; padding: 0; text-align: center; font: 600 22px/1 inherit; font-variant-numeric: tabular-nums; color: var(--ink); caret-color: var(--purple); background: #fff; border: 1px solid #e4dfe9; border-radius: 12px; outline: none; transition: border-color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out; -webkit-appearance: none; appearance: none; }
+.auth-digit:focus { border-color: var(--purple); box-shadow: 0 0 0 3px color-mix(in srgb, var(--purple) 18%, transparent); }
+.auth-digit.is-filled { border-color: color-mix(in srgb, var(--purple) 45%, #e4dfe9); }
+.auth-digit.is-filled:not(:focus) { transform: translateY(-1px); }
+.auth-digits.has-error .auth-digit { border-color: var(--red); }
+.auth-digits.has-error { animation: auth-shake 320ms ease-out; }
+@keyframes auth-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) { .auth-digits.has-error { animation: none; } .auth-digit { transition: none; } .auth-digit.is-filled:not(:focus) { transform: none; } }
 .auth-submit { min-height: 48px; margin-top: 6px; font-size: 15px; transition: transform 140ms ease-out, opacity 140ms ease-out; }
 .auth-submit[aria-busy="true"] { opacity: .7; }
 .auth-back { min-height: 44px; }
@@ -21,7 +32,8 @@
 @media (hover: hover) and (pointer: fine) { .auth-submit:active { transform: scale(.98); } }
 @media (prefers-color-scheme: dark) {
   .auth-gate { --bg: #0e0d14; --ink: #f2f0f8; --muted: #9f9ab2; --purple: #a48aff; }
-  .auth-gate .field { background: #1a1824; color: #f2f0f8; border-color: #2b2838; }
+  .auth-gate .field, .auth-gate .auth-digit { background: #1a1824; color: #f2f0f8; border-color: #2b2838; }
+  .auth-gate .auth-digit.is-filled { border-color: color-mix(in srgb, var(--purple) 55%, #2b2838); }
   .auth-logo-light { display: none; }
   .auth-logo-dark { display: block; }
 }

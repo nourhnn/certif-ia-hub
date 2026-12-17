@@ -19,7 +19,7 @@ export function normalizeEmail(value: string): string {
 }
 export function normalizeCode(value: string): string {
   const code = value.replace(/\s+/g, '');
-  if (!/^\d{6,10}$/.test(code)) throw new AuthError('invalid-code', 'Le code contient 6 chiffres.');
+  if (!/^\d{6,10}$/.test(code)) throw new AuthError('invalid-code', 'Saisissez le code complet reçu par e-mail.');
   return code;
 }
 
