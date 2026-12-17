@@ -34,6 +34,31 @@
 .auth-foot { display: inline-flex; align-items: center; gap: 7px; margin-top: 14px; font-size: 12px; }
 @media (hover: hover) and (pointer: fine) { .auth-submit:active { transform: scale(.985); } }
 
+/* Loading: spinner in the button, a light wave across the code boxes, then a check once signed in. */
+.auth-gate .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.auth-gate .auth-card .auth-submit { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.auth-form.is-loading .auth-submit { cursor: progress; background-position: 100% 0; }
+.auth-form.is-loading .auth-submit[aria-busy="true"] { opacity: 1; }
+.auth-spinner { display: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: auth-spin 700ms linear infinite; }
+.auth-form.is-loading .auth-spinner { display: inline-grid; place-items: center; }
+.auth-form.is-success .auth-spinner { border: 0; animation: auth-pop 260ms cubic-bezier(.2, .9, .3, 1.4) both; }
+.auth-form.is-success .auth-submit { background: linear-gradient(135deg, #2fb36f, #1f9d63); box-shadow: 0 10px 24px -12px rgba(31, 157, 99, .7); }
+.auth-form.is-loading .auth-digit { animation: auth-wave 1.1s ease-in-out infinite; border-color: color-mix(in srgb, var(--purple) 55%, var(--auth-line)); }
+.auth-form.is-loading .auth-digit:nth-child(2) { animation-delay: 80ms; } .auth-form.is-loading .auth-digit:nth-child(3) { animation-delay: 160ms; }
+.auth-form.is-loading .auth-digit:nth-child(4) { animation-delay: 240ms; } .auth-form.is-loading .auth-digit:nth-child(5) { animation-delay: 320ms; }
+.auth-form.is-loading .auth-digit:nth-child(6) { animation-delay: 400ms; } .auth-form.is-loading .auth-digit:nth-child(7) { animation-delay: 480ms; }
+.auth-form.is-loading .auth-digit:nth-child(8) { animation-delay: 560ms; }
+.auth-form.is-success .auth-digit { animation: none; border-color: #2fb36f; color: #1f9d63; transform: none; }
+.auth-form.is-loading .auth-back { opacity: .4; pointer-events: none; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+@keyframes auth-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes auth-wave { 0%, 100% { transform: translateY(0); box-shadow: none; } 40% { transform: translateY(-4px); box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--purple) 70%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-form.is-loading .auth-digit { animation: none; }
+  .auth-spinner { animation-duration: 1.6s; }
+  .auth-form.is-success .auth-spinner { animation: none; }
+}
+
 /* Brand panel: wide screens only. */
 .auth-aside { display: none; }
 @media (min-width: 960px) {

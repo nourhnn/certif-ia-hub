@@ -98,6 +98,7 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
             <p class="auth-error" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
             <p class="auth-message" role="status" ${message ? '' : 'hidden'}>${esc(message)}</p>
             <button class="primary auth-submit" type="submit">${step === 'email' ? 'Recevoir un code' : 'Se connecter'}</button>
+            <p class="auth-status sr-only" role="status" aria-live="polite"></p>
             ${step === 'code' ? `<button class="ghost auth-back" type="button" data-auth-back>${icon('back', 16)}Changer d’adresse ou renvoyer un code</button>` : ''}
           </form>
           <p class="auth-foot">${icon('lock', 14)}Accès réservé aux personnes invitées par Certif-ia.</p>
@@ -109,6 +110,16 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
       root.querySelector('[data-auth-back]')?.addEventListener('click', () => draw('email'));
       if (step === 'code') wireCodeCells(form, () => { if (!submit.disabled) form.requestSubmit(); });
       if (error && step === 'code') form.querySelector('.auth-digits')?.classList.add('has-error');
+      const status = form.querySelector('.auth-status') as HTMLElement;
+      /** Visible progress while the request runs: spinner in the button, a wave on the code boxes, a spoken status. */
+      const busy = (label: string, state: 'loading' | 'success' = 'loading') => {
+        form.classList.add('is-loading');
+        form.classList.toggle('is-success', state === 'success');
+        form.querySelectorAll<HTMLInputElement>('.auth-digit, .auth-input .field').forEach(input => { input.readOnly = true; });
+        submit.innerHTML = `<span class="auth-spinner" aria-hidden="true">${state === 'success' ? icon('check', 18) : ''}</span><span>${esc(label)}</span>`;
+        status.textContent = label;
+        (document.activeElement as HTMLElement | null)?.blur();
+      };
       form.addEventListener('submit', async event => {
         event.preventDefault();
         submit.disabled = true;
@@ -116,11 +127,15 @@ export function renderGate(root: HTMLElement, client: AuthClient, store: KeyValu
         try {
           if (step === 'email') {
             email = (form.elements.namedItem('email') as HTMLInputElement).value;
+            busy('Envoi du code…');
             await client.requestCode(email);
             draw('code');
           } else {
+            busy('Vérification du code…');
             const session = await client.verifyCode(email, (form.elements.namedItem('code') as HTMLInputElement).value);
             saveSession(store, session);
+            // The Hub still loads the profile and the data: keep the screen alive until it replaces this gate.
+            busy('Connecté · ouverture du Hub…', 'success');
             resolve(session);
           }
         } catch (error) {
