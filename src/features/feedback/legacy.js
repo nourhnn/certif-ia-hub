@@ -120,7 +120,7 @@ function updateFeedbackCount(form){
   if(generate)generate.disabled=!enough||form.dataset.generating==='true'||form.dataset.editing==='true';
   const edit=form.querySelector('[data-feedback-edit]');
   if(edit)edit.disabled=form.dataset.generating==='true';
-  form.querySelector('[value="send"]').disabled=form.dataset.saving==='true'||!(enough||form.elements.attachment?.files?.length||form.elements.externalLink?.value.trim());
+  form.querySelector('[value="send"]').disabled=form.dataset.saving==='true'||!(enough||form.elements.attachment?.files?.length);
 }
 
 function updateFeedbackPreview(field){
@@ -247,15 +247,24 @@ function trainerFeedbackModal(id){
       <textarea class="field" id="feedback-source" name="source" rows="6" maxlength="12000"
         aria-describedby="feedback-help feedback-count" oninput="updateFeedbackCount(this.form)">${esc(feedback?.source||'')}</textarea>
       <p class="item-sub" id="feedback-help">Écrivez, collez ou dictez votre retour avec le micro du clavier.</p>
-      <button type="button" class="ghost tiny" onclick="fillFeedbackDemo()">Utiliser un exemple fictif J${day}</button>
       <p class="item-sub" id="feedback-count" data-feedback-count>${length}${enough?' caractères':` / ${feedbackMinLength} caractères minimum`}</p>
-      <button type="button" class="secondary" data-feedback-generate ${enough?'':'disabled'} onclick="generateTrainerFeedback(this)">Générer la synthèse</button>
-      <span class="trainer-feedback-progress" data-feedback-progress role="progressbar" aria-label="Avancement estimé de la synthèse" aria-valuemin="0" aria-valuemax="100" hidden></span>
+      <div class="fb-gen">
+        <button type="button" class="fb-gen-btn" data-feedback-generate ${enough?'':'disabled'} onclick="generateTrainerFeedback(this)">
+          <svg class="fb-gen-ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+          <span class="fb-gen-label">Générer la synthèse</span>
+        </button>
+        <div class="fb-progress" data-feedback-progress role="progressbar" aria-label="Avancement estimé de la synthèse" aria-valuemin="0" aria-valuemax="100" hidden>
+          <div class="fb-progress-top"><span class="fb-progress-step">Lecture de votre retour…</span><span class="fb-progress-val" data-feedback-progress-val>0 %</span></div>
+          <div class="fb-progress-track"><span class="fb-progress-fill" data-feedback-progress-fill></span></div>
+        </div>
+      </div>
       <p class="item-sub" data-feedback-status role="status"></p>
       ${feedbackEditor(summary)}
-      <label class="form-label">Lien HTTPS facultatif<input class="field" name="externalLink" type="url" maxlength="2000" oninput="updateFeedbackCount(this.form)"></label>
-      <label class="form-label">Fichier ou note vocale<input class="field" name="attachment" type="file" accept=".pdf,.docx,audio/*" onchange="updateFeedbackCount(this.form)"></label>
-      <label class="form-label">Note accompagnant le dépôt<textarea class="field" name="depositNote" maxlength="2000">${esc(feedback?.depositNote||'')}</textarea></label>
+      <label class="fb-file">
+        <input name="attachment" type="file" accept=".pdf,.docx" onchange="updateFeedbackCount(this.form);this.closest('.fb-file').querySelector('[data-file-name]').textContent=this.files[0]?.name||'PDF ou Word, 12 Mo max'">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg>
+        <span><span class="fb-file-t"><b>Annexe</b><em>facultatif</em></span><small data-file-name>PDF ou Word, 12 Mo max</small></span>
+      </label>
       ${feedback?.reviewStatus==='correction'&&feedback.reviewHistory?.at(-1)?.comment?`<p class="item-sub">${esc(feedback.reviewHistory.at(-1).comment)}</p>`:''}
       <p class="item-sub">Relisez la synthèse avant l’envoi. Si elle est vide, le texte saisi sera transmis.</p>
       <div class="modal-actions"><button type="submit" name="action" value="draft" class="secondary">Enregistrer le brouillon</button>
@@ -282,14 +291,11 @@ async function submitTrainerFeedback(event){
   const source=form.elements.source.value.trim();
   const sending=event.submitter?.value==='send';
   const file=form.elements.attachment?.files?.[0];
-  const enteredLink=form.elements.externalLink?.value.trim();
-  const link=enteredLink?window.HubDomain.safeDepositLink(enteredLink):null;
-  if(enteredLink&&(!link||enteredLink.length>2000))return flash('Indiquez un lien HTTPS valide.');
-  if(!source&&(!sending||(!file&&!link)))return flash('Saisissez votre retour ou ajoutez un fichier ou un lien.');
+  const link=null;
+  if(!source&&(!sending||!file))return flash('Saisissez votre retour ou ajoutez une annexe.');
   if(sending&&!file&&!link&&source.length<feedbackMinLength)return flash('Le retour doit contenir au moins '+feedbackMinLength+' caractères.');
-  if(file&&!validDepositFile(file,/^audio\//.test(file.type)?'audio':'file'))return flash('Choisissez un fichier ou un audio autorisé, de 12 Mo maximum.');
-  const depositNote=form.elements.depositNote?.value.trim().slice(0,2000)||'';
-  if(sending&&!depositNote)return flash('Ajoutez une note accompagnant le dépôt.');
+  if(file&&!validDepositFile(file,'file'))return flash('Choisissez un PDF ou un Word de 12 Mo maximum.');
+  const depositNote='';
   if(form.dataset.saving==='true')return;
   const modal=state.modal;
   const fileKey=sending&&file?crypto.randomUUID():null;
@@ -349,11 +355,16 @@ async function generateTrainerFeedback(button){
   const previous=summary.value;
   const progress=form.querySelector('[data-feedback-progress]');
   const started=Date.now();
+  const steps=['Lecture de votre retour…','Repérage des points clés…','Structuration de la synthèse…','Dernières vérifications…'];
   const displayProgress=value=>{
-    progress.textContent=value+' %';
+    progress.querySelector('[data-feedback-progress-val]').textContent=value+' %';
+    progress.querySelector('[data-feedback-progress-fill]').style.width=value+'%';
+    progress.querySelector('.fb-progress-step').textContent=value>=100?'Synthèse prête':steps[Math.min(3,Math.floor(value/25))];
     progress.setAttribute('aria-valuenow',value);
   };
   form.dataset.generating='true';
+  button.classList.add('is-loading');
+  button.querySelector('.fb-gen-label').textContent='Synthèse en cours…';
   updateFeedbackCount(form);
   status.textContent='';
   progress.hidden=false;
@@ -387,6 +398,8 @@ async function generateTrainerFeedback(button){
   }finally{
     clearInterval(timer);
     form.dataset.generating='false';
+    button.classList.remove('is-loading');
+    button.querySelector('.fb-gen-label').textContent=form.elements.summary.value.trim()?'Régénérer la synthèse':'Générer la synthèse';
     updateFeedbackCount(form);
     if(progress.getAttribute('aria-valuenow')==='100'){
       setTimeout(()=>{if(form.dataset.generating!=='true')progress.hidden=true;},450);

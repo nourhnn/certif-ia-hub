@@ -237,7 +237,6 @@ test('a configured trainer return awaits AMO review and locks after validation',
   await row.getByRole('button', { name: /Rédiger|Reprendre/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Votre retour').fill('Retour fictif de recette. Les participants ont terminé plusieurs exercices, puis le groupe a préparé les étapes de la prochaine séance.');
-  await dialog.getByLabel('Note accompagnant le dépôt').fill('Note fictive de retour formateur.');
   await dialog.getByRole('button', { name: 'Envoyer à l’AMO' }).click();
   await expect(dialog).toHaveCount(0);
   await page.goto('/#/interne/session-detail/101');
