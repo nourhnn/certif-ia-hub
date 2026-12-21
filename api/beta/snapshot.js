@@ -34,7 +34,8 @@ module.exports = async function handler(request, response) {
       amo ? read('hub_sync_runs?select=source,status,finished_at&status=eq.succeeded&order=finished_at.desc&limit=50') : Promise.resolve([]),
       read('hub_deliverables?select=id,formation_id,session_id,trainer_id,kind,title,status,due_date&order=created_at.asc'),
       read('hub_deliverable_versions?select=id,deliverable_id,number,filename,mime_type,status,submitted_at,decision_comment,note&order=number.asc'),
-      amo ? read('hub_client_contacts?select=id,client_id,full_name,job_title,email,phone,deal_contact&order=deal_contact.desc,full_name.asc') : Promise.resolve([]),
+      // AMO: every contact. Trainer: the deal contacts of their assigned clients (RLS).
+      read('hub_client_contacts?select=id,client_id,full_name,job_title,email,phone,deal_contact' + (amo ? '' : '&deal_contact=is.true') + '&order=deal_contact.desc,full_name.asc'),
       amo ? read('hub_client_profiles?select=*') : Promise.resolve([]),
       amo ? read('hub_scoping_calls?select=formation_id,status,done_on,outside_hub') : Promise.resolve([]),
       read('hub_trainer_professional?select=trainer_id,career,education,expertise,achievements,linkedin,verticals'),

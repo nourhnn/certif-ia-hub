@@ -275,3 +275,37 @@
   .observation-toolbar h2 { font-size: 13px; }
   .observation-toolbar button { font-size: 11px; }
 }
+
+/* Close button (Nour, 21 Dec 2026): a round × that stays in the top-right corner while the sheet scrolls. */
+:root[data-proposal][data-hub-tone] .modal > .modal-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  margin: -6px -6px 6px 12px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: color-mix(in srgb, var(--pd-panel, #fff) 82%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 3px rgb(20 12 40 / .12), 0 0 0 1px rgb(20 12 40 / .06);
+  color: var(--pd-ink, #292332);
+  transition: background .18s var(--pd-ease, ease), transform .18s var(--pd-ease, ease);
+}
+:root[data-proposal][data-hub-tone] .modal > .modal-close:hover { background: var(--pd-subtle, #f4f1f8); }
+:root[data-proposal][data-hub-tone] .modal > .modal-close:active { transform: scale(.94); }
+:root[data-hub-tone="dark"][data-proposal] .modal > .modal-close {
+  background: color-mix(in srgb, #2a2436 85%, transparent);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .1);
+  color: #f2ecfb;
+}
+.fiche-link { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; padding: 0; color: var(--pd-accent, #6632bb); font: inherit; font-weight: 600; cursor: pointer; text-align: right; }
+.fiche-link small { color: var(--pd-muted, #6d6573); font-weight: 500; }
+.fiche-link svg { flex: none; }

@@ -65,9 +65,8 @@ test('AMO creates a versioned complementary deliverable and can reopen it after 
   await expect(dialog.getByLabel('Lien HTTPS')).toBeVisible();
   await dialog.getByLabel('Mode de dépôt').selectOption('text');
   await dialog.getByLabel('Texte à déposer').fill('Contenu fictif <script>non exécuté</script>');
-  await dialog.getByRole('button', { name: 'Déposer', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Ajoutez une note de dépôt' })).toBeVisible();
-  await dialog.getByLabel('Note accompagnant le dépôt').fill('Note fictive');
+  // Deposits carry no accompanying note any more (Nour, 21 Dec 2026).
+  await expect(dialog.getByLabel(/Note accompagnant le dépôt/)).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Déposer', exact: true }).click();
   await expect(dialog.getByText('Validé', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Contenu fictif <script>non exécuté</script>')).toBeVisible();
@@ -78,7 +77,6 @@ test('AMO creates a versioned complementary deliverable and can reopen it after 
   await dialog.getByRole('button', { name: 'Déposer une nouvelle version' }).click();
   await dialog.getByLabel('Mode de dépôt').selectOption('link');
   await dialog.getByLabel('Lien HTTPS').fill('javascript:alert(1)');
-  await dialog.getByLabel('Note accompagnant le dépôt').fill('Seconde note fictive');
   await dialog.getByRole('button', { name: 'Déposer', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Indiquez une URL HTTPS valide' })).toBeVisible();
   await dialog.getByLabel('Lien HTTPS').fill('https://example.test/recette');
@@ -106,7 +104,6 @@ test('AMO creates a versioned complementary deliverable and can reopen it after 
   wave.write('data', 36);
   wave.writeUInt32LE(wave.length - 44, 40);
   await dialog.locator('input[type=file]').setInputFiles({ name:'note-fictive.wav',mimeType:'audio/wav',buffer:wave });
-  await dialog.getByLabel('Note accompagnant le dépôt').fill('Note vocale fictive de recette.');
   await dialog.getByRole('button', { name: 'Déposer', exact: true }).click();
   await dialog.getByRole('button', { name: 'Ouvrir le fichier' }).click();
   await expect(dialog.locator('audio[controls]')).toBeVisible();
@@ -293,7 +290,7 @@ test('the common photo deliverable appears in the global list and validates afte
   const dialog = page.getByRole('dialog');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0xkAAAAASUVORK5CYII=', 'base64');
   await dialog.locator('input[type=file]').setInputFiles({ name: 'photo-fictive.png', mimeType:'image/png', buffer:png });
-  await expect(dialog.getByLabel('Note accompagnant le dépôt (facultative)')).toBeVisible();
+  await expect(dialog.getByLabel(/Note accompagnant le dépôt/)).toHaveCount(0);
   await expect(dialog.getByLabel('Mode de dépôt').locator('option')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Déposer le fichier' }).click();
   await expect(dialog.getByText('Validé', { exact: true })).toBeVisible();
@@ -315,7 +312,7 @@ test('AMO can explicitly make a complementary deposit note optional', async ({ p
   await page.reload();
   await page.getByRole('button', { name: 'Lien sans note de recette' }).click();
   await dialog.getByRole('button', { name: 'Déposer un fichier' }).click();
-  await expect(dialog.getByLabel('Note accompagnant le dépôt (facultative)')).toBeVisible();
+  await expect(dialog.getByLabel(/Note accompagnant le dépôt/)).toHaveCount(0);
   await dialog.getByLabel('Lien HTTPS').fill('https://example.test/recette');
   await dialog.getByRole('button', { name: 'Déposer', exact: true }).click();
   await expect(dialog.getByRole('link', { name: /Ouvrir le lien/ })).toHaveAttribute('href', 'https://example.test/recette');

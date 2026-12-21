@@ -183,7 +183,6 @@ try{
   assert.equal(await submit.isEnabled(),false);
   const pdfContents = filename => Buffer.from('%PDF-1.4\nNote de cadrage ' + filename);
   for(const filename of ['cadrage.pdf','cadrage-final.pdf']){
-    await note.getByLabel('Note accompagnant le dépôt').fill('Pièce jointe fictive pour la recette.');
     await note.locator('input[type="file"]').setInputFiles({name:filename,mimeType:'application/pdf',buffer:pdfContents(filename)});
     assert.equal(await note.locator('input[type="file"]').evaluate(input=>input.files?.[0]?.name),filename,'File must remain selected after upload');
     assert.equal(await submit.isEnabled(),true,'A file-only note must enable submission');
@@ -216,7 +215,6 @@ try{
   await note.getByText(/Correction demandée/).first().waitFor();
   await page.evaluate(id=>{setRole('trainer-'+id);go('trainer-scoping');},data.trainerId);
   await note.getByLabel('Rédiger ma note de cadrage', {exact:false}).fill('Synthèse fictive corrigée pour la recette. Les objectifs de formation et les prochaines étapes ont été confirmés avec les participants.');
-  await note.getByLabel('Note accompagnant le dépôt').fill('Version corrigée de recette.');
   await button(note,'Enregistrer mon compte rendu').click();
   await page.waitForFunction(id=>db.scoping.calls['F'+id].noteVersions.at(-1)?.late===true,data.formationId);
   await page.evaluate(id=>{setRole('amo');openAmoScoping(id);},data.formationId);

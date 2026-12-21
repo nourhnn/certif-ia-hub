@@ -165,13 +165,19 @@ function trainerHome(){
     const session=sessionById(p.sessionId);
     return session?[{title:clientOf(formOf(session)).name,detail:'Nouvelle proposition de mission'+(p.expiresAt?' · réponse avant le '+fmtDate(p.expiresAt.slice(0,10),{day:'numeric',month:'short'}):''),button:'Répondre',action:"dashboardGo('trainer-missions','proposals')",tone:'ch-v'}]:[];
   });
-  alerts.push(...docs.map(d=>{
-    const overdue=d.status==='Refusé'||(d.dueDate&&d.dueDate<today);
-    const session=sessionById(d.sessionId);
-    return {title:d.title,detail:(d.status==='Refusé'?'Refusé':overdue?'En retard':d.status)+' · '+
-      clientOf(formOf(session)).name+' · '+fmtDate(d.dueDate,{day:'numeric',month:'short'}),
-      button:'Ouvrir',action:trainerDocumentAction(d),tone:overdue?'ch-bad':'ch-warn'};
-  }));
+  // One row per client (Nour, 21 Dec 2026): « Client · N livrables à fournir », opening their deliverables.
+  const byClient=new Map();
+  for(const d of docs){
+    const client=clientOf(formOf(sessionById(d.sessionId)));
+    if(!client?.id)continue;
+    const entry=byClient.get(client.id)||{client,count:0,late:0};
+    entry.count+=1;
+    if(d.status==='Refusé'||(d.dueDate&&d.dueDate<today))entry.late+=1;
+    byClient.set(client.id,entry);
+  }
+  alerts.push(...[...byClient.values()].map(({client,count,late})=>({title:client.name,
+    detail:count+(count>1?' livrables à fournir':' livrable à fournir')+(late?' · '+late+' en retard':''),
+    button:'Voir',action:"state.trainerDocsView='client';state.trainerDocsFilter='open';go('trainer-docs')",tone:late?'ch-bad':'ch-warn'})));
   const assignedFormations=new Set(upcoming.map(session=>session.formationId));
   for(const record of Object.values(db.scoping?.calls||{})){
     if(!assignedFormations.has(record.formationId)||!['confirmed','done'].includes(record.status)||

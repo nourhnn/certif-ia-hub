@@ -359,7 +359,6 @@ try {
       });
       const exception=dialog(page).getByLabel('Justification de la dérogation');
       if(await exception.isVisible())await exception.fill('Dérogation de recette pour déposer avant la validation du cadrage.');
-      await dialog(page).getByLabel('Note accompagnant le dépôt').fill('Programme de démonstration déposé pour recette.');
       await button(dialog(page),'Déposer le fichier').click();
       await dialog(page).locator('dd').getByText('programme-qa.pdf',{exact:true}).waitFor();
       const savedException=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).data.deliverables.find(doc=>doc.id==='D6').programException,storage);

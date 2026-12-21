@@ -43,6 +43,7 @@ const sharedKinds = [
   'calendar-event',
   'matching',
   'mission-info',
+  'mission-contacts',
   'upload',
   'upload-internal',
 ] as const;

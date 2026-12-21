@@ -167,8 +167,8 @@ async function simulateUpload(id,internal=false){
   }
   const format=$('upload-format')?.value||'file';
   const formats=allowedDepositFormats(d);
-  const note=$('upload-note')?.value.trim()||'';
-  if((requiresDepositNote(d)&&!note)||note.length>2000)return flash('Ajoutez une note de dépôt (2 000 caractères maximum).');
+  // No accompanying note on deposits any more (Nour, 21 Dec 2026): the file speaks for itself.
+  const note='';
   if(!formats.includes(format))return flash('Ce mode de dépôt n’est pas autorisé.');
   const file=state.uploadFile||$('upload-file')?.files?.[0];
   const text=$('upload-content')?.value.trim()||'';
@@ -381,7 +381,6 @@ function uploadPanel(id,internal){
     ${internal&&docCategory(d)==='PROGRAMME'&&db.scoping?.calls?.['F'+d.formationId]?.noteStatus!=='validated'?`<p class="notice">Le compte rendu du cadrage reste à valider.</p>${d.programException?`<p>Dérogation : ${esc(d.programException.reason)}</p>`:`<label class="form-label">Justification de la dérogation<textarea class="field" id="program-exception" maxlength="2000"></textarea></label>`}`:''}
     <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${formats.map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale',note:'Note seule'})[format]}</option>`).join('')}</select></label>
     <label class="form-label" id="upload-content-field" ${!['link','text'].includes(initialFormat)?'hidden':''}><span id="upload-content-label">${initialFormat==='link'?'Lien HTTPS':'Texte à déposer'}</span><textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
-    <label class="form-label">Note accompagnant le dépôt${requiresDepositNote(d)?'':' (facultative)'}<textarea class="field" id="upload-note" maxlength="2000" ${requiresDepositNote(d)?'required':''}></textarea></label>
     <div class="upload-drop" id="upload-drop" ${initialBinary?'':'hidden'} ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
       ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span id="upload-file-formats">${initialFormat==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG'}</span>
       <label for="upload-file" class="secondary tiny">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept="${depositFileAccept(initialFormat)}" onchange="selectUploadFile(this.files[0])">
@@ -480,9 +479,11 @@ function createTrainerDocument(sessionId,type){
   openModal('upload',id);
 }
 
-function trainerDocsOperationalView(){
-  const view=state.trainerDocsView||'folders',filter=state.trainerDocsFilter,listed=view==='list';
-  const sessions=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée').sort((a,b)=>b.date.localeCompare(a.date));
+function trainerDocsOperationalView(scope='all'){
+  const view=state.trainerDocsView||'folders',filter=state.trainerDocsFilter,listed=view==='list',today=parisToday();
+  const inScope=s=>scope==='upcoming'?s.date>=today:scope==='past'?s.date<today:true;
+  const sessions=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée'&&inScope(s))
+    .sort((a,b)=>scope==='upcoming'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
   const select=doc=>filter==='open'?trainerDocPending(doc):filter==='review'?['Déposé','En vérification'].includes(doc.status):
     filter==='approved'?doc.status==='Validé':true;
   const tabs=(items,key,active,label)=>`<div class="tabs" role="group" aria-label="${label}">${items.map(([value,label])=>`<button aria-pressed="${active===value}" class="${active===value?'selected':''}" onclick="changeTab('${key}','${value}')">${label}</button>`).join('')}</div>`;
@@ -516,7 +517,7 @@ function trainerDocsOperationalView(){
       <button class="primary tiny" onclick="openTrainerFolder(${s.id})">Ouvrir le dossier</button>
     </section>`;
     }).join('')||'<p class="empty">Aucun dossier dans cette vue.</p>'}</div>`;
-  return `${views}${filters}${content}`;
+  return scope==='past'?content:`${views}${filters}${content}`;
 }
 
 function trainerFolder(){
@@ -577,8 +578,8 @@ function saveExtraDeliverable(sessionId,form){
 function reviewDocumentDialog(m){let d=db.deliverables.find(x=>x.id===m.id);return modalBox('Vérifier un livrable','Choisissez une décision pour la version déposée.',`<div class="info"><small>Livrable</small><strong>${esc(d.title)}</strong></div><label class="form-label" for="review-comment">Motif du refus (facultatif)</label><textarea class="field" id="review-comment" placeholder="Ajouter un motif…"></textarea><div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button class="secondary" onclick="reviewDoc('${d.id}','Refusé')">Refuser</button><button class="primary" onclick="reviewDoc('${d.id}','Validé')">Valider (démo)</button></div>`)}
 
 function deliveryHeading(person){
-  const title=person?'Mes <em>livrables.</em>':'Livrables &amp; <em>bilans.</em>';
-  const description=person?'Documents attendus pour vos missions, regroupés par client, avec leur état de dépôt et de validation.':
+  const title='Livrables &amp; <em>bilans.</em>';
+  const description=person?'Vos dossiers de mission à venir : documents à consulter, à déposer et retours à rédiger. Les missions passées sont en bas de page.':
     'Tableau de conformité par formation : audit, cadrage, programme, support et bilan. Ouvrez une case pour valider, refuser ou relancer.';
   return `<header class="delivery-heading"><p>${person?'Portail formateur':'Certif-ia / Espace interne'}</p><h1>${title}</h1><div>${description}</div></header>`;
 }
@@ -693,19 +694,11 @@ function trainerDeliveryRow({doc,key,label,total},consult=false){
    <span class="grow"><strong>${esc(title)}</strong><small>${esc(caption)}</small></span>
    <span class="delivery-pill delivery-k-${consult?(readable?'ok':'na'):tone}">${consult?(readable?'À consulter':'En attente'):status}</span></${tag}>`;
 }
+/** Trainer deliverables (Nour, 21 Dec 2026): the mission folders view is the page; past missions fold away. */
 function trainerDocs(){
   const today=parisToday();
-  const groups=formations.map(formation=>deliveryDossierData(formation,true,today)).filter(group=>group.sessions.length)
-    .sort((a,b)=>String(b.sessions[0].date).localeCompare(a.sessions[0].date));
+  const past=db.sessions.filter(s=>trainerSessionAccess(s.id)&&s.status!=='Annulée'&&s.date<today).length;
   return `<div class="claude-docs delivery-trainer">${deliveryHeading(true)}
-    <div class="delivery-training-grid">${groups.map(group=>{
-      const consult=group.categories.filter(({doc})=>['AUDIT','CADRAGE'].includes(docCategory(doc)));
-      const deposit=group.categories.filter(({doc})=>!['AUDIT','CADRAGE'].includes(docCategory(doc)));
-      const {markup,count}=deliveryProgress(deposit,true);
-      return `<section class="delivery-card"><header class="delivery-card-h"><div><h2>${esc(group.name)}</h2><p>${esc(group.subtitle)}</p></div><span>${count}</span></header>
-       <div class="delivery-training-progress">${markup}</div>
-       ${consult.length?`<h3 class="delivery-section-label">À consulter</h3>${consult.map(item=>trainerDeliveryRow(item,true)).join('')}`:''}
-       <h3 class="delivery-section-label">À déposer</h3>${deposit.map(item=>trainerDeliveryRow(item)).join('')}</section>`;
-    }).join('')||'<div class="delivery-card delivery-empty">Aucun dossier accessible pour vos missions.</div>'}</div>
-    <details class="delivery-tools" ${state.deliveryTrainerTools||state.trainerDocsFilter==='open'?'open':''} ontoggle="state.deliveryTrainerTools=this.open"><summary>Autres vues et bilans</summary>${trainerDocsOperationalView()}</details></div>`;
+    ${trainerDocsOperationalView('upcoming')}
+    ${past?`<details class="delivery-tools delivery-past" ${state.deliveryTrainerPast?'open':''} ontoggle="state.deliveryTrainerPast=this.open"><summary>Missions passées <span class="delivery-count">${past}</span></summary>${trainerDocsOperationalView('past')}</details>`:''}</div>`;
 }

@@ -34,6 +34,7 @@ function modalView(){
    folder,
    'trainer-folder':folder,
    'mission-info':m=>(state.role==='amo'||trainerSessionAccess(m.id))&&sessionById(m.id)?missionInfoDialog(m):'',
+   'mission-contacts':m=>(state.role==='amo'||trainerSessionAccess(m.id))&&sessionById(m.id)?missionContactsDialog(m):'',
    upload,
    'upload-internal':upload,
    review:m=>db.deliverables.some(d=>d.id===m.id)?reviewDocumentDialog(m):'',

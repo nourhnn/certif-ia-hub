@@ -249,11 +249,28 @@ function missionInfoDialog(m){
   const facts=[['Date',fmtDate(session.date)],['Durée',sessionDayCount(session)+' jour(s)'],
     ['Horaires',session.start+'–'+session.end],['Participants',session.people??'À préciser'],
     ['Lieu',session.address||session.city],['Contact',details.contact],['Consignes',details.notesTrainer]];
+  const contactCount=(details.contacts||[]).length;
+  // Contact opens the interlocutors: AMO → client fiche tab, trainer → the deal contacts of this client.
+  const contactLink=details.contact?`<button type="button" class="fiche-link" onclick="${state.role==='amo'?`closeModal();state.clientFicheId='${esc(client.id)}';state.clientFicheTab='contacts';openClient('${esc(client.id)}')`:`openModal('mission-contacts',${session.id})`}">${esc(details.contact)}${contactCount>1?` <small>+${contactCount-1}</small>`:''} ${mobileIcon('chevron',13)}</button>`:'';
   return modalBox('Informations client pour la mission','',`<article class="reference-fiche reference-mission-client">
     <header class="reference-fiche-hero"><span class="reference-fiche-avatar reference-fiche-company">${esc(referenceInitials(client.name))}</span>
     <div><h3>${esc(client.name)}</h3><div class="reference-fiche-sub">${esc(formation.title)}</div></div></header>
-    <div class="reference-fiche-body"><dl class="fiche-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||'Non renseigné')}</dd></div>`).join('')}</dl>
+    <div class="reference-fiche-body"><dl class="fiche-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${label==='Contact'&&contactLink?contactLink:esc(value||'Non renseigné')}</dd></div>`).join('')}</dl>
     <div class="v19-mission-extra">${missionAuditDisplay(session)}${missionPublicFeedback(session)}</div>
     <div class="modal-actions"><a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(mapsUrl(session.address,session.city))}">Ouvrir l’itinéraire ↗</a></div>
     </div></article>`);
+}
+
+/** Trainer: the client's deal contacts for a mission, with call and mail links. */
+function missionContactsDialog(m){
+  const session=sessionById(m.id);
+  if(!session||(state.role==='formateur'&&!trainerSessionAccess(session.id)))return '';
+  const client=clientOf(formOf(session)),contacts=(clientDetails[client.id]?.contacts)||[];
+  const rows=contacts.map(person=>{
+    const dial=String(person.phone||'').replace(/[^+0-9]/g,'');
+    return `<div class="reference-fiche-row reference-contact-row"><span class="reference-fiche-ico">${mobileIcon('profile',16)}</span><div class="grow"><strong>${esc(person.name)}</strong><small>${esc(person.role||'Fonction non renseignée')}</small>
+      <div class="reference-contact-links">${person.email?`<a class="text-link" href="mailto:${esc(person.email)}">${esc(person.email)}</a>`:'<span class="item-sub">E-mail non renseigné</span>'}${dial?`<a class="text-link" href="tel:${esc(dial)}">${esc(readablePhone(person.phone))}</a>`:'<span class="item-sub">Téléphone non renseigné</span>'}</div></div></div>`;
+  }).join('');
+  return modalBox('Interlocuteurs',esc(client.name),`<div class="reference-fiche-group">${rows||'<p class="empty">Aucun interlocuteur communiqué pour ce client.</p>'}</div>
+    <div class="modal-actions"><button class="secondary" onclick="openModal('mission-info',${session.id})">Retour à la mission</button></div>`);
 }
