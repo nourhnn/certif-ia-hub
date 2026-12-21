@@ -1,6 +1,6 @@
-/* Certif-IA Hub — interface foundations · iteration 1
+/* Certif-ia Hub — interface foundations · iteration 1
    Apple HIG principles: clarity, hierarchy, predictable interaction.
-   Visual identity remains Certif-IA; no change to routing or business logic. */
+   Visual identity remains Certif-ia; no change to routing or business logic. */
 :root[data-proposal] {
   --cia-radius-card:18px;
   --cia-radius-control:12px;

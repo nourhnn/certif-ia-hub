@@ -1,6 +1,6 @@
 (function agendaAddon(){
   'use strict';
-  // Certif-IA Hub — Agenda Formateur V2 (démo uniquement).
+  // Certif-ia Hub — Agenda Formateur V2 (démo uniquement).
   // La synchronisation Google/Outlook réelle nécessite une API et OAuth sécurisés.
 
 
@@ -326,6 +326,7 @@
       <div class="av2-exceptions">${slots.filter(slot=>!slot.periodId).map(slot=>`<div class="line-item"><button class="ghost grow" onclick="openCalendarEvent('${esc(slot.date)}','${esc(slot.id)}',true)"><strong>${fmtDate(slot.date)}</strong> <span class="item-sub">${esc(slot.start||'Journée entière')} ${slot.end?'– '+esc(slot.end):''}</span></button>${badge(slot.status)}<button class="secondary tiny" aria-label="Supprimer le créneau du ${fmtDate(slot.date)}" onclick="deleteAvailabilitySlot('${esc(slot.id)}')">${mobileIcon('close',16)}</button></div>`).join('')||'<p class="item-sub">Aucun créneau déclaré pour ce mois.</p>'}</div></details>`;
   }
   function v2Connections(){
+    if(window.HubRuntime?.mode==='real'&&window.hubCalendarLink)return window.hubCalendarLink.connectionCard();
     const profile=agendaProfile(state.trainerId);
     return `<section class="card av2-pane">
       <div class="av2-cardhead"><div><h2>Mes calendriers</h2><p>Un calendrier personnel connecté permettra à terme de vérifier les conflits sans exposer vos rendez-vous privés aux AMO.</p></div></div>
@@ -340,12 +341,12 @@
     const tab=state.agendaV2Tab||'calendar';
     return `<div class="av2-root">
       <header class="av2-hero"><div><span class="av2-eyebrow">PORTAIL FORMATEUR · AGENDA</span><h1 class="headline">Mon <em>agenda.</em></h1><p>Vos missions confirmées, vos calls de cadrage et vos disponibilités. Une disponibilité non renseignée n’est jamais considérée comme disponible.</p></div>
-      <button class="av2-outline" onclick="agendaV2SetTab('${tab==='connections'?'calendar':'connections'}')">${mobileIcon('link',15)} Connecter Google Agenda</button></header>
+      <button class="av2-outline" onclick="agendaV2SetTab('${tab==='connections'?'calendar':'connections'}')">${mobileIcon('link',15)} ${agendaConnection(state.trainerId)==='connected'?'Google Agenda connecté':'Connecter Google Agenda'}</button></header>
       <div class="av2-tabs av2-main-tabs" role="tablist" aria-label="Sections de l'agenda">
         ${[['calendar','Calendrier'],['availability','Disponibilités']].map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===tab}" class="${key===tab?'selected':''}" onclick="agendaV2SetTab('${key}')">${label}</button>`).join('')}
       </div>
       ${tab==='calendar'?`<section class="av2-calendar">${calendarUI(true)}</section>`:tab==='availability'?v2WeekView():v2Connections()}
-      <p class="av2-disclaimer">Version de démonstration : données et actions locales. Aucune synchronisation Google/Outlook ni notification externe n'est effectuée.</p>
+      ${window.HubRuntime?.mode==='real'?'':`<p class="av2-disclaimer">Version de démonstration : données et actions locales. Aucune synchronisation Google/Outlook ni notification externe n'est effectuée.</p>`}
     </div>`;
   });
   window.trainerAvailabilityPreferences=trainerAvailabilityPreferences;

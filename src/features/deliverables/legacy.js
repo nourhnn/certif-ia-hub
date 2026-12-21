@@ -11,14 +11,15 @@ function syncDocumentDeadlines(session,force=false){
 }
 function documentRequiredSlots(session,trainerId=null){
   if(!session||session.status==='Annulée')return [];
-  const docs=db.deliverables.filter(d=>(d.sessionId===session.id||(d.attachment?.kind==='formation'&&d.formationId===session.formationId))&&(trainerId===null||d.owner==='interne'||d.trainerId===trainerId));
+  // Formation-level pieces count for every session of the formation, whatever session they were filed on.
+  const formationLevel=d=>d.formationId===session.formationId&&(d.attachment?.kind==='formation'||window.HubDomain.standardDeliverables[docCategory(d)]?.scope==='formation');
+  const docs=db.deliverables.filter(d=>(d.sessionId===session.id||formationLevel(d))&&(trainerId===null||d.owner==='interne'||d.trainerId===trainerId));
   const assigned=[...new Set(db.assignments.filter(a=>a.sessionId===session.id&&['Confirmée','Réalisée','À revalider'].includes(a.status)).map(a=>a.trainerId))];
   const formationSessions=db.sessions.filter(s=>s.formationId===session.formationId&&s.status!=='Annulée');
   const first=formationSessions.slice().sort((a,b)=>a.date.localeCompare(b.date))[0]||session;
-  const last=formationSessions.slice().sort((a,b)=>sessionEndDate(b).localeCompare(sessionEndDate(a)))[0]||session;
   const slot=(type,title,owner,tid)=>{
     const policy=window.HubDomain.standardDeliverables[type];
-    const anchor=type==='BILANS'?last:policy?.scope==='formation'?first:session;
+    const anchor=policy?.scope==='formation'?first:session;
     const assignment=type==='SUPPORT'?db.assignments.find(a=>a.sessionId===session.id&&a.trainerId===tid&&['Confirmée','Réalisée','À revalider'].includes(a.status)):null;
     const attachment=policy?.scope==='formation'?{kind:'formation',id:session.formationId}:assignment?{kind:'assignment',id:assignment.id}:{kind:'session',id:session.id};
     return {title:policy?.title??title,type,formationId:session.formationId,sessionId:anchor.id,attachment,owner,trainerId:tid,versions:[],status:'À fournir',dueDate:documentDeadline(anchor,type)};
@@ -26,8 +27,10 @@ function documentRequiredSlots(session,trainerId=null){
   const expected=trainerId===null?assigned:[trainerId];
   const standard=documentColumns.flatMap(([type,title])=>{
     const existing=docs.filter(d=>docCategory(d)===type);
-    if(type==='PROGRAMME')return existing.length?existing:[slot(type,title,'interne')];
-    if(type!=='SUPPORT')return existing.length?existing:[slot(type,type==='CADRAGE'?'Cadrage (Audit)':title,'interne')].map(entry=>type==='CADRAGE'?{...entry,title:'Cadrage (Audit)'}:entry);
+    // Validated with Nour (15 Dec 2026): the trainer writes the programme from the AMO template, the AMO validates.
+    // A programme already filed (legacy AMO deposit) still counts, so nothing is asked twice.
+    if(type==='PROGRAMME'&&existing.length)return existing;
+    if(!['SUPPORT','PROGRAMME'].includes(type))return existing.length?existing:[slot(type,type==='CADRAGE'?'Cadrage (Audit)':title,'interne')].map(entry=>type==='CADRAGE'?{...entry,title:'Cadrage (Audit)'}:entry);
     if(!expected.length)return existing.length?existing:[slot(type,title,'formateur')];
     return [...existing,...expected.filter(tid=>!existing.some(d=>d.owner==='formateur'&&d.trainerId===tid)).map(tid=>slot(type,title,'formateur',tid))];
   });
@@ -43,7 +46,7 @@ function formationDocumentSlots(f,person=false){
   return [...new Map(slots.map(d=>[d.id||[d.attachment?.id??d.sessionId,d.type,d.trainerId,d.owner].join(':'),d])).values()];
 }
 function docCategory(d){return window.HubDomain.docCategory(d);}
-function docConformity(d){if(d?.status==='Non applicable')return 'na';if(['Refusé','Correction demandée'].includes(d?.status))return 'refused';if(!d||!d.versions?.length||d.status==='À fournir')return 'miss';const file=d.versions.at(-1).filename||'';if(docCategory(d)==='PROGRAMME'&&!/\.pdf$/i.test(file))return 'part';return 'ok';}
+function docConformity(d){if(d?.status==='Non applicable')return 'na';if(['Refusé','Correction demandée'].includes(d?.status))return 'refused';if(!d||!d.versions?.length||d.status==='À fournir')return 'miss';if(docCategory(d)==='PROGRAMME'&&!window.HubDomain.programmeFormatAccepted(d.versions.at(-1)))return 'part';return 'ok';}
 function documentMatrix(f,person=false){
   const ds=formationDocumentSlots(f,person);
   return documentColumns.map(([key,label])=>{
@@ -282,7 +285,7 @@ function documentPreview(id){
   const latest=versions[0];
   const deliveryPage=['documents','trainer-docs'].includes(state.page);
   const inlineReview=deliveryPage&&!formateur&&latest&&['Déposé','En vérification'].includes(d.status);
-  const reviewControls=inlineReview?`<label class="delivery-review-label" for="review-comment">Motif en cas de refus (facultatif)</label>
+  const reviewControls=inlineReview?`<label class="delivery-review-label" for="review-comment">${window.HubRuntime.mode==='real'?'Motif du refus (obligatoire pour refuser)':'Motif en cas de refus (facultatif)'}</label>
     <textarea id="review-comment" class="field delivery-review-comment" placeholder="Précisez ce qui doit être corrigé…"></textarea>
     <div class="delivery-review-actions"><button class="secondary" onclick="reviewDoc('${esc(d.id)}','Refusé')">Refuser</button>
     <button class="primary" onclick="reviewDoc('${esc(d.id)}','Validé')">Valider</button></div>`:'';
@@ -577,7 +580,7 @@ function deliveryHeading(person){
   const title=person?'Mes <em>livrables.</em>':'Livrables &amp; <em>bilans.</em>';
   const description=person?'Documents attendus pour vos missions, regroupés par client, avec leur état de dépôt et de validation.':
     'Tableau de conformité par formation : audit, cadrage, programme, support et bilan. Ouvrez une case pour valider, refuser ou relancer.';
-  return `<header class="delivery-heading"><p>${person?'Portail formateur':'Certif-IA / Espace interne'}</p><h1>${title}</h1><div>${description}</div></header>`;
+  return `<header class="delivery-heading"><p>${person?'Portail formateur':'Certif-ia / Espace interne'}</p><h1>${title}</h1><div>${description}</div></header>`;
 }
 const deliveryStates={
   late:['bad','En retard'],review:['v','À valider'],refused:['warn','Refusé'],

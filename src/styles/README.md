@@ -1,4 +1,4 @@
-# Styles Certif-IA Hub
+# Styles Certif-ia Hub
 
 Cascade volontairement préservée pendant la migration :
 1. `foundation/fonts.css`

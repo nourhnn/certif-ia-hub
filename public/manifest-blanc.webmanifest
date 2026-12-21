@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Certif-IA Hub — Démonstration",
-  "short_name": "Certif-IA Hub",
+  "name": "Certif-ia Hub",
+  "short_name": "Certif-ia Hub",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

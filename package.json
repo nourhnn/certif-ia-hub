@@ -16,7 +16,9 @@
     "qa:operations": "node tests/qa/operations.mjs",
     "qa:amo": "node tests/qa/amo-phase1.mjs",
     "qa:staffing": "node tests/qa/formateurs-staffing.mjs",
-    "preview:qa": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
+    "preview:qa": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "build:real-test": "HUB_OUT_DIR=dist-real VITE_HUB_MODE=real VITE_HUB_SUPABASE_URL=https://beta-auth.test VITE_HUB_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fictional vite build",
+    "test:e2e:real": "playwright test -c playwright.real.config.ts"
   },
   "devDependencies": {
     "vite": "^6.4.0",

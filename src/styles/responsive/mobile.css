@@ -1,7 +1,7 @@
 /* Mobile V3: screens and navigation, only on phones.
    Desktop styles intentionally untouched. */
 @media(max-width:640px){
- /* Palette Certif-IA : remplacer l'ancien accent bleu indigo par le violet de la charte. */
+ /* Palette Certif-ia : remplacer l'ancien accent bleu indigo par le violet de la charte. */
  :root[data-proposal]{
    --purple:#7134f5;
    --pd-accent:#7134f5;
@@ -157,6 +157,7 @@
     border-color: transparent;
   }
   :root[data-proposal][data-hub-tone] .scope-next-action :is(span, small) { color: #ded8ff; }
+  :root[data-proposal][data-hub-tone] .scope-next-action .scope-field { color: #fff; }
 }
 
 @media (max-width: 640px) {

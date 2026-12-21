@@ -47,12 +47,13 @@ function calendarUI(person){
   const meetings=(person||state.contactAgenda?db.calendarEvents||[]:[]).filter(e=>e.trainerId===(person?state.trainerId:null));
   const availability=db.availability.filter(a=>person?a.trainerId===state.trainerId:state.agendaShow!=='missions'&&state.selectedAgendaIds.includes(a.trainerId));
   const sessions=person?personal:db.sessions.filter(s=>state.contactAgenda||activeAssignments(s.id).some(a=>state.selectedAgendaIds.includes(a.trainerId))).map(s=>({...s,title:clientOf(formOf(s)).name,status:staffingLabel(s),kind:'session'}));
-  const events=[...sessions,...meetings.map(e=>({...e,kind:'event'})),...availability.map(a=>({...a,title:person?a.status:trainerById(a.trainerId)?.name+' · '+a.status,kind:'slot'}))];
+  const external=person&&db.agendaV2?.[state.trainerId]?.externalAvailability?.status==='connected'?(db.agendaV2[state.trainerId].externalAvailability.windows||[]).filter(w=>w.status==='busy').map((w,i)=>({id:'gcal-'+i,date:w.date,start:w.start,end:w.end==='24:00'?'23:59':w.end,title:'Occupé · Google Agenda',status:'Occupé',kind:'external'})):[];
+  const events=[...sessions,...meetings.map(e=>({...e,kind:'event'})),...availability.map(a=>({...a,title:person?a.status:trainerById(a.trainerId)?.name+' · '+a.status,kind:'slot'})),...external];
   const dayEvents=day=>events.filter(e=>e.date===day).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   const eventMarkup=(e,agenda=false)=>{
     const title=e.kind==='slot'&&!person?trainerName(trainerById(e.trainerId))+' · '+esc(e.status):esc(e.title);
-    const action=e.kind==='session'?`openSessionFromCalendar(${e.id},${person})`:e.kind==='event'?`openCalendarEvent('${e.date}','${e.id}')`:person?`openCalendarEvent('${e.date}','${e.id}',true)`:'';
-    const cls=e.kind==='slot'?(e.status==='Occupé'?'red':'green'):'purple';
+    const action=e.kind==='external'?'':e.kind==='session'?`openSessionFromCalendar(${e.id},${person})`:e.kind==='event'?`openCalendarEvent('${e.date}','${e.id}')`:person?`openCalendarEvent('${e.date}','${e.id}',true)`:'';
+    const cls=e.kind==='external'?'red':e.kind==='slot'?(e.status==='Occupé'?'red':'green'):'purple';
     const assigned=e.kind==='session'&&!person?activeAssignments(e.id).map(a=>trainerById(a.trainerId)).filter(Boolean):[];
     const owner=e.kind==='slot'&&!person?trainerById(e.trainerId):assigned[0];
     const color=planningTrainerColor(owner);
