@@ -259,3 +259,15 @@
 .ldx-done .ldx-list{border-radius:0;box-shadow:none;border-top:1px solid var(--ldx-line);animation:ldx-in .28s ease both}
 @keyframes ldx-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.ldx-mission,.ldx-done .ldx-list{animation:none}.ldx-ring .ldx-ring-v{transition:none}}
+.ldx-later{margin:2px 4px 0;font-size:13px;color:var(--ldx-muted)}
+.ldx-cta{flex:none;display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border-radius:999px;background:var(--ldx-accent);color:#fff;font-size:13px;font-weight:600}
+:root[data-hub-tone="dark"] .ldx-cta{color:#15121c}
+.ldx-back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0;border:0;background:none;color:var(--ldx-accent);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+.ldx-folder-h{display:flex;align-items:center;gap:16px}
+.ldx-folder-h h1{margin:0;font-size:26px;line-height:1.2;letter-spacing:-.6px;font-weight:700;color:var(--ldx-ink)}
+.ldx-folder-h small{font-size:13px;color:var(--ldx-muted);white-space:normal}
+.ldx-eyebrow{margin:0 0 2px;font-size:12px;font-weight:600;color:var(--ldx-accent)}
+.ldx-ring-lg{width:64px;height:64px}
+.ldx-ring-lg b{font-size:14px}
+.ldx-ico{display:grid;place-items:center;width:42px;flex:none;color:var(--ldx-accent)}
+@media(max-width:640px){.ldx-back{display:none}.ldx-folder-h h1{font-size:22px}.ldx-ring-lg{width:56px;height:56px}.ldx-ring-lg svg{width:56px;height:56px}}

@@ -520,14 +520,51 @@ function trainerDocsOperationalView(scope='all'){
   return scope==='past'?content:`${views}${filters}${content}`;
 }
 
+/** Mission folder (Nour, 21 Dec 2026): same design as « Livrables & bilans », one formation at a time. */
 function trainerFolder(){
+  const today=parisToday();
   const session=sessionById(state.selectedDocGroup);
   const formation=session?formOf(session):formations.find(f=>f.id===state.selectedDocGroup);
-  const sessions=(session?[session]:db.sessions.filter(s=>s.formationId===formation?.id)).filter(s=>trainerSessionAccess(s.id));
-  if(!formation||!sessions.length)return '<p class="empty">Aucun dossier accessible pour cette mission.</p>';
-  return `<h1 class="headline">${esc(clientOf(formation).name)}</h1><p class="subtitle">${esc(formation.title)}</p>
-    ${sessions.map(s=>`<section class="card mission-documents">${cardTitle('Session du '+fmtDate(s.date))}${missionDocumentSummary(s)}
-    ${trainerMissionDocuments(s).map(trainerSessionDocumentRow).join('')}${trainerFeedbackRows(s)}</section>`).join('')}`;
+  if(!formation)return '<p class="empty">Aucun dossier accessible pour cette mission.</p>';
+  const group=deliveryDossierData(formation,true,today);
+  if(!group.sessions.length)return '<p class="empty">Aucun dossier accessible pour cette mission.</p>';
+  const seen=new Map();
+  for(const item of group.entries){
+    const key=docCategory(item.doc)+':'+(item.doc.id||item.doc.type||item.doc.title);
+    const known=seen.get(docCategory(item.doc));
+    if(!known||(!known.doc.id&&item.doc.id))seen.set(docCategory(item.doc),item);
+    void key;
+  }
+  const entries=[...seen.values()].filter(item=>item.key!=='na');
+  const amo=item=>item.doc.owner==='interne'||['AUDIT'].includes(docCategory(item.doc))&&item.doc.owner!=='formateur';
+  const consult=entries.filter(amo),mine=entries.filter(item=>!amo(item));
+  const deposit=mine.filter(item=>item.key!=='approved'),approvedList=mine.filter(item=>item.key==='approved');
+  const {required,approved}=deliveryProgress(group.categories,true);
+  const ratio=required.length?approved.length/required.length:0,dash=(138.2*ratio).toFixed(1);
+  const pill={late:['bad','En retard'],refused:['warn','À corriger'],todo:['todo','À déposer'],review:['v','En vérification'],approved:['ok','Validé']};
+  const dayBox=date=>date?`<span class="ldx-date"><strong>${Number(date.slice(8))}</strong><small>${esc(fmtDate(date,{month:'short'}).replace('.',''))}</small></span>`:'<span class="ldx-date"><strong>—</strong></span>';
+  const row=({doc,key},cta)=>`<button class="ldx-row ${['late','refused'].includes(key)?'ldx-row-late':''}" onclick="${deliveryDocAction(doc,true)}">${dayBox(doc.dueDate)}
+    <span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${esc(deliveryDescription(doc,key,today)||'')}</small></span>
+    ${cta&&['late','refused','todo'].includes(key)?`<span class="ldx-cta">${key==='refused'?'Corriger':'Déposer'}</span>`:`<span class="ldx-pill ldx-k-${(pill[key]||pill.todo)[0]}">${(pill[key]||pill.todo)[1]}</span>`}</button>`;
+  const feedback=group.sessions.flatMap(s=>trainerFeedbackDays(s).map(day=>({session:s,day,date:shiftDate(s.date,day-1),record:feedbackRecord(s.id,day,state.trainerId)})));
+  const range=group.sessions[0].date===group.sessions.at(-1).date?fmtDate(group.sessions[0].date,{day:'numeric',month:'long'}):fmtDate(group.sessions[0].date,{day:'numeric'})+' – '+fmtDate(group.sessions.at(-1).date,{day:'numeric',month:'long'});
+  const section=(title,items)=>items?`<section class="ldx-section"><div class="ldx-section-h"><h2>${title}</h2></div><div class="ldx-list">${items}</div></section>`:'';
+  return `<div class="claude-docs delivery-trainer ldx ldx-folder">
+    <button class="ldx-back" onclick="go('trainer-docs')">${mobileIcon('back',15)} Livrables &amp; bilans</button>
+    <header class="ldx-folder-h">
+      <span class="ldx-ring ldx-ring-lg" role="img" aria-label="${approved.length} sur ${required.length} validés"><svg width="64" height="64" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22"/>${ratio?`<circle class="ldx-ring-v" cx="26" cy="26" r="22" stroke-dasharray="${dash} 138.2" transform="rotate(-90 26 26)"/>`:''}</svg><b>${approved.length}/${required.length}</b></span>
+      <div class="ldx-main"><p class="ldx-eyebrow">${esc(range)}</p><h1>${esc(group.name)}</h1><small>${esc(formation.title)}${formation.location?' · '+esc(formation.location):''}</small></div>
+    </header>
+    <div class="ldx-grid">
+      <div class="ldx-col">
+        ${section('À déposer',deposit.map(item=>row(item,true)).join(''))||'<div class="ldx-empty"><strong>Tout est déposé</strong><span>Plus rien à fournir pour cette mission.</span></div>'}
+        ${section('Retours formateur',feedback.map(({session:s,day,date,record})=>`<button class="ldx-row" onclick="openModal('trainer-feedback','${s.id}:${day}:${state.trainerId}')">${dayBox(date)}<span class="ldx-main"><strong>Retour formateur${trainerFeedbackDays(s).length>1?' J'+day:''}</strong><small>${record?.sentAt?'Transmis':date>today?'À rédiger après la session':record?'Brouillon en cours':'À rédiger'}</small></span><span class="ldx-pill ldx-k-${record?.sentAt?'ok':'v'}">${record?.sentAt?'Consulter':record?'Reprendre':'Rédiger'}</span></button>`).join(''))}
+      </div>
+      <div class="ldx-col">
+        ${section('À consulter',consult.map(({doc,key})=>`<button class="ldx-row" onclick="${deliveryDocAction(doc,true)}"><span class="ldx-ico" aria-hidden="true">${mobileIcon('eye',16)}</span><span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${['approved','review'].includes(key)?'Partagé par votre AMO':'Pas encore partagé'}</small></span><span class="ldx-pill ldx-k-${['approved','review'].includes(key)?'ok':'na'}">${['approved','review'].includes(key)?'Ouvrir':'En attente'}</span></button>`).join(''))}
+        ${section('Validés',approvedList.map(item=>row(item,false)).join(''))}
+      </div>
+    </div></div>`;
 }
 
 
@@ -720,20 +757,25 @@ function trainerDocs(){
   const today=parisToday();
   const docs=trainerTodoDocs(today);
   const open=docs.filter(item=>['late','refused','todo'].includes(item.key));
+  // « À faire » keeps what is urgent (Nour, 21 Dec 2026): late, to correct, or due within 7 days.
+  const soon=shiftDate(today,7);
+  const urgent=open.filter(item=>item.key!=='todo'||(item.doc.dueDate&&item.doc.dueDate<=soon));
   const done=docs.filter(item=>item.key==='approved');
-  const feedback=trainerFeedbackTodo(today);
+  const feedback=trainerFeedbackTodo(today).filter(item=>item.date<=today);
+  const later=open.length-urgent.length;
   const late=open.filter(item=>item.key==='late'||item.key==='refused').length;
   const pill={late:['bad','En retard'],refused:['warn','À corriger'],todo:['todo','À déposer']};
   const dayBox=date=>date?`<span class="ldx-date"><strong>${Number(date.slice(8))}</strong><small>${esc(fmtDate(date,{month:'short'}).replace('.',''))}</small></span>`:'<span class="ldx-date"><strong>—</strong></span>';
   const rows=[
-    ...open.map(({doc,key})=>({sort:(key==='todo'?'1':'0')+(doc.dueDate||'9999'),html:`<button class="ldx-row ${key!=='todo'?'ldx-row-late':''}" onclick="${deliveryDocAction(doc,true)}">
+    ...urgent.map(({doc,key})=>({sort:(key==='todo'?'1':'0')+(doc.dueDate||'9999'),html:`<button class="ldx-row ${key!=='todo'?'ldx-row-late':''}" onclick="${deliveryDocAction(doc,true)}">
       ${dayBox(doc.dueDate)}<span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${esc(clientOf(formations.find(f=>f.id===doc.formationId)||formOf(sessionById(doc.sessionId))).name)}</small></span>
       <span class="ldx-pill ldx-k-${pill[key][0]}">${pill[key][1]}</span></button>`})),
     ...feedback.map(({session,day,date,record})=>({sort:'1'+date,html:`<button class="ldx-row" onclick="openModal('trainer-feedback','${session.id}:${day}:${state.trainerId}')">
       ${dayBox(date)}<span class="ldx-main"><strong>Retour formateur${trainerFeedbackDays(session).length>1?' J'+day:''}</strong><small>${esc(clientOf(formOf(session)).name)} · ${date>today?'à rédiger après la session':record?'brouillon en cours':'à rédiger'}</small></span>
       <span class="ldx-pill ldx-k-v">${record?'Reprendre':'À rédiger'}</span></button>`})),
   ].sort((x,y)=>x.sort.localeCompare(y.sort));
-  const summary=[late?`<span class="ldx-late">${late} en retard</span>`:'',open.length-late?`${open.length-late} à déposer`:'',feedback.length?`${feedback.length} retour${feedback.length>1?'s':''} à rédiger`:''].filter(Boolean).join(' · ')||'Tout est à jour';
+  const dueSoon=urgent.length-late;
+  const summary=[late?`<span class="ldx-late">${late} en retard</span>`:'',dueSoon?`${dueSoon} à déposer cette semaine`:'',feedback.length?`${feedback.length} retour${feedback.length>1?'s':''} à rédiger`:''].filter(Boolean).join(' · ')||'Rien d’urgent';
   const groups=formations.map(formation=>deliveryDossierData(formation,true,today)).filter(group=>group.sessions.length);
   const upcoming=groups.filter(group=>group.sessions.some(s=>s.date>=today)).sort((a,b)=>a.sessions[0].date.localeCompare(b.sessions[0].date));
   const past=groups.filter(group=>!group.sessions.some(s=>s.date>=today)).sort((a,b)=>b.sessions.at(-1).date.localeCompare(a.sessions.at(-1).date));
@@ -764,8 +806,9 @@ function trainerDocs(){
     <header class="ldx-head"><p>Portail formateur</p><h1>Livrables <em>&amp; bilans</em></h1><div class="ldx-summary">${summary}</div></header>
     <div class="ldx-grid">
       <div class="ldx-col">
-        <section class="ldx-section"><div class="ldx-section-h"><h2>À faire</h2><span>par échéance</span></div>
-          ${rows.length?`<div class="ldx-list">${rows.map(r=>r.html).join('')}</div>`:'<div class="ldx-empty"><strong>Tout est à jour</strong><span>Aucun document à déposer pour le moment.</span></div>'}
+        <section class="ldx-section"><div class="ldx-section-h"><h2>À faire</h2><span>retards et 7 prochains jours</span></div>
+          ${rows.length?`<div class="ldx-list">${rows.map(r=>r.html).join('')}</div>`:'<div class="ldx-empty"><strong>Rien d’urgent</strong><span>Aucun retard ni échéance dans les 7 prochains jours.</span></div>'}
+          ${later?`<p class="ldx-later">${later} autre${later>1?'s':''} document${later>1?'s':''} à préparer plus tard, dans chaque dossier.</p>`:''}
         </section>
         ${done.length?`<details class="ldx-done"><summary class="ldx-done-s"><span class="ldx-done-i" aria-hidden="true">${mobileIcon('check',14)}</span><span class="ldx-main">Déjà fait · ${done.length} document${done.length>1?'s':''} validé${done.length>1?'s':''}</span><span class="ldx-link">Voir</span></summary>
           <div class="ldx-list">${done.map(({doc})=>`<button class="ldx-row" onclick="${deliveryDocAction(doc,true)}">${dayBox(doc.dueDate)}<span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${esc(clientOf(formations.find(f=>f.id===doc.formationId)||formOf(sessionById(doc.sessionId))).name)}</small></span><span class="ldx-pill ldx-k-ok">Validé</span></button>`).join('')}</div></details>`:''}

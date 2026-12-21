@@ -148,3 +148,15 @@
     transition:none!important;
   }
 }
+
+/* iOS Safari (21 Dec 2026): the bottom dock lagged and rose while the toolbar collapsed during a swipe.
+   Its own compositing layer keeps it pinned to the bottom edge during momentum scrolling. */
+@media (max-width: 760px) {
+  :root[data-proposal] .mobile-dock {
+    -webkit-transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+}
