@@ -47,8 +47,7 @@
   function own() { return link.trainers.find(entry => entry.trainerId === state.trainerId) || null; }
 
   async function connect() {
-    const input = document.getElementById('google-calendar-id');
-    const calendarId = input?.value.trim() || '';
+    const calendarId = draftEmail();
     if (!calendarId) { link.message = 'Indiquez l’adresse e-mail de votre Google Agenda.'; return render(); }
     link.busy = true; link.message = ''; render();
     try {
@@ -85,33 +84,66 @@
     return ['Erreur', 'red'];
   }
 
+  function sessionEmail() {
+    try { return JSON.parse(localStorage.getItem('certifia-hub-auth') || 'null')?.email || ''; } catch { return ''; }
+  }
+  function draftEmail() {
+    const field = document.getElementById('google-calendar-id');
+    if (field) link.draft = field.value.trim();
+    return link.draft ?? (own()?.calendarId || sessionEmail());
+  }
+  /** Opens the sharing settings of this exact calendar when the address is known, else Google Agenda settings. */
+  function openShare() {
+    const email = draftEmail().toLowerCase();
+    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const id = valid ? btoa(unescape(encodeURIComponent(email))).replace(/=+$/, '') : '';
+    const url = valid
+      ? `https://calendar.google.com/calendar/r/settings/calendar/${id}?authuser=${encodeURIComponent(email)}`
+      : 'https://calendar.google.com/calendar/r/settings';
+    window.open(url, '_blank', 'noopener');
+    link.opened = true;
+    render();
+  }
+
   function connectionCard() {
     if (!link.loaded) { load(); return '<section class="card av2-pane"><p class="av2-muted">Chargement de vos calendriers…</p></section>'; }
     const entry = own();
     const [label, tone] = statusLabel(entry);
     const account = esc(link.serviceAccount || 'hub-beta-reader@certif-ia-hub.iam.gserviceaccount.com');
-    const steps = `<ol class="av2-steps">
-        <li>Sur ordinateur, ouvrez <strong>Google Agenda</strong> → ⚙️ <strong>Paramètres</strong> → votre agenda (sous « Paramètres de mes agendas »).</li>
-        <li>Section <strong>« Partager avec des personnes ou des groupes spécifiques »</strong> → <strong>Ajouter des personnes</strong>.</li>
-        <li>Collez l’adresse du Hub et choisissez <strong>« Voir uniquement les infos de disponibilité (masquer les détails) »</strong>, puis Envoyer.</li>
-        <li>Revenez ici, indiquez l’adresse e-mail de votre agenda et cliquez sur <strong>Connecter</strong>.</li>
+    const head = `<div class="av2-connectrow"><div class="av2-provider">${mobileIcon('calendar', 22)}<div><strong>Google Agenda</strong><span>Vos créneaux occupés, rien d’autre</span></div></div><span class="badge ${tone}">${label}</span></div>`;
+    if (entry?.status === 'connected') {
+      return `<section class="card av2-pane">${head}
+        <div class="av2-connect-body">
+          <p class="av2-connected-line">${mobileIcon('check', 16)} <span><strong>${esc(entry.calendarId || '')}</strong> est connecté · ${entry.windows.length} créneau${entry.windows.length > 1 ? 'x' : ''} occupé${entry.windows.length > 1 ? 's' : ''} sur les prochaines semaines. Le Hub ne vous proposera pas de mission sur ces créneaux.</span></p>
+          <button type="button" class="secondary tiny" ${link.busy ? 'disabled' : ''} onclick="hubCalendarLink.disconnect()">Déconnecter</button>
+        </div>
+        <p class="av2-privacy">${mobileIcon('check', 16)} Ni les titres, ni les lieux, ni les participants de vos rendez-vous ne sont visibles, par personne.</p>
+      </section>`;
+    }
+    const email = esc(draftEmail());
+    return `<section class="card av2-pane av2-gcal">
+      ${head}
+      <p class="av2-gcal-intro">Connectez votre agenda une seule fois : le Hub évitera de vous proposer une mission quand vous êtes déjà pris. Seuls vos créneaux <strong>occupés</strong> sont lus.</p>
+      <ol class="av2-gcal-steps">
+        <li><span class="av2-step-num">1</span><div class="av2-step-body"><strong>Votre adresse Google Agenda</strong>
+          <input id="google-calendar-id" class="field" type="email" inputmode="email" autocomplete="email" placeholder="prenom.nom@gmail.com" value="${email}" oninput="hubCalendarLink.state.draft=this.value.trim()"></div></li>
+        <li><span class="av2-step-num">2</span><div class="av2-step-body"><strong>Partagez-le avec le Hub</strong>
+          <span>Copiez l’adresse du Hub, ouvrez Google Agenda, puis dans <em>« Partager avec des personnes »</em> : collez-la et choisissez <em>« Voir uniquement les infos de disponibilité »</em>.</span>
+          <div class="av2-gcal-actions"><button type="button" class="secondary tiny" onclick="hubCalendarLink.copy()">${mobileIcon('docs', 14)} Copier l’adresse du Hub</button><button type="button" class="${link.opened ? 'secondary' : 'primary'} tiny" onclick="hubCalendarLink.openShare()">${mobileIcon('link', 14)} Ouvrir Google Agenda</button></div></div></li>
+        <li><span class="av2-step-num">3</span><div class="av2-step-body"><strong>Revenez ici et connectez</strong>
+          ${link.message ? `<p class="av2-error" role="alert">${esc(link.message)}</p>` : ''}
+          <button type="button" class="${link.opened ? 'primary' : 'secondary'} tiny av2-gcal-connect" ${link.busy ? 'disabled' : ''} onclick="hubCalendarLink.connect()">${link.busy ? 'Vérification…' : 'Connecter mon agenda'}</button></div></li>
       </ol>
-      <div class="av2-copyrow"><code class="av2-account">${account}</code><button type="button" class="secondary tiny" onclick="hubCalendarLink.copy()">${mobileIcon('docs', 14)} Copier</button></div>`;
-    const form = entry?.status === 'connected'
-      ? `<p class="av2-connected-line">${mobileIcon('check', 16)} Agenda <strong>${esc(entry.calendarId || '')}</strong> · ${entry.windows.length} créneau${entry.windows.length > 1 ? 'x' : ''} occupé${entry.windows.length > 1 ? 's' : ''} sur les prochaines semaines.</p>
-         <button type="button" class="secondary tiny" ${link.busy ? 'disabled' : ''} onclick="hubCalendarLink.disconnect()">Déconnecter</button>`
-      : `${steps}<label class="av2-field">Adresse e-mail de votre Google Agenda<input id="google-calendar-id" class="field" type="email" inputmode="email" autocomplete="email" placeholder="prenom.nom@gmail.com" value="${esc(entry?.calendarId || '')}"></label>
-         ${link.message ? `<p class="av2-error" role="alert">${esc(link.message)}</p>` : ''}
-         <button type="button" class="primary tiny" ${link.busy ? 'disabled' : ''} onclick="hubCalendarLink.connect()">${link.busy ? 'Vérification…' : 'Connecter'}</button>`;
-    return `<section class="card av2-pane">
-      <div class="av2-cardhead"><div><h2>Mes calendriers</h2><p>Le Hub lit uniquement vos créneaux <strong>occupés</strong>, pour éviter de vous proposer une mission quand vous n’êtes pas libre. Ni les titres, ni les lieux, ni les participants de vos rendez-vous ne sont visibles, par personne.</p></div></div>
-      <div class="av2-connectrow"><div class="av2-provider">${mobileIcon('calendar', 22)}<div><strong>Google Agenda</strong><span>Partage « libre/occupé » uniquement</span></div></div><span class="badge ${tone}">${label}</span></div>
-      <div class="av2-connect-body">${form}</div>
+      <details class="av2-gcal-help"><summary>Besoin d’aide ?</summary>
+        <p>Le partage se fait depuis un <strong>ordinateur</strong> (l’application mobile Google Agenda ne permet pas de partager).</p>
+        <p>Dans Google Agenda : ⚙️ Paramètres → votre agenda, à gauche → <em>Partager avec des personnes ou des groupes spécifiques</em> → <em>Ajouter des personnes</em>. Adresse du Hub : <code class="av2-account">${account}</code></p>
+        <p>Si Google refuse le partage, votre agenda dépend sans doute d’une entreprise qui bloque les partages externes : utilisez votre agenda personnel ou prévenez Certif-ia.</p>
+      </details>
       ${link.error ? `<p class="av2-error" role="alert">${esc(link.error)}</p>` : ''}
-      <p class="av2-privacy">${mobileIcon('check', 16)} Côté Certif-ia, seuls les statuts libre, occupé ou non vérifié sont visibles. Vous pouvez retirer le partage à tout moment dans Google Agenda.</p>
+      <p class="av2-privacy">${mobileIcon('check', 16)} Ni les titres, ni les lieux, ni les participants de vos rendez-vous ne sont visibles, par personne. Vous pouvez retirer le partage à tout moment.</p>
     </section>`;
   }
 
-  window.hubCalendarLink = { connect, disconnect, copy: copyServiceAccount, connectionCard, load, own: () => own(), state: link };
+  window.hubCalendarLink = { connect, disconnect, copy: copyServiceAccount, openShare, connectionCard, load, own: () => own(), state: link };
   load();
 })();
