@@ -252,7 +252,7 @@ function missionInfoDialog(m){
   const contactCount=(details.contacts||[]).length;
   // Contact opens the interlocutors: AMO → client fiche tab, trainer → the deal contacts of this client.
   const contactLink=details.contact?`<button type="button" class="fiche-link" onclick="${state.role==='amo'?`closeModal();state.clientFicheId='${esc(client.id)}';state.clientFicheTab='contacts';openClient('${esc(client.id)}')`:`openModal('mission-contacts',${session.id})`}">${esc(details.contact)}${contactCount>1?` <small>+${contactCount-1}</small>`:''} ${mobileIcon('chevron',13)}</button>`:'';
-  return modalBox('Informations client pour la mission','',`<article class="reference-fiche reference-mission-client">
+  return modalBox('Mission','',`<article class="reference-fiche reference-mission-client">
     <header class="reference-fiche-hero"><span class="reference-fiche-avatar reference-fiche-company">${esc(referenceInitials(client.name))}</span>
     <div><h3>${esc(client.name)}</h3><div class="reference-fiche-sub">${esc(formation.title)}</div></div></header>
     <div class="reference-fiche-body"><dl class="fiche-facts">${facts.map(([label,value])=>`<div><dt>${label}</dt><dd>${label==='Contact'&&contactLink?contactLink:esc(value||'Non renseigné')}</dd></div>`).join('')}</dl>

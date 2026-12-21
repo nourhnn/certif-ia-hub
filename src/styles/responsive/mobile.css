@@ -276,36 +276,40 @@
   .observation-toolbar button { font-size: 11px; }
 }
 
-/* Close button (Nour, 21 Dec 2026): a round × that stays in the top-right corner while the sheet scrolls. */
+/* Close button (Nour, 21 Dec 2026): a discreet round × aligned with the title, kept in the corner while the sheet scrolls. */
 :root[data-proposal][data-hub-tone] .modal > .modal-close {
   position: sticky;
-  top: 0;
+  top: -12px;
   float: right;
   z-index: 6;
   display: grid;
   place-items: center;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
-  margin: -6px -6px 6px 12px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  margin: 0 0 4px 12px;
   padding: 0;
-  border-radius: 50%;
   border: 0;
-  background: color-mix(in srgb, var(--pd-panel, #fff) 82%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 1px 3px rgb(20 12 40 / .12), 0 0 0 1px rgb(20 12 40 / .06);
-  color: var(--pd-ink, #292332);
-  transition: background .18s var(--pd-ease, ease), transform .18s var(--pd-ease, ease);
+  border-radius: 50%;
+  background: var(--pd-subtle, #efecf5);
+  box-shadow: 0 0 0 4px var(--pd-bg, #f7f5fb);
+  outline: none;
+  color: var(--pd-muted, #6d6573);
+  transition: background .18s var(--pd-ease, ease), color .18s var(--pd-ease, ease), transform .18s var(--pd-ease, ease);
 }
-:root[data-proposal][data-hub-tone] .modal > .modal-close:hover { background: var(--pd-subtle, #f4f1f8); }
-:root[data-proposal][data-hub-tone] .modal > .modal-close:active { transform: scale(.94); }
-:root[data-hub-tone="dark"][data-proposal] .modal > .modal-close {
-  background: color-mix(in srgb, #2a2436 85%, transparent);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / .1);
-  color: #f2ecfb;
-}
+:root[data-proposal][data-hub-tone] .modal > .modal-close svg { width: 15px; height: 15px; }
+:root[data-proposal][data-hub-tone] .modal > .modal-close:hover { background: var(--pd-accent-soft, #efe7ff); color: var(--pd-ink, #292332); }
+:root[data-proposal][data-hub-tone] .modal > .modal-close:active { transform: scale(.92); }
+:root[data-proposal][data-hub-tone] .modal > .modal-close:focus { outline: none; }
+:root[data-proposal][data-hub-tone] .modal > .modal-close:focus-visible { background: var(--pd-accent-soft, #efe7ff); color: var(--pd-accent, #6632bb); }
+:root[data-hub-tone="dark"][data-proposal] .modal > .modal-close { background: #2c2638; color: #d8d1e6; box-shadow: 0 0 0 4px var(--pd-bg, #15121c); }
+/* Mission sheet: no card inside the sheet, compact identity row. */
+.modal .reference-mission-client { border: 0; box-shadow: none; background: transparent; }
+.modal .reference-mission-client .reference-fiche-hero { flex-direction: row; flex-wrap: nowrap; text-align: left; align-items: center; gap: 14px; padding: 4px 0 18px; }
+.modal .reference-mission-client .reference-fiche-avatar { width: 48px; height: 48px; border-radius: 14px; font-size: 17px; }
+.modal .reference-mission-client .reference-fiche-hero h3 { font-size: 19px; line-height: 1.3; letter-spacing: -.3px; }
+.modal .reference-mission-client .reference-fiche-body { padding: 4px 0 0; }
 .fiche-link { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; padding: 0; color: var(--pd-accent, #6632bb); font: inherit; font-weight: 600; cursor: pointer; text-align: right; }
 .fiche-link small { color: var(--pd-muted, #6d6573); font-weight: 500; }
 .fiche-link svg { flex: none; }
