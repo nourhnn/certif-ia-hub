@@ -159,7 +159,8 @@ function trainerHome(){
   const missions=homeWeekItems(true);
   const upcoming=missions.filter(session=>session.date>=today);
   const upcomingIds=new Set(upcoming.map(session=>session.id));
-  const docs=trainerDocuments().filter(doc=>upcomingIds.has(doc.sessionId)&&trainerDocPending(doc));
+  // One document per formation, even when it spans several days (same rule as « Livrables & bilans »).
+  const docs=trainerTodoDocs(today).filter(item=>['late','refused','todo'].includes(item.key)&&upcomingIds.has(item.doc.sessionId)).map(item=>item.doc);
   const ratings=completedTrainerAssignments(id).filter(a=>Number.isFinite(ratingForAssignment(a,true)?.score)).length;
   const alerts=proposals.flatMap(p=>{
     const session=sessionById(p.sessionId);
