@@ -129,16 +129,11 @@ test('keyboard activates the selected segment and lateness coexists with review 
   });
   await page.goto('/#/formateur/trainer-docs');
   await page.reload();
-  await page.getByText('Autres vues et bilans', { exact: true }).click();
-  const views = page.getByRole('group', { name: 'Présentation des livrables' });
-  await expect(views.getByRole('button', { name: 'Par mission' })).toHaveAttribute('aria-pressed', 'true');
-  const list = views.getByRole('button', { name: 'Liste globale' });
-  await list.focus();
-  await list.press('Enter');
-  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  // « Livrables & bilans » (21 Dec 2026): a document to correct leads the « À faire » list, flagged.
+  const todo = page.locator('.ldx-row').filter({ hasText: 'Support fictif à corriger' });
+  await expect(todo.locator('.ldx-pill')).toHaveText('À corriger');
+  await expect(page.locator('.ldx-row').first()).toContainText('Support fictif à corriger');
   const row = page.locator('.doc-row').filter({ hasText: 'Support fictif à corriger' });
-  await expect(row.locator('.ds-status-action')).toHaveText('À corriger');
-  await expect(row.locator('.ds-status-danger')).toHaveText('En retard');
   await page.goto('/#/interne/session-detail/101');
   await expect(row.locator('.ds-status-action')).toHaveText('À corriger');
   await expect(row.locator('.ds-status-danger')).toHaveText('En retard');
