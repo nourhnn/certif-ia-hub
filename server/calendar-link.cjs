@@ -71,7 +71,7 @@ function shareState(entry) {
   return 'connected';
 }
 
-function range(now, { pastDays = 14, futureDays = 120 } = {}) {
+function range(now, { pastDays = 14, futureDays = 75 } = {}) {
   return { timeMin: new Date(now - pastDays * dayMs).toISOString(), timeMax: new Date(now + futureDays * dayMs).toISOString() };
 }
 
