@@ -189,8 +189,8 @@
 @media(min-width:861px){.delivery-kpis{margin-bottom:20px}}
 
 /* Livrables & bilans formateur — direction D (21 Dec 2026): « À faire » par échéance + missions en frise. */
-.ldx{--ldx-ink:#211b33;--ldx-muted:#6d6573;--ldx-card:#fff;--ldx-line:#f1eff6;--ldx-soft:#ece8f3;--ldx-accent:#6632bb;--ldx-accent-soft:#f3eefc;--ldx-ring:#efeaf7;
-  --ldx-bad:#a4372b;--ldx-bad-bg:#fde4e0;--ldx-bad-row:#fff7f5;--ldx-warn:#8a5408;--ldx-warn-bg:#fff1db;--ldx-ok:#0b7550;--ldx-ok-bg:#e3f6ec;--ldx-v:#5b2fd8;--ldx-v-bg:#f0ebfe;--ldx-na:#6d6573;--ldx-na-bg:#f1eff6;
+.ldx{--ldx-ink:#211b33;--ldx-muted:#6d6573;--ldx-card:#fff;--ldx-line:#f1eff6;--ldx-soft:#ece8f3;--ldx-accent:var(--pd-accent,#6e3ff3);--ldx-accent-soft:var(--pd-accent-soft,#f0ebfe);--ldx-ring:#efeaf7;
+  --ldx-bad:#a4372b;--ldx-bad-bg:#fde4e0;--ldx-bad-row:#fff7f5;--ldx-warn:#8a5408;--ldx-warn-bg:#fff1db;--ldx-ok:#0b7550;--ldx-ok-bg:#e3f6ec;--ldx-v:var(--pd-accent,#6e3ff3);--ldx-v-bg:var(--pd-accent-soft,#f0ebfe);--ldx-na:#6d6573;--ldx-na-bg:#f1eff6;
   color:var(--ldx-ink);font-family:Inter,-apple-system,system-ui,sans-serif;display:flex;flex-direction:column;gap:22px;max-width:1120px}
 :root[data-hub-tone="dark"] .ldx{--ldx-ink:#f2f0f8;--ldx-muted:#a9a3bb;--ldx-card:#1a1824;--ldx-line:#252232;--ldx-soft:#22202d;--ldx-accent:#a98bff;--ldx-accent-soft:#2a2346;--ldx-ring:#2b2838;
   --ldx-bad:#ff9a8c;--ldx-bad-bg:#3a1c19;--ldx-bad-row:#241619;--ldx-warn:#f2c070;--ldx-warn-bg:#33260f;--ldx-ok:#6bdca3;--ldx-ok-bg:#13301f;--ldx-v:#c3b0ff;--ldx-v-bg:#2a2346;--ldx-na:#a9a3bb;--ldx-na-bg:#24222f}
@@ -273,8 +273,8 @@
 @media(max-width:640px){.ldx-back{display:none}.ldx-folder-h h1{font-size:22px}.ldx-ring-lg{width:56px;height:56px}.ldx-ring-lg svg{width:56px;height:56px}}
 
 /* Retour formateur · génération de synthèse et annexe */
-.fb-gen{--fb-v:#6632bb;--fb-v2:#8b5cf6;--fb-soft:#efe9fa;--fb-ink:#211b33;--fb-mute:#6e6787;display:grid;gap:12px;margin:6px 0 4px}
-:root[data-hub-tone="dark"] .fb-gen,:root[data-hub-tone="dark"] .fb-file{--fb-v:#8b63e6;--fb-v2:#a98bf0;--fb-soft:#2a2340;--fb-ink:#f2eefb;--fb-mute:#a49dbb}
+.fb-gen{--fb-v:var(--pd-accent,#6e3ff3);--fb-v2:var(--pd-accent,#6e3ff3);--fb-soft:var(--pd-accent-soft,#f0ebfe);--fb-ink:#211b33;--fb-mute:#6e6787;display:grid;gap:12px;margin:6px 0 4px}
+:root[data-hub-tone="dark"] .fb-gen,:root[data-hub-tone="dark"] .fb-file{--fb-v:var(--pd-accent);--fb-v2:var(--pd-accent);--fb-soft:var(--pd-accent-soft);--fb-ink:#f2eefb;--fb-mute:#a49dbb}
 .fb-gen-btn{position:relative;justify-self:start;display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 20px 0 16px;border:0;border-radius:999px;
  background:linear-gradient(120deg,var(--fb-v),var(--fb-v2) 55%,var(--fb-v));background-size:200% 100%;color:#fff;font:inherit;font-weight:600;letter-spacing:-.01em;cursor:pointer;overflow:hidden;
  box-shadow:0 6px 18px -8px color-mix(in srgb,var(--fb-v) 70%,transparent);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,background-position .6s,opacity .2s}
@@ -296,7 +296,7 @@
 .fb-progress-track{height:6px;border-radius:99px;background:var(--fb-soft);overflow:hidden}
 .fb-progress-fill{position:relative;display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--fb-v),var(--fb-v2));transition:width .3s ease;overflow:hidden}
 .fb-progress-fill::after{content:"";position:absolute;inset:0;transform:translateX(-120%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);animation:fb-shine 1.2s linear infinite}
-.fb-file{--fb-v:#6632bb;--fb-soft:#efe9fa;--fb-ink:#211b33;--fb-mute:#6e6787;position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border:1.5px dashed color-mix(in srgb,var(--fb-v) 35%,transparent);border-radius:14px;color:var(--fb-v);cursor:pointer;transition:background .2s,border-color .2s}
+.fb-file{--fb-v:var(--pd-accent,#6e3ff3);--fb-soft:var(--pd-accent-soft,#f0ebfe);--fb-ink:#211b33;--fb-mute:#6e6787;position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border:1.5px dashed color-mix(in srgb,var(--fb-v) 35%,transparent);border-radius:14px;color:var(--fb-v);cursor:pointer;transition:background .2s,border-color .2s}
 .fb-file:hover,.fb-file:focus-within{background:var(--fb-soft);border-color:var(--fb-v)}
 .fb-file input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .fb-file>span{display:grid;gap:2px;color:var(--fb-ink);font-size:14px}.fb-file-t{display:flex;align-items:baseline;gap:6px}

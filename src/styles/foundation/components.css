@@ -33,9 +33,9 @@
   transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s;
 }
 :root :where(.main, .modal) details > summary:not([class]):hover { background: var(--pd-accent-soft, #efe7ff); }
-:root :where(.main, .modal) details[open] > summary:not([class]) { background: var(--pd-accent-soft, #efe7ff); color: var(--pd-accent, #6632bb); }
+:root :where(.main, .modal) details[open] > summary:not([class]) { background: var(--pd-accent-soft, #efe7ff); color: var(--pd-accent, #6e3ff3); }
 :root :where(.main, .modal) details[open] > summary:not([class])::after { opacity: .9; transform: translateY(2px) rotate(225deg); }
-:root :where(.main, .modal) details > summary:not([class]):focus-visible { outline: 2px solid var(--pd-accent, #6632bb); outline-offset: 2px; }
+:root :where(.main, .modal) details > summary:not([class]):focus-visible { outline: 2px solid var(--pd-accent, #6e3ff3); outline-offset: 2px; }
 :root :where(.main, .modal) details[open] > summary:not([class]) ~ * { animation: hub-reveal .32s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes hub-reveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @supports selector(::details-content) {

@@ -9,7 +9,8 @@ function homeStats(items){
   return `<div class="ch-kpis ${items.length===5?'ch-k5':''}">${items.map(([label,value,description,action,chevron=true])=>`<button class="ch-kpi" onclick="${action}"><small>${label} ${chevron?mobileIcon('chevron',12):''}</small><strong>${esc(value)}</strong><span>${description}</span></button>`).join('')}</div>`;
 }
 function homeButton(label,action,icon='',kind=''){
-  return `<button class="ch-btn ${kind}" onclick="${action}">${icon?mobileIcon(icon,15):''}${label}</button>`;
+  const level=kind.includes('ch-pri')?'primary':kind.includes('ch-ghost')?'ghost':'secondary';
+  return `<button class="ch-btn ${level}${kind.includes('ch-sm')?' tiny':''}" onclick="${action}">${icon?mobileIcon(icon,15):''}${label}</button>`;
 }
 function homeHeading(person,name){
   return `<p class="ch-date-line">${fmtDate(parisToday(),{weekday:'long',day:'numeric',month:'long'})}</p>

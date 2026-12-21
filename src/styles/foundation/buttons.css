@@ -1,0 +1,72 @@
+/*
+ * Certif-ia Hub · Boutons
+ * Une seule règle pour tout le Hub, chargée en dernier.
+ *  - Forme : pilule, même hauteur, même graisse, même espacement.
+ *  - Couleur : le violet Certif-ia (--pd-accent), décliné en 3 niveaux.
+ *      .primary   → action principale (plein violet)
+ *      .secondary → action secondaire (violet doux, texte violet)
+ *      .ghost     → action discrète (texte violet, fond au survol)
+ *  - .tiny réduit la taille, jamais la forme.
+ */
+:root[data-proposal]{
+  --btn-accent:var(--pd-accent,#6e3ff3);
+  --btn-on-accent:#fff;
+  --btn-accent-hover:color-mix(in srgb,var(--btn-accent) 86%,#000);
+  --btn-soft:var(--pd-accent-soft,#f0ebfe);
+  --btn-soft-hover:color-mix(in srgb,var(--btn-accent) 18%,var(--pd-panel,#fff));
+  --btn-h:40px;--btn-h-sm:32px;--btn-pad:18px;--btn-pad-sm:14px;--btn-fs:14px;--btn-fs-sm:13px;
+}
+:root[data-proposal][data-hub-tone="dark"]{
+  --btn-on-accent:var(--pd-button-text,#100b22);
+  --btn-accent-hover:color-mix(in srgb,var(--btn-accent) 86%,#fff);
+  --btn-soft-hover:color-mix(in srgb,var(--btn-accent) 28%,var(--pd-panel,#1a1824));
+}
+@media (max-width:760px){
+  :root[data-proposal]{--btn-h:44px;--btn-h-sm:36px;--btn-fs:15px;--btn-fs-sm:14px}
+}
+
+/* Forme commune */
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.primary,.secondary,.ghost,.av2-outline,.soon-back,.ldx-cta,.ldx-open,.fb-gen-btn){
+  display:inline-flex!important;align-items:center;justify-content:center;gap:8px;
+  min-height:var(--btn-h)!important;height:auto!important;padding:0 var(--btn-pad)!important;
+  border:0!important;border-radius:999px!important;box-shadow:none!important;
+  font-family:inherit!important;font-size:var(--btn-fs)!important;font-weight:600!important;line-height:1.2!important;letter-spacing:-.01em!important;
+  text-decoration:none!important;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:background-color .18s ease,color .18s ease,opacity .18s ease,transform .14s var(--pd-ease,cubic-bezier(.23,1,.32,1))!important;
+}
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.primary,.secondary,.ghost,.av2-outline).tiny,
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.av2-outline-small,.ldx-cta,.ldx-open){
+  min-height:var(--btn-h-sm)!important;padding:0 var(--btn-pad-sm)!important;font-size:var(--btn-fs-sm)!important;
+}
+
+/* Principal */
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.primary,.ldx-cta:not(.ldx-cta-soft),.fb-gen-btn){
+  background:var(--btn-accent)!important;color:var(--btn-on-accent)!important;
+}
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.primary,.ldx-cta:not(.ldx-cta-soft),.fb-gen-btn):hover:not(:disabled){background:var(--btn-accent-hover)!important}
+
+/* Secondaire */
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.secondary,.av2-outline,.soon-back,.ldx-cta-soft){
+  background:var(--btn-soft)!important;color:var(--btn-accent)!important;
+}
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.secondary,.av2-outline,.soon-back,.ldx-cta-soft):hover:not(:disabled){background:var(--btn-soft-hover)!important}
+
+/* Discret */
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.ghost,.ldx-open){
+  background:transparent!important;color:var(--btn-accent)!important;padding-inline:12px!important;
+}
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.ghost,.ldx-open):hover:not(:disabled){background:var(--btn-soft)!important}
+
+/* États */
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.primary,.secondary,.ghost,.av2-outline,.soon-back,.ldx-cta,.ldx-open,.fb-gen-btn):active:not(:disabled){transform:scale(.97)}
+:root[data-proposal][data-hub-tone] :is(button,a,label,span):is(.primary,.secondary,.ghost,.av2-outline,.soon-back,.ldx-cta,.ldx-open,.fb-gen-btn):focus-visible{outline:3px solid color-mix(in srgb,var(--btn-accent) 45%,transparent)!important;outline-offset:2px}
+:root[data-proposal][data-hub-tone] button:is(.primary,.secondary,.ghost,.av2-outline,.soon-back,.ldx-cta,.ldx-open,.fb-gen-btn):disabled:not(.is-loading){opacity:.42!important;cursor:not-allowed;transform:none}
+:root[data-proposal][data-hub-tone] :is(.primary,.secondary,.ghost,.av2-outline,.ldx-cta,.ldx-open,.fb-gen-btn) svg{flex:none}
+
+/* Groupes d'actions : même largeur sur mobile quand deux boutons se partagent la ligne */
+@media (max-width:760px){
+  :root[data-proposal][data-hub-tone] .modal-actions{gap:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  :root[data-proposal][data-hub-tone] :is(.primary,.secondary,.ghost,.av2-outline,.soon-back,.ldx-cta,.ldx-open,.fb-gen-btn){transition:none!important}
+}

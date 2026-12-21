@@ -25,7 +25,7 @@ function planningPage(){
           <div class="pf-pop-head"><input class="field pf-search" type="search" placeholder="Rechercher un formateur" aria-label="Rechercher un formateur" oninput="planningFilterTrainers(this)"><span class="pf-count">${count}/${limit}</span></div>
           <ul class="pf-list">${sorted.map(option).join('')}</ul>
           ${count>=limit?`<p class="pf-hint">${limit} agendas maximum : retirez-en un pour en ajouter un autre.</p>`:''}
-          ${count?'<button type="button" class="pf-clear" onclick="planningSet(\'selectedAgendaIds\',[])">Tout retirer</button>':''}
+          ${count?'<button type="button" class="pf-clear ghost tiny" onclick="planningSet(\'selectedAgendaIds\',[])">Tout retirer</button>':''}
         </div>
       </details>
     </div>

@@ -311,9 +311,9 @@
 }
 
 /* Formateur · Call de cadrage en chantier (bêta) */
-.soon{--s-v:#6632bb;--s-ink:#211b33;--s-mute:#6e6787;--s-line:#e4dff0;--s-soft:#efe9fa;
+.soon{--s-v:var(--pd-accent,#6e3ff3);--s-ink:#211b33;--s-mute:#6e6787;--s-line:#e4dff0;--s-soft:var(--pd-accent-soft,#f0ebfe);
  max-width:520px;margin:clamp(24px,8vh,80px) auto 40px;padding:0 20px;text-align:center;animation:soon-in .5s cubic-bezier(.2,.8,.2,1) both}
-:root[data-hub-tone="dark"] .soon{--s-v:#a98bf0;--s-ink:#f2eefb;--s-mute:#a49dbb;--s-line:#3a3350;--s-soft:#2a2340}
+:root[data-hub-tone="dark"] .soon{--s-v:var(--pd-accent);--s-ink:#f2eefb;--s-mute:#a49dbb;--s-line:#3a3350;--s-soft:#2a2340}
 .soon-art{width:min(260px,72vw);margin:0 auto 18px}
 .soon-art svg{width:100%;height:auto;overflow:visible}
 .soon-art path,.soon-art rect{stroke:var(--s-ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
