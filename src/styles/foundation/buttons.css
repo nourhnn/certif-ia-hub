@@ -120,3 +120,23 @@
  :root[data-proposal][data-hub-tone] .ios-seg.ios-seg.mission-picker > :is(button,a){padding:0 10px!important;font-size:13.5px!important;gap:5px!important}
  :root[data-proposal][data-hub-tone] .ios-seg.ios-seg.mission-picker > :is(button,a) svg{display:none}
 }
+
+/* Fermeture des fenêtres : rond gris façon iOS, toujours un cercle parfait, zone tactile de 44 px */
+:root[data-proposal][data-hub-tone] .modal > .modal-close.modal-close{
+ width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:0!important;
+ border-radius:50%!important;aspect-ratio:1;background:rgba(118,118,128,.12)!important;color:var(--pd-muted,#6b657d)!important;box-shadow:none!important;border:0!important;
+ margin:2px 0 4px 12px!important;overflow:visible}
+:root[data-proposal][data-hub-tone="dark"] .modal > .modal-close.modal-close{background:rgba(118,118,128,.24)!important;color:#c9c3d8!important}
+:root[data-proposal][data-hub-tone] .modal > .modal-close.modal-close::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+:root[data-proposal][data-hub-tone] .modal > .modal-close.modal-close svg{width:12px!important;height:12px!important;stroke-width:2.6}
+:root[data-proposal][data-hub-tone] .modal > .modal-close.modal-close:hover{background:rgba(118,118,128,.2)!important;color:var(--pd-ink,#211b33)!important}
+:root[data-proposal][data-hub-tone] .modal > .modal-close.modal-close:active{transform:scale(.9)}
+
+/* Zone de dépôt de livrable */
+:root[data-proposal][data-hub-tone] .upload-drop{transition:border-color .2s ease,background .2s ease}
+:root[data-proposal][data-hub-tone] .upload-drop.has-file{border-color:var(--pd-accent,#6e3ff3)!important;border-style:solid!important;background:var(--pd-accent-soft,#f0ebfe)!important}
+:root[data-proposal][data-hub-tone] .upload-drop .upload-drop-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--pd-accent-soft,#f0ebfe);color:var(--pd-accent,#6e3ff3);transition:transform .35s var(--seg-spring,cubic-bezier(.32,1.28,.48,1)),background .2s}
+:root[data-proposal][data-hub-tone] .upload-drop.has-file .upload-drop-ico{background:var(--pd-accent,#6e3ff3);color:#fff;transform:scale(1.06)}
+:root[data-proposal][data-hub-tone] .upload-drop.drag-active .upload-drop-ico{transform:scale(1.12) translateY(-2px)}
+:root[data-proposal][data-hub-tone] .upload-drop .upload-file-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pd-accent,#6e3ff3);font-weight:600;font-size:14px}
+:root[data-proposal][data-hub-tone] .upload-drop .upload-file-name[data-error]{color:var(--pd-red,#a14b4c)}

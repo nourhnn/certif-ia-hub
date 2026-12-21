@@ -379,12 +379,13 @@ function uploadPanel(id,internal){
   const initialBinary=isBinaryDeposit(initialFormat);
   return modalBox(d.status==='Refusé'?'Déposer une nouvelle version':'Déposer un livrable',esc(d.title),`
     ${internal&&docCategory(d)==='PROGRAMME'&&db.scoping?.calls?.['F'+d.formationId]?.noteStatus!=='validated'?`<p class="notice">Le compte rendu du cadrage reste à valider.</p>${d.programException?`<p>Dérogation : ${esc(d.programException.reason)}</p>`:`<label class="form-label">Justification de la dérogation<textarea class="field" id="program-exception" maxlength="2000"></textarea></label>`}`:''}
-    <label class="form-label">Mode de dépôt <select class="field" id="upload-format" onchange="setDepositFormat(this.value)">${formats.map(format=>`<option value="${format}">${({file:'Fichier',link:'Lien externe',text:'Texte',audio:'Note vocale',note:'Note seule'})[format]}</option>`).join('')}</select></label>
+    ${formats.length>1?`<div class="seg-group upload-format-seg" role="group" aria-label="Mode de dépôt">${formats.map(format=>`<button type="button" data-format="${format}" aria-pressed="${format===initialFormat}" onclick="setDepositFormat('${format}')">${({file:'Fichier',link:'Lien',text:'Texte',audio:'Vocal',note:'Note seule'})[format]}</button>`).join('')}</div>`:''}<input type="hidden" id="upload-format" value="${initialFormat}">
     <label class="form-label" id="upload-content-field" ${!['link','text'].includes(initialFormat)?'hidden':''}><span id="upload-content-label">${initialFormat==='link'?'Lien HTTPS':'Texte à déposer'}</span><textarea class="field" id="upload-content" maxlength="12000"></textarea></label>
     <div class="upload-drop" id="upload-drop" ${initialBinary?'':'hidden'} ondragover="event.preventDefault();this.classList.add('drag-active')" ondragleave="this.classList.remove('drag-active')" ondrop="event.preventDefault();this.classList.remove('drag-active');selectUploadFile(event.dataTransfer.files[0])">
-      ${mobileIcon('docs',30)}<strong>Glissez votre fichier ici</strong><span id="upload-file-formats">${initialFormat==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG'}</span>
-      <label for="upload-file" class="secondary tiny">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept="${depositFileAccept(initialFormat)}" onchange="selectUploadFile(this.files[0])">
-    </div><div id="upload-selection" ${initialBinary?'':'hidden'} class="upload-selection" role="status">Aucun fichier sélectionné</div>
+      <span class="upload-drop-ico" id="upload-drop-ico" aria-hidden="true">${mobileIcon('docs',24)}</span><strong id="upload-drop-title">Glissez votre fichier ici</strong><span id="upload-file-formats">${initialFormat==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG'}</span>
+      <span id="upload-selection" class="upload-file-name" role="status" hidden></span>
+      <label for="upload-file" class="secondary tiny" id="upload-browse">Parcourir les fichiers</label><input id="upload-file" class="upload-input" type="file" accept="${depositFileAccept(initialFormat)}" onchange="selectUploadFile(this.files[0])">
+    </div>
     <div class="modal-actions"><button class="secondary" onclick="closeModal()">Annuler</button><button id="upload-submit" class="primary" ${initialBinary?'disabled':''} onclick="simulateUpload('${d.id}',${internal})">${initialFormat==='file'?'Déposer le fichier':'Déposer'}</button></div>`);
 }
 
@@ -404,9 +405,10 @@ function depositFileAccept(format){
 
 function setDepositFormat(format){
   const binary=isBinaryDeposit(format);
+  $('upload-format').value=format;
+  document.querySelectorAll('.upload-format-seg [data-format]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.format===format)));
   $('upload-drop').hidden=!binary;
   $('upload-content-field').hidden=!['link','text'].includes(format);
-  $('upload-selection').hidden=!binary;
   $('upload-content-label').textContent=format==='link'?'Lien HTTPS':'Texte à déposer';
   $('upload-file-formats').textContent=format==='audio'?'Fichier audio':'PDF, Word, PowerPoint, Excel, PNG ou JPEG';
   $('upload-file').value='';
@@ -421,7 +423,15 @@ function selectUploadFile(file){
   const valid=validDepositFile(file,$('upload-format')?.value||'file');
   state.uploadFile=valid?file:null;
   $('upload-submit').disabled=!valid;
-  selection.textContent=valid?`${file.name} · ${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(Math.max(1,file.size/1024))} Ko`:file?'Ce format de fichier est indisponible.':'Aucun fichier sélectionné';
+  selection.textContent=valid?`${file.name} · ${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(Math.max(1,file.size/1024))} Ko`:file?'Ce format de fichier n’est pas accepté.':'';
+  selection.hidden=!file;
+  selection.toggleAttribute('data-error',Boolean(file&&!valid));
+  $('upload-drop')?.classList.toggle('has-file',valid);
+  const title=$('upload-drop-title'),formatsLine=$('upload-file-formats'),browse=$('upload-browse'),ico=$('upload-drop-ico');
+  if(title)title.textContent=valid?'Fichier prêt à déposer':'Glissez votre fichier ici';
+  if(formatsLine)formatsLine.hidden=valid;
+  if(browse)browse.textContent=valid?'Changer de fichier':'Parcourir les fichiers';
+  if(ico)ico.innerHTML=mobileIcon(valid?'check':'docs',24);
 }
 
 function sessionDocuments(session,docs){
