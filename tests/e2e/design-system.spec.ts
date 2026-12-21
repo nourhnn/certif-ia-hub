@@ -157,9 +157,17 @@ test('planning filters cap overlays and keep the selected view in both themes', 
     await bar.locator('.pf-add-button').click();
     const options = bar.locator('.pf-option');
     expect(await options.count()).toBeGreaterThan(5);
-    for (let index = 0; index < 5; index += 1) await bar.locator('.pf-option[aria-checked="false"]:not([disabled])').first().click();
+    await bar.locator('.pf-option[aria-checked="false"]').first().click();
+    await expect(bar.locator('.pf-pop')).toBeHidden();
+    for (let index = 1; index < 5; index += 1) {
+      await bar.locator('.pf-add-button').click();
+      await bar.locator('.pf-option[aria-checked="false"]:not([disabled])').first().click();
+    }
     await expect(bar.locator('.pf-chip')).toHaveCount(5);
+    await bar.locator('.pf-add-button').click();
     await expect(bar.locator('.pf-option[aria-checked="false"][disabled]').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(bar.locator('.pf-pop')).toBeHidden();
     await bar.locator('.pf-chip .pf-remove').first().click();
     await expect(bar.locator('.pf-chip')).toHaveCount(4);
     const views = page.getByRole('group', { name: 'Vue de l’agenda' }).filter({ visible: true });

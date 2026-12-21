@@ -54,9 +54,19 @@ function planningToggleTrainer(id){
   const ids=state.selectedAgendaIds;
   if(ids.includes(id))state.selectedAgendaIds=ids.filter(value=>value!==id);
   else if(ids.length<window.HubCore.MAX_PLANNING_TRAINERS)state.selectedAgendaIds=[...ids,id];
+  // One choice, then the list closes and the planning shows the result.
+  state.planningPickerOpen=false;
   render();
-  if(state.planningPickerOpen)setTimeout(()=>document.querySelector(`.pf-option[onclick="planningToggleTrainer(${id})"]`)?.focus(),0);
 }
+// The list also closes on a click outside it or with Escape.
+document.addEventListener('click',event=>{
+  const open=document.querySelector('.pf-add[open]');
+  if(open&&!open.contains(event.target)){open.open=false;state.planningPickerOpen=false;}
+});
+document.addEventListener('keydown',event=>{
+  const open=document.querySelector('.pf-add[open]');
+  if(event.key==='Escape'&&open){open.open=false;state.planningPickerOpen=false;open.querySelector('summary')?.focus();}
+});
 /** Filters the open list in place, so typing never re-renders the page. */
 function planningFilterTrainers(input){
   const query=input.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
