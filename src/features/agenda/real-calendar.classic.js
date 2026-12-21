@@ -30,6 +30,8 @@
       profile.externalAvailability = {
         status: entry.status === 'connected' ? 'connected' : entry.status === 'unavailable' ? 'unavailable' : 'disconnected',
         validUntil: data.validUntil,
+        rangeStart: String(data.timeMin || '').slice(0, 10) || null,
+        rangeEnd: String(data.timeMax || '').slice(0, 10) || null,
         source: 'google',
         windows: entry.windows || [],
       };
@@ -114,7 +116,7 @@
     if (entry?.status === 'connected') {
       return `<section class="card av2-pane">${head}
         <div class="av2-connect-body">
-          <p class="av2-connected-line">${mobileIcon('check', 16)} <span><strong>${esc(entry.calendarId || '')}</strong> est connecté · ${entry.windows.length} créneau${entry.windows.length > 1 ? 'x' : ''} occupé${entry.windows.length > 1 ? 's' : ''} sur les prochaines semaines. Le Hub ne vous proposera pas de mission sur ces créneaux.</span></p>
+          <p class="av2-connected-line">${mobileIcon('check', 16)} <span><strong>${esc(entry.calendarId || '')}</strong> est connecté · ${entry.windows.length} créneau${entry.windows.length > 1 ? 'x' : ''} occupé${entry.windows.length > 1 ? 's' : ''} sur les prochaines semaines. Le reste de votre agenda compte comme disponible.</span></p>
           <button type="button" class="secondary tiny" ${link.busy ? 'disabled' : ''} onclick="hubCalendarLink.disconnect()">Déconnecter</button>
         </div>
         <p class="av2-privacy">${mobileIcon('check', 16)} Ni les titres, ni les lieux, ni les participants de vos rendez-vous ne sont visibles, par personne.</p>
@@ -123,7 +125,7 @@
     const email = esc(draftEmail());
     return `<section class="card av2-pane av2-gcal">
       ${head}
-      <p class="av2-gcal-intro">Connectez votre agenda une seule fois : le Hub évitera de vous proposer une mission quand vous êtes déjà pris. Seuls vos créneaux <strong>occupés</strong> sont lus.</p>
+      <p class="av2-gcal-intro">Connectez votre agenda une seule fois : vos créneaux libres comptent comme disponibles et le Hub évite de vous proposer une mission quand vous êtes déjà pris. Seuls vos créneaux <strong>occupés</strong> sont lus. Un événement marqué « Disponible » dans Google ne bloque rien.</p>
       <ol class="av2-gcal-steps">
         <li><span class="av2-step-num">1</span><div class="av2-step-body"><strong>Votre adresse Google Agenda</strong>
           <input id="google-calendar-id" class="field" type="email" inputmode="email" autocomplete="email" placeholder="prenom.nom@gmail.com" value="${email}" oninput="hubCalendarLink.state.draft=this.value.trim()"></div></li>

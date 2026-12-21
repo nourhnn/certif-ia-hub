@@ -41,22 +41,26 @@
     const external=externalAvailability(entry,id);
     if(calendarConflict(entry,id,{...options,allowAvailable:true}))return {state:'busy',label:'Occupé',connection:external.connection};
     if(external.free)return {state:'verified',label:'Libre vérifié',connection:external.connection};
-    const googleChecked=external.connection==='connected';
+    // Google answers for a bounded period only: outside it, nothing is known.
+    const range=db.agendaV2?.[id]?.externalAvailability||{};
+    const googleChecked=external.connection==='connected'&&Boolean(entry.date)&&(!range.rangeStart||entry.date>=range.rangeStart)&&(!range.rangeEnd||entry.date<=range.rangeEnd);
     const profile=db.agendaV2?.[id];
     const datedSlots=db.availability.filter(a=>a.trainerId===id&&a.date===entry.date&&a.status==='Disponible');
     const weekday=entry.date&&weekdayPreference(profile,entry.date);
     const recurring=availabilityRanges(weekday);
     const dated=availabilityCoverage(entry,datedSlots);
     const coverage=availabilityCoverage(entry,[...datedSlots,...recurring]);
-    // Google only tells when the trainer is busy. Declared hours + nothing in Google = verified free;
-    // nothing declared stays unknown, never available (validated rule).
-    if(googleChecked&&coverage.full)return {state:'verified',label:'Libre vérifié',dated:dated.full,connection:external.connection};
+    // Connected Google Agenda (Nour, 21 Dec 2026): an empty agenda counts as available. Busy times were
+    // handled above. Declared habits still win: a day outside the declared hours stays to be confirmed.
+    // Without a connected agenda, an undeclared availability stays unknown, never available.
+    const declaresHabits=Object.values(profile?.weekly||{}).some(day=>day?.on)||db.availability.some(a=>a.trainerId===id&&a.status==='Disponible');
+    if(googleChecked&&(coverage.full||!declaresHabits))return {state:'verified',label:'Libre · Google Agenda',dated:dated.full,connection:external.connection};
     const connectionLabel=external.connection==='unavailable'?' · synchronisation indisponible':' · agenda non vérifié';
     const partialLabel=coverage.partial?'Disponibilité partielle · à vérifier : '+coverage.gaps.join(', '):'';
     if(coverage.full)return {state:'preference',label:'Préférence déclarée'+connectionLabel,dated:dated.full,connection:external.connection};
     if(profile?.demoCalendar)return {state:'simulation',label:'Libre · simulation',connection:external.connection};
     return {state:external.connection==='unavailable'?'unavailable':'unknown',
-      label:partialLabel||(googleChecked?'Pas occupé dans Google · disponibilité à confirmer':external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée'),connection:external.connection};
+      label:partialLabel||(googleChecked?'Libre dans Google · hors des disponibilités déclarées':external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée'),connection:external.connection};
   }
 
   function availabilityCoverage(entry,slots){
@@ -344,7 +348,7 @@
   window.HubExtensions.trainerCalendar.register(function(base){
     const tab=state.agendaV2Tab||'calendar';
     return `<div class="av2-root">
-      <header class="av2-hero"><div><span class="av2-eyebrow">PORTAIL FORMATEUR · AGENDA</span><h1 class="headline">Mon <em>agenda.</em></h1><p>Vos missions confirmées, vos calls de cadrage et vos disponibilités. Une disponibilité non renseignée n’est jamais considérée comme disponible.</p></div>
+      <header class="av2-hero"><div><span class="av2-eyebrow">PORTAIL FORMATEUR · AGENDA</span><h1 class="headline">Mon <em>agenda.</em></h1><p>Vos missions confirmées, vos calls de cadrage et vos disponibilités. ${agendaConnection(state.trainerId)==='connected'?'Votre Google Agenda est connecté : un créneau libre dans votre agenda compte comme disponible.':'Une disponibilité non renseignée n’est jamais considérée comme disponible, sauf si vous connectez votre Google Agenda.'}</p></div>
       <button class="av2-outline" onclick="agendaV2SetTab('${tab==='connections'?'calendar':'connections'}')">${mobileIcon('link',15)} ${agendaConnection(state.trainerId)==='connected'?'Google Agenda connecté':'Connecter Google Agenda'}</button></header>
       <div class="av2-tabs av2-main-tabs" role="tablist" aria-label="Sections de l'agenda">
         ${[['calendar','Calendrier'],['availability','Disponibilités']].map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===tab}" class="${key===tab?'selected':''}" onclick="agendaV2SetTab('${key}')">${label}</button>`).join('')}
