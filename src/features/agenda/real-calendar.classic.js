@@ -128,15 +128,17 @@
         <li><span class="av2-step-num">1</span><div class="av2-step-body"><strong>Votre adresse Google Agenda</strong>
           <input id="google-calendar-id" class="field" type="email" inputmode="email" autocomplete="email" placeholder="prenom.nom@gmail.com" value="${email}" oninput="hubCalendarLink.state.draft=this.value.trim()"></div></li>
         <li><span class="av2-step-num">2</span><div class="av2-step-body"><strong>Partagez-le avec le Hub</strong>
-          <span>Copiez l’adresse du Hub, ouvrez Google Agenda, puis dans <em>« Partager avec des personnes »</em> : collez-la et choisissez <em>« Voir uniquement les infos de disponibilité »</em>.</span>
+          <span>Copiez l’adresse du Hub et ouvrez Google Agenda. Dans le menu de gauche : <em>Paramètres de mes agendas</em> → <em>votre nom</em> → <em>Partager avec des personnes ou des groupes spécifiques</em> → <em>Ajouter des personnes et des groupes</em>. Collez l’adresse.</span>
+          <p class="av2-gcal-warning">${mobileIcon('bell', 15)}<span>Changez l’autorisation : Google propose « Voir les détails des événements ». Choisissez <strong>« Afficher uniquement les informations de disponibilité (masquer les détails) »</strong>, puis Envoyer.</span></p>
           <div class="av2-gcal-actions"><button type="button" class="secondary tiny" onclick="hubCalendarLink.copy()">${mobileIcon('docs', 14)} Copier l’adresse du Hub</button><button type="button" class="${link.opened ? 'secondary' : 'primary'} tiny" onclick="hubCalendarLink.openShare()">${mobileIcon('link', 14)} Ouvrir Google Agenda</button></div></div></li>
         <li><span class="av2-step-num">3</span><div class="av2-step-body"><strong>Revenez ici et connectez</strong>
           ${link.message ? `<p class="av2-error" role="alert">${esc(link.message)}</p>` : ''}
           <button type="button" class="${link.opened ? 'primary' : 'secondary'} tiny av2-gcal-connect" ${link.busy ? 'disabled' : ''} onclick="hubCalendarLink.connect()">${link.busy ? 'Vérification…' : 'Connecter mon agenda'}</button></div></li>
       </ol>
       <details class="av2-gcal-help"><summary>Besoin d’aide ?</summary>
+        <p>Si « Ouvrir Google Agenda » arrive sur les paramètres généraux, vérifiez l’adresse de l’étape 1 : elle doit être celle de votre compte Google.</p>
         <p>Le partage se fait depuis un <strong>ordinateur</strong> (l’application mobile Google Agenda ne permet pas de partager).</p>
-        <p>Dans Google Agenda : ⚙️ Paramètres → votre agenda, à gauche → <em>Partager avec des personnes ou des groupes spécifiques</em> → <em>Ajouter des personnes</em>. Adresse du Hub : <code class="av2-account">${account}</code></p>
+        <p>Dans Google Agenda : ⚙️ Paramètres → votre agenda, à gauche → <em>Partager avec des personnes ou des groupes spécifiques</em> → <em>Ajouter des personnes et des groupes</em>, autorisation <em>« Afficher uniquement les informations de disponibilité (masquer les détails) »</em>. Adresse du Hub : <code class="av2-account">${account}</code></p>
         <p>Si Google refuse le partage, votre agenda dépend sans doute d’une entreprise qui bloque les partages externes : utilisez votre agenda personnel ou prévenez Certif-ia.</p>
       </details>
       ${link.error ? `<p class="av2-error" role="alert">${esc(link.error)}</p>` : ''}

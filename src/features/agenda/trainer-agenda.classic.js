@@ -41,18 +41,22 @@
     const external=externalAvailability(entry,id);
     if(calendarConflict(entry,id,{...options,allowAvailable:true}))return {state:'busy',label:'Occupé',connection:external.connection};
     if(external.free)return {state:'verified',label:'Libre vérifié',connection:external.connection};
+    const googleChecked=external.connection==='connected';
     const profile=db.agendaV2?.[id];
     const datedSlots=db.availability.filter(a=>a.trainerId===id&&a.date===entry.date&&a.status==='Disponible');
     const weekday=entry.date&&weekdayPreference(profile,entry.date);
     const recurring=availabilityRanges(weekday);
     const dated=availabilityCoverage(entry,datedSlots);
     const coverage=availabilityCoverage(entry,[...datedSlots,...recurring]);
+    // Google only tells when the trainer is busy. Declared hours + nothing in Google = verified free;
+    // nothing declared stays unknown, never available (validated rule).
+    if(googleChecked&&coverage.full)return {state:'verified',label:'Libre vérifié',dated:dated.full,connection:external.connection};
     const connectionLabel=external.connection==='unavailable'?' · synchronisation indisponible':' · agenda non vérifié';
     const partialLabel=coverage.partial?'Disponibilité partielle · à vérifier : '+coverage.gaps.join(', '):'';
     if(coverage.full)return {state:'preference',label:'Préférence déclarée'+connectionLabel,dated:dated.full,connection:external.connection};
     if(profile?.demoCalendar)return {state:'simulation',label:'Libre · simulation',connection:external.connection};
     return {state:external.connection==='unavailable'?'unavailable':'unknown',
-      label:partialLabel||(external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée'),connection:external.connection};
+      label:partialLabel||(googleChecked?'Pas occupé dans Google · disponibilité à confirmer':external.connection==='unavailable'?'Synchronisation indisponible':'Disponibilité non vérifiée'),connection:external.connection};
   }
 
   function availabilityCoverage(entry,slots){

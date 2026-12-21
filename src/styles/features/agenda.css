@@ -359,3 +359,6 @@
 :root[data-hub-tone="dark"] .av2-step-num{background:rgba(155,110,255,.18);color:#d6c4ff}
 :root[data-hub-tone="dark"] .av2-gcal-help summary{color:#c8b2ff}
 @media(max-width:700px){.av2-gcal-actions button,.av2-gcal-connect{flex:1 1 100%;justify-self:stretch}}
+.av2-gcal-warning{display:flex;gap:8px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:10px;background:#fff6e5;color:#7a4d00;font-size:13px;line-height:1.5}
+.av2-gcal-warning svg{flex:none;margin-top:2px}
+:root[data-hub-tone="dark"] .av2-gcal-warning{background:rgba(255,176,32,.12);color:#ffd27a}
