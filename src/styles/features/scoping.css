@@ -309,3 +309,37 @@
   .scope-trainer-root .scope-content > section { padding: 14px; }
   .scope-trainer-root .scope-back-mobile { min-height: 44px; }
 }
+
+/* Formateur · Call de cadrage en chantier (bêta) */
+.soon{--s-v:#6632bb;--s-ink:#211b33;--s-mute:#6e6787;--s-line:#e4dff0;--s-soft:#efe9fa;
+ max-width:520px;margin:clamp(24px,8vh,80px) auto 40px;padding:0 20px;text-align:center;animation:soon-in .5s cubic-bezier(.2,.8,.2,1) both}
+:root[data-hub-tone="dark"] .soon{--s-v:#a98bf0;--s-ink:#f2eefb;--s-mute:#a49dbb;--s-line:#3a3350;--s-soft:#2a2340}
+.soon-art{width:min(260px,72vw);margin:0 auto 18px}
+.soon-art svg{width:100%;height:auto;overflow:visible}
+.soon-art path,.soon-art rect{stroke:var(--s-ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.soon-ground{stroke:var(--s-line)!important}
+.soon-crane>path{stroke:var(--s-mute)!important}
+.soon-arm{transform-origin:150px 40px;animation:soon-swing 3.2s ease-in-out infinite}
+.soon-cable{stroke:var(--s-mute)!important;stroke-width:2!important}
+.soon-block{fill:var(--s-v);stroke:var(--s-v)!important}
+.soon-frame{stroke:var(--s-v)!important;fill:var(--s-soft);stroke-dasharray:8 8;animation:soon-draw 1.6s linear infinite}
+.soon-phone{stroke:var(--s-v)!important;fill:none}
+.soon-spark{fill:var(--s-v);opacity:0;animation:soon-spark 2.4s ease-in-out infinite}
+.soon-spark.s2{animation-delay:.8s}.soon-spark.s3{animation-delay:1.6s}
+.soon-eyebrow{margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--s-mute)}
+.soon h1{margin:0 0 12px;font-size:clamp(30px,6vw,40px);line-height:1.05;letter-spacing:-.03em;color:var(--s-ink)}
+.soon h1 span{color:var(--s-v)}
+@media (max-width:640px){.soon{margin-top:20px}.soon-art{width:200px}}
+.soon-text{margin:0 auto 22px;max-width:420px;font-size:15px;line-height:1.55;color:var(--s-mute)}
+.soon-track{position:relative;height:6px;max-width:240px;margin:0 auto 26px;border-radius:99px;background:var(--s-soft);overflow:hidden}
+.soon-track span{position:absolute;inset:0;width:62%;border-radius:inherit;
+ background:repeating-linear-gradient(-45deg,var(--s-v) 0 8px,color-mix(in srgb,var(--s-v) 70%,#fff) 8px 16px);background-size:22.6px 100%;animation:soon-stripes .9s linear infinite}
+.soon-back{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:var(--s-soft);color:var(--s-v);font:inherit;font-weight:600;cursor:pointer;transition:background .2s,transform .2s}
+.soon-back:hover{background:color-mix(in srgb,var(--s-v) 16%,transparent)}
+.soon-back:active{transform:scale(.97)}
+@keyframes soon-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes soon-swing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes soon-draw{to{stroke-dashoffset:-32}}
+@keyframes soon-spark{0%,100%{opacity:0;transform:scale(.4)}40%{opacity:1;transform:scale(1)}}
+@keyframes soon-stripes{to{background-position:22.6px 0}}
+@media (prefers-reduced-motion:reduce){.soon,.soon *{animation:none!important}}

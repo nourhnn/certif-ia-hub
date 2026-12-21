@@ -693,14 +693,37 @@ window.scopingTrainerSuggest=()=>{const current=getTrainerCall();if(!current||![
  callStore.write(current.record);render();notify('Créneau alternatif proposé à l’AMO dans la démonstration');
 };
 
+function trainerScopingSoon(){
+ return `<section class="soon" aria-labelledby="soon-title">
+  <div class="soon-art" aria-hidden="true">
+   <svg viewBox="0 0 240 180" fill="none">
+    <path class="soon-ground" d="M28 156h184"/>
+    <g class="soon-crane">
+     <path d="M62 156V40h8v116"/><path d="M58 40h120"/><path d="M66 40l18-16 14 16"/>
+     <g class="soon-arm"><path class="soon-cable" d="M150 40v34"/><rect class="soon-block" x="138" y="74" width="24" height="16" rx="4"/></g>
+    </g>
+    <rect class="soon-frame" x="96" y="96" width="92" height="60" rx="14"/>
+    <path class="soon-phone" d="M131 114c3 9 9 15 18 18l5-5c1-1 2-1 3 0l6 3c1 1 1 2 1 3v6c0 2-1 3-3 3-21-1-38-18-39-39 0-2 1-3 3-3h6c1 0 2 0 3 1l3 6c1 1 1 2 0 3z"/>
+    <circle class="soon-spark s1" cx="196" cy="88" r="3"/><circle class="soon-spark s2" cx="90" cy="86" r="2.5"/><circle class="soon-spark s3" cx="206" cy="128" r="2"/>
+   </svg>
+  </div>
+  <p class="soon-eyebrow">Call de cadrage · en chantier</p>
+  <h1 id="soon-title">Bientôt <span>disponible</span></h1>
+  <p class="soon-text">On construit l’espace où vous retrouverez vos calls de cadrage confirmés, l’interlocuteur client et votre note. En attendant, l’équipe Certif-IA vous transmet les créneaux directement.</p>
+  <div class="soon-track" role="progressbar" aria-label="Avancement des travaux" aria-valuetext="En cours"><span></span></div>
+  <button class="soon-back" type="button" onclick="go('trainer-home')">Retour à mon espace</button>
+ </section>`;
+}
+
 window.HubRender.pagePipeline.register('scoping',function(next){
  if(state.role==='amo'&&state.page===PAGE)return scopingPage();
+ if(state.role==='formateur'&&state.page==='trainer-scoping'&&window.HubRuntime.mode==='real')return trainerScopingSoon();
  if(state.role==='formateur'&&state.page==='trainer-scoping')return trainerCallPage();
  return next();
 });
 window.HubRender.renderPipeline.register('scoping',function(next){
  const result=next();
- if(state.page===PAGE||state.page==='trainer-scoping')loadScopingNotes();
+ if(state.page===PAGE||(state.page==='trainer-scoping'&&window.HubRuntime.mode!=='real'))loadScopingNotes();
  return result;
 });
 

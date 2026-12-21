@@ -23,7 +23,7 @@ export function decoratePageHeading(root: HTMLElement, page: string, trainer: bo
  const items = desktopNav(trainer);
  const key = activeNavigationPage(items, page);
  const icon = items.find(([route]) => route === key)?.[1];
- if (!heading || !icon || heading.closest('.claude-home,.claude-docs,.reference-fiche,.reference-fiche-personal') || heading.querySelector('.ds-page-icon')) return;
+ if (!heading || !icon || heading.closest('.claude-home,.claude-docs,.soon,.reference-fiche,.reference-fiche-personal') || heading.querySelector('.ds-page-icon')) return;
  heading.insertAdjacentHTML('afterbegin', `<span class="ds-page-icon" aria-hidden="true">${mobileIcon(icon, 19)}</span>`);
 }
 
