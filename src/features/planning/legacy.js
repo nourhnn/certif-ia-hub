@@ -7,16 +7,30 @@ function planningTrainerColor(trainer){
 function planningPage(){
   const limit=window.HubCore.MAX_PLANNING_TRAINERS;
   const count=state.selectedAgendaIds.length;
-  const filters=`<details class="card planning-filters" ${state.planningFiltersOpen?'open':''} ontoggle="state.planningFiltersOpen=this.open">
-    <summary aria-label="Agendas affichés"><span class="planning-filter-icon">${mobileIcon('trainers',18)}</span><span class="planning-filter-label"><strong>${count===0?'Vue d’équipe':count+' formateur'+(count===1?'':'s')}</strong><small>Agendas affichés · ${limit} maximum</small></span>${mobileIcon('chevron',16)}</summary>
-    <label class="agenda-option contact-option"><input type="checkbox" ${state.contactAgenda?'checked':''} onchange="updatePlanningFilters(this,'contactAgenda',this.checked)"><span><strong>contact@certif-ia.fr</strong><small>Toutes les formations</small></span></label>
-    <div class="agenda-pickers">${trainers.map(t=>{
-      const selected=state.selectedAgendaIds.includes(t.id);
-      return `<label class="agenda-option"><input type="checkbox" ${selected?'checked':''} ${!selected&&count>=limit?'disabled':''} onchange="toggleAgenda(this,${t.id})"><span class="agenda-color" style="background:${planningTrainerColor(t)||'currentColor'}"></span><span>${trainerName(t)}${db.agendaV2?.[t.id]?.externalAvailability?.status==='connected'?'<small class="agenda-google">Google Agenda connecté</small>':''}</span></label>`;
-    }).join('')}</div>
-    <div class="toolbar"><label><input type="checkbox" ${state.agendaShow!=='missions'?'checked':''} onchange="updatePlanningFilters(this,'agendaShow',this.checked?'both':'missions')"> Afficher les disponibilités et indisponibilités</label></div>
-    <p class="item-sub">Seuls les créneaux partagés sont visibles. Un créneau sans information reste à vérifier.</p>
-  </details>`;
+  const selected=state.selectedAgendaIds.map(id=>trainerById(id)).filter(Boolean);
+  const google=t=>db.agendaV2?.[t.id]?.externalAvailability?.status==='connected';
+  const chip=t=>`<span class="pf-chip" style="--pf-color:${planningTrainerColor(t)||'var(--accent,#7134f5)'}"><span class="pf-dot" aria-hidden="true"></span>${esc(trainerName(t))}${google(t)?'<small class="pf-g" title="Google Agenda connecté">G</small>':''}<button type="button" class="pf-remove" aria-label="Retirer ${esc(trainerName(t))} du planning" onclick="planningToggleTrainer(${t.id})">${mobileIcon('close',13)}</button></span>`;
+  const sorted=[...trainers].sort((x,y)=>Number(google(y))-Number(google(x))||trainerName(x).localeCompare(trainerName(y),'fr'));
+  const option=t=>{
+    const on=state.selectedAgendaIds.includes(t.id), full=!on&&count>=limit;
+    return `<li><button type="button" class="pf-option" role="menuitemcheckbox" aria-checked="${on}" ${full?'disabled':''} data-name="${esc(trainerName(t).toLowerCase())}" onclick="planningToggleTrainer(${t.id})"><span class="pf-dot" style="--pf-color:${planningTrainerColor(t)||'var(--accent,#7134f5)'}" aria-hidden="true"></span><span class="pf-option-name">${esc(trainerName(t))}${google(t)?'<small>Google Agenda connecté</small>':''}</span><span class="pf-check" aria-hidden="true">${on?mobileIcon('check',15):''}</span></button></li>`;
+  };
+  const filters=`<section class="pf-bar" aria-label="Agendas affichés">
+    <div class="pf-row">
+      <button type="button" class="pf-toggle" aria-pressed="${state.contactAgenda?'true':'false'}" onclick="planningSet('contactAgenda',${!state.contactAgenda})">${mobileIcon('calendar',15)} Toutes les formations</button>
+      ${selected.map(chip).join('')}
+      <details class="pf-add" ${state.planningPickerOpen?'open':''} ontoggle="state.planningPickerOpen=this.open;if(this.open)setTimeout(()=>this.querySelector('input')?.focus(),30)">
+        <summary class="pf-add-button">${mobileIcon('plus',15)} ${selected.length?'Formateur':'Ajouter un formateur'}</summary>
+        <div class="pf-pop" role="menu">
+          <div class="pf-pop-head"><input class="field pf-search" type="search" placeholder="Rechercher un formateur" aria-label="Rechercher un formateur" oninput="planningFilterTrainers(this)"><span class="pf-count">${count}/${limit}</span></div>
+          <ul class="pf-list">${sorted.map(option).join('')}</ul>
+          ${count>=limit?`<p class="pf-hint">${limit} agendas maximum : retirez-en un pour en ajouter un autre.</p>`:''}
+          ${count?'<button type="button" class="pf-clear" onclick="planningSet(\'selectedAgendaIds\',[])">Tout retirer</button>':''}
+        </div>
+      </details>
+    </div>
+    <label class="pf-switch"><input type="checkbox" role="switch" ${state.agendaShow!=='missions'?'checked':''} onchange="planningSet('agendaShow',this.checked?'both':'missions')"><span aria-hidden="true"></span>Disponibilités</label>
+  </section>`;
   return `${intro('Planning <em>global.</em>','Sessions, calls de cadrage et disponibilités des formateurs. Seuls les créneaux partagés sont visibles.')}${filters}${calendarUI(false)}${agendaConflictCell()}<div class="card" style="margin-top:18px">${cardTitle('Sessions et modifications','Date, horaires, lieu, modalité et formateur')} ${db.sessions.filter(s=>s.status!=='Réalisée').sort((a,b)=>a.date.localeCompare(b.date)).map(s=>`<div class="line-item"><div class="datebox"><strong>${s.date.slice(8)}</strong><small>${fmtDate(s.date,{month:'short'})}</small></div><div class="grow"><strong>${esc(clientOf(formOf(s)).name)}</strong><div class="item-sub">${s.start}–${s.end} · ${esc(s.city)} · ${activeAssignments(s.id).map(a=>trainerName(trainerById(a.trainerId))).join(', ')||'À staffer'}</div></div><button class="secondary tiny" onclick="openModal('edit-session',${s.id})">Modifier</button></div>`).join('')}</div>`}
 
 function updatePlanningFilters(input,key,value){
@@ -31,6 +45,25 @@ function toggleAgenda(input,id){
   const ids=state.selectedAgendaIds;
   if(checked&&(ids.includes(id)||ids.length>=window.HubCore.MAX_PLANNING_TRAINERS))return;
   updatePlanningFilters(input,'selectedAgendaIds',checked?[...ids,id]:ids.filter(value=>value!==id));
+}
+function planningSet(key,value){
+  state[key]=value;
+  render();
+}
+function planningToggleTrainer(id){
+  const ids=state.selectedAgendaIds;
+  if(ids.includes(id))state.selectedAgendaIds=ids.filter(value=>value!==id);
+  else if(ids.length<window.HubCore.MAX_PLANNING_TRAINERS)state.selectedAgendaIds=[...ids,id];
+  render();
+  if(state.planningPickerOpen)setTimeout(()=>document.querySelector(`.pf-option[onclick="planningToggleTrainer(${id})"]`)?.focus(),0);
+}
+/** Filters the open list in place, so typing never re-renders the page. */
+function planningFilterTrainers(input){
+  const query=input.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  input.closest('.pf-pop').querySelectorAll('.pf-option').forEach(button=>{
+    const name=button.dataset.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    button.parentElement.hidden=Boolean(query)&&!name.includes(query);
+  });
 }
 /**
  * Trainer agenda, Google Agenda connected: busy windows in red and, in week and day views, the free
