@@ -70,3 +70,53 @@
 @media (prefers-reduced-motion:reduce){
   :root[data-proposal][data-hub-tone] :is(.primary,.secondary,.ghost,.av2-outline,.soon-back,.ldx-cta,.ldx-open,.fb-gen-btn){transition:none!important}
 }
+
+/*
+ * Sélecteurs segmentés façon iOS (onglets, filtres, vues) · formateur et AMO
+ * Piste grise, pastille blanche qui glisse avec un rebond, libellé actif en violet.
+ */
+:root[data-proposal]{--seg-track:rgba(118,118,128,.12);--seg-thumb:#fff;--seg-ink:var(--pd-ink,#211b33);--seg-muted:var(--pd-muted,#6b657d);
+ --seg-shadow:0 3px 8px rgba(17,12,34,.12),0 1px 1px rgba(17,12,34,.04);--seg-spring:cubic-bezier(.32,1.28,.48,1);--seg-h:34px}
+:root[data-proposal][data-hub-tone="dark"]{--seg-track:rgba(118,118,128,.24);--seg-thumb:#3b3650;--seg-shadow:0 3px 10px rgba(0,0,0,.45)}
+@media (max-width:760px){:root[data-proposal]{--seg-h:38px}}
+
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg{
+ position:relative!important;isolation:isolate;display:inline-flex!important;flex-wrap:nowrap!important;align-items:stretch;gap:2px!important;
+ width:auto;max-width:100%;padding:3px!important;margin:0;border:0!important;border-radius:999px!important;background:var(--seg-track)!important;box-shadow:none!important;
+ overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;grid-template-columns:none!important}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg::-webkit-scrollbar{display:none}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg::before,:root[data-proposal][data-hub-tone] .ios-seg.ios-seg::after{display:none!important}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > .ios-seg-thumb{
+ position:absolute;left:0;top:0;z-index:0;border-radius:999px;background:var(--seg-thumb);box-shadow:var(--seg-shadow);pointer-events:none;will-change:transform,width}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > .ios-seg-thumb.is-moving{transition:transform .42s var(--seg-spring),width .42s var(--seg-spring),height .3s ease}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a){
+ position:relative;z-index:1;flex:1 0 auto;display:inline-flex!important;align-items:center;justify-content:center;gap:6px!important;
+ min-height:var(--seg-h)!important;height:auto!important;min-width:0!important;padding:0 14px!important;margin:0!important;
+ border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;outline-offset:-2px;
+ color:var(--seg-muted)!important;font:inherit;font-size:13.5px!important;font-weight:550!important;letter-spacing:-.01em!important;line-height:1.15!important;white-space:nowrap!important;text-decoration:none!important;
+ cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .25s ease,transform .18s var(--seg-spring)!important}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a)::before,:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a)::after{display:none!important}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a):hover:not(.is-on){color:var(--seg-ink)!important}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a):active{transform:scale(.95)}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a).is-on{color:var(--pd-accent,#6e3ff3)!important;font-weight:650!important}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a) svg{width:16px!important;height:16px!important;flex:none}
+/* Compteurs dans les onglets (Staffing, Mes missions, Rattachement…) */
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a) :is(strong,small,.count,b){
+ display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin:0!important;border-radius:999px;
+ background:color-mix(in srgb,var(--seg-muted) 16%,transparent)!important;color:inherit!important;font-size:11.5px!important;font-weight:650!important;font-style:normal;line-height:1;transition:background .25s,color .25s}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a).is-on :is(strong,small,.count,b){background:var(--pd-accent,#6e3ff3)!important;color:#fff!important;animation:seg-pop .35s var(--seg-spring)}
+:root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a) span:not(.count){all:unset;display:inline}
+@keyframes seg-pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+/* Sur mobile, un sélecteur prend toute la largeur et défile si besoin */
+@media (max-width:760px){
+ :root[data-proposal][data-hub-tone] .ios-seg.ios-seg{display:flex!important;width:100%}
+ :root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a){padding:0 12px!important;font-size:14px!important}
+}
+@media (prefers-reduced-motion:reduce){
+ :root[data-proposal][data-hub-tone] .ios-seg.ios-seg > .ios-seg-thumb.is-moving{transition:none}
+ :root[data-proposal][data-hub-tone] .ios-seg.ios-seg > :is(button,a) :is(strong,small,.count,b){animation:none!important}
+}
+@media (max-width:760px){
+ :root[data-proposal][data-hub-tone] .ios-seg.ios-seg.mission-picker > :is(button,a){padding:0 10px!important;font-size:13.5px!important;gap:5px!important}
+ :root[data-proposal][data-hub-tone] .ios-seg.ios-seg.mission-picker > :is(button,a) svg{display:none}
+}

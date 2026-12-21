@@ -40,9 +40,9 @@ function clientsPage(){
   });
   return `${intro('Annuaire <em>clients.</em>','Retrouvez les entreprises, leurs formations et les formateurs déjà mobilisés.')}
     ${filtersBar('Client, domaine, secteur…',[['all','Toutes les villes'],['Paris','Paris'],['Lyon','Lyon'],['Bordeaux','Bordeaux']])}
-    <div class="toolbar"><div class="group">
-      <button class="${state.clientView==='cards'?'primary':'secondary'} tiny" onclick="changeTab('clientView','cards')">${mobileIcon('grid',16)} Cartes</button>
-      <button class="${state.clientView==='table'?'primary':'secondary'} tiny" onclick="changeTab('clientView','table')">${mobileIcon('list',16)} Tableau</button>
+    <div class="toolbar"><div class="seg-group" role="group" aria-label="Affichage">
+      <button aria-pressed="${state.clientView==='cards'}" onclick="changeTab('clientView','cards')">${mobileIcon('grid',16)} Cartes</button>
+      <button aria-pressed="${state.clientView==='table'}" onclick="changeTab('clientView','table')">${mobileIcon('list',16)} Tableau</button>
     </div>${window.HubRuntime.mode==='real'?`<button class="secondary tiny" onclick="go('linking')">Rattacher les sources</button>`:'<span class="badge purple">HubSpot non connecté</span>'}</div>
     ${!rows.length?'<p class="empty">Aucun client trouvé.</p>':`<div class="cia-mobile-only">${window.HubComponents.renderDirectoryList(rows.map(c=>{
     const d=clientDetails[c.id];

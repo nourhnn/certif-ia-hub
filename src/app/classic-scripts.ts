@@ -28,4 +28,5 @@ export const classicScripts = [
   'src/features/linking/real.classic.js',
   'src/features/agenda/real-calendar.classic.js',
   'src/legacy/real-mode.classic.js',
+  'src/components/segmented.classic.js',
 ];
