@@ -363,7 +363,7 @@ async function generateTrainerFeedback(button){
   },150);
   try{
     const response=await fetch('/api/retours-formateur/synthese',{
-      method:'POST',headers:{'Content-Type':'application/json'},
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(JSON.parse(localStorage.getItem('certifia-hub-auth')||'null')?.accessToken||'')},
       body:JSON.stringify({day:context.day,text:source}),signal:AbortSignal.timeout(120000)
     });
     const data=await response.json();
