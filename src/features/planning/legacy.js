@@ -12,7 +12,7 @@ function planningPage(){
     <label class="agenda-option contact-option"><input type="checkbox" ${state.contactAgenda?'checked':''} onchange="updatePlanningFilters(this,'contactAgenda',this.checked)"><span><strong>contact@certif-ia.fr</strong><small>Toutes les formations</small></span></label>
     <div class="agenda-pickers">${trainers.map(t=>{
       const selected=state.selectedAgendaIds.includes(t.id);
-      return `<label class="agenda-option"><input type="checkbox" ${selected?'checked':''} ${!selected&&count>=limit?'disabled':''} onchange="toggleAgenda(this,${t.id})"><span class="agenda-color" style="background:${planningTrainerColor(t)||'currentColor'}"></span><span>${trainerName(t)}</span></label>`;
+      return `<label class="agenda-option"><input type="checkbox" ${selected?'checked':''} ${!selected&&count>=limit?'disabled':''} onchange="toggleAgenda(this,${t.id})"><span class="agenda-color" style="background:${planningTrainerColor(t)||'currentColor'}"></span><span>${trainerName(t)}${db.agendaV2?.[t.id]?.externalAvailability?.status==='connected'?'<small class="agenda-google">Google Agenda connecté</small>':''}</span></label>`;
     }).join('')}</div>
     <div class="toolbar"><label><input type="checkbox" ${state.agendaShow!=='missions'?'checked':''} onchange="updatePlanningFilters(this,'agendaShow',this.checked?'both':'missions')"> Afficher les disponibilités et indisponibilités</label></div>
     <p class="item-sub">Seuls les créneaux partagés sont visibles. Un créneau sans information reste à vérifier.</p>
@@ -79,7 +79,9 @@ function calendarUI(person){
   const meetings=(person||state.contactAgenda?db.calendarEvents||[]:[]).filter(e=>e.trainerId===(person?state.trainerId:null));
   const availability=db.availability.filter(a=>person?a.trainerId===state.trainerId:state.agendaShow!=='missions'&&state.selectedAgendaIds.includes(a.trainerId));
   const sessions=person?personal:db.sessions.filter(s=>state.contactAgenda||activeAssignments(s.id).some(a=>state.selectedAgendaIds.includes(a.trainerId))).map(s=>({...s,title:clientOf(formOf(s)).name,status:staffingLabel(s),kind:'session'}));
-  const external=person?googleAgendaEvents(state.trainerId,days,view):[];
+  // AMO: the selected trainers' Google Agenda, as free/busy only (no event content ever reaches the Hub).
+  const external=person?googleAgendaEvents(state.trainerId,days,view)
+    :state.agendaShow==='missions'?[]:(state.selectedAgendaIds||[]).flatMap(id=>googleAgendaEvents(id,days,view).map(e=>({...e,id:e.id+'-'+id,trainerId:id,title:(trainerById(id)?.name||'Formateur')+' · '+(e.status==='Occupé'?'Occupé':'Disponible')+' (Google)'})));
   const events=[...sessions,...meetings.map(e=>({...e,kind:'event'})),...availability.map(a=>({...a,title:person?a.status:trainerById(a.trainerId)?.name+' · '+a.status,kind:'slot'})),...external];
   const dayEvents=day=>events.filter(e=>e.date===day).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   const eventMarkup=(e,agenda=false)=>{
@@ -87,7 +89,7 @@ function calendarUI(person){
     const action=e.kind==='external'?'':e.kind==='session'?`openSessionFromCalendar(${e.id},${person})`:e.kind==='event'?`openCalendarEvent('${e.date}','${e.id}')`:person?`openCalendarEvent('${e.date}','${e.id}',true)`:'';
     const cls=e.kind==='external'?(e.status==='Disponible'?'green':'red'):e.kind==='slot'?(e.status==='Occupé'?'red':'green'):'purple';
     const assigned=e.kind==='session'&&!person?activeAssignments(e.id).map(a=>trainerById(a.trainerId)).filter(Boolean):[];
-    const owner=e.kind==='slot'&&!person?trainerById(e.trainerId):assigned[0];
+    const owner=(e.kind==='slot'||e.kind==='external')&&!person?trainerById(e.trainerId):assigned[0];
     const color=planningTrainerColor(owner);
     const people=assigned.map(t=>t.name).join(', ');
     const details=[e.start&&e.end?e.start+'–'+e.end:'Journée entière',e.kind==='session'?[e.status,people].filter(Boolean).join(' · '):e.kind==='slot'?e.zone:e.eventType==='formation'?(e.location||'Formation'):''].filter(Boolean).join(' · ');
