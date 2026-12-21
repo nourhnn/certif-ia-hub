@@ -32,6 +32,38 @@ function toggleAgenda(input,id){
   if(checked&&(ids.includes(id)||ids.length>=window.HubCore.MAX_PLANNING_TRAINERS))return;
   updatePlanningFilters(input,'selectedAgendaIds',checked?[...ids,id]:ids.filter(value=>value!==id));
 }
+/**
+ * Trainer agenda, Google Agenda connected: busy windows in red and, in week and day views, the free
+ * time in green (Nour, 21 Dec 2026: an empty agenda counts as available). Free time is drawn within
+ * the declared hours when the trainer declared some, otherwise from 08:00 to 20:00, and only inside
+ * the period Google answered for.
+ */
+function googleAgendaEvents(trainerId,days,view){
+  const snapshot=db.agendaV2?.[trainerId]?.externalAvailability;
+  if(!snapshot||snapshot.status!=='connected')return [];
+  const windows=(snapshot.windows||[]).filter(w=>w.status==='busy');
+  const clock=t=>t==='24:00'?'23:59':t;
+  const events=windows.map((w,i)=>({id:'gcal-busy-'+i,date:w.date,start:w.start,end:clock(w.end),title:'Occupé · Google Agenda',status:'Occupé',kind:'external'}));
+  if(view==='month')return events;
+  const weekly=db.agendaV2?.[trainerId]?.weekly||{};
+  const declares=Object.values(weekly).some(day=>day?.on);
+  for(const day of days){
+    if((snapshot.rangeStart&&day<snapshot.rangeStart)||(snapshot.rangeEnd&&day>snapshot.rangeEnd))continue;
+    const ranges=declares?(window.trainerRecurringRanges?.(trainerId,day)||[]):[{start:'08:00',end:'20:00'}];
+    const busy=windows.filter(w=>w.date===day).sort((a,b)=>a.start.localeCompare(b.start));
+    for(const range of ranges){
+      let cursor=range.start;
+      for(const w of busy){
+        if(w.end<=cursor||w.start>=range.end)continue;
+        if(w.start>cursor)events.push({id:`gcal-free-${day}-${cursor}`,date:day,start:cursor,end:w.start,title:'Disponible · Google Agenda',status:'Disponible',kind:'external'});
+        if(w.end>cursor)cursor=w.end;
+      }
+      if(cursor<range.end)events.push({id:`gcal-free-${day}-${cursor}`,date:day,start:cursor,end:range.end,title:'Disponible · Google Agenda',status:'Disponible',kind:'external'});
+    }
+  }
+  return events;
+}
+
 function calendarUI(person){
   const view=state[person?'trainerCalendarView':'calendarView'];
   const date=state.calendarDate;
@@ -47,13 +79,13 @@ function calendarUI(person){
   const meetings=(person||state.contactAgenda?db.calendarEvents||[]:[]).filter(e=>e.trainerId===(person?state.trainerId:null));
   const availability=db.availability.filter(a=>person?a.trainerId===state.trainerId:state.agendaShow!=='missions'&&state.selectedAgendaIds.includes(a.trainerId));
   const sessions=person?personal:db.sessions.filter(s=>state.contactAgenda||activeAssignments(s.id).some(a=>state.selectedAgendaIds.includes(a.trainerId))).map(s=>({...s,title:clientOf(formOf(s)).name,status:staffingLabel(s),kind:'session'}));
-  const external=person&&db.agendaV2?.[state.trainerId]?.externalAvailability?.status==='connected'?(db.agendaV2[state.trainerId].externalAvailability.windows||[]).filter(w=>w.status==='busy').map((w,i)=>({id:'gcal-'+i,date:w.date,start:w.start,end:w.end==='24:00'?'23:59':w.end,title:'Occupé · Google Agenda',status:'Occupé',kind:'external'})):[];
+  const external=person?googleAgendaEvents(state.trainerId,days,view):[];
   const events=[...sessions,...meetings.map(e=>({...e,kind:'event'})),...availability.map(a=>({...a,title:person?a.status:trainerById(a.trainerId)?.name+' · '+a.status,kind:'slot'})),...external];
   const dayEvents=day=>events.filter(e=>e.date===day).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   const eventMarkup=(e,agenda=false)=>{
     const title=e.kind==='slot'&&!person?trainerName(trainerById(e.trainerId))+' · '+esc(e.status):esc(e.title);
     const action=e.kind==='external'?'':e.kind==='session'?`openSessionFromCalendar(${e.id},${person})`:e.kind==='event'?`openCalendarEvent('${e.date}','${e.id}')`:person?`openCalendarEvent('${e.date}','${e.id}',true)`:'';
-    const cls=e.kind==='external'?'red':e.kind==='slot'?(e.status==='Occupé'?'red':'green'):'purple';
+    const cls=e.kind==='external'?(e.status==='Disponible'?'green':'red'):e.kind==='slot'?(e.status==='Occupé'?'red':'green'):'purple';
     const assigned=e.kind==='session'&&!person?activeAssignments(e.id).map(a=>trainerById(a.trainerId)).filter(Boolean):[];
     const owner=e.kind==='slot'&&!person?trainerById(e.trainerId):assigned[0];
     const color=planningTrainerColor(owner);
