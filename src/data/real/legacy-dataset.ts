@@ -120,11 +120,19 @@ export function buildLegacyDataset(snapshot: RealSnapshot, userKey: string) {
       }),
       deliverables: [
         // Trainer deliverables: versions point to the private bucket through `remote:` keys.
-        ...snapshot.deliverables.map(item => ({
-          id: item.id, formationId: item.formationId, sessionId: item.sessionId, trainerId: item.trainerId, type: item.kind,
-          owner: 'formateur', status: item.status, title: item.title, dueDate: item.dueDate,
-          versions: item.versions.map(version => ({ id: version.id, number: version.number, filename: version.filename, mimeType: version.mimeType, status: version.status, at: version.submittedAt, comment: version.comment ?? undefined, note: version.note ?? undefined, fileKey: 'remote:' + version.id, uploader: 'formateur' })),
-        })),
+        ...snapshot.deliverables.map(item => {
+          const versions = item.versions.map(version => ({ id: version.id, number: version.number, filename: version.filename, mimeType: version.mimeType, status: version.status, at: version.submittedAt, comment: version.comment ?? undefined, note: version.note ?? undefined, fileKey: 'remote:' + version.id, uploader: 'formateur' }));
+          // Validated with Nour (22 Dec 2026): a programme or support already filed in the client's Drive answers
+          // the Hub request, so the trainer is not asked again for a document the team already has.
+          const open = !versions.length && item.status === 'À fournir';
+          const filed = open ? snapshot.documents.filter(document => document.formationId === item.formationId && document.kind === item.kind) : [];
+          if (!open || !(filed.length || item.filedInDrive)) return { id: item.id, formationId: item.formationId, sessionId: item.sessionId, trainerId: item.trainerId, type: item.kind, owner: 'formateur', status: item.status, title: item.title, dueDate: item.dueDate, versions };
+          return {
+            id: item.id, formationId: item.formationId, sessionId: item.sessionId, trainerId: item.trainerId, type: item.kind,
+            owner: 'formateur', status: 'Validé', title: item.title, dueDate: item.dueDate, filedInDrive: true,
+            versions: filed.map((document, index) => ({ number: index + 1, filename: document.title, mimeType: document.mimeType, status: 'Validé', at: document.modifiedAt ?? undefined, fileKey: 'drive:' + document.id, uploader: 'amo' })),
+          };
+        }),
         // Drive documents shown in mission folders once a session exists; downloads go through the authorized route.
         ...snapshot.documents.flatMap(document => {
           const sessionId = document.sessionId ?? snapshot.sessions.find(session => session.formationId === document.formationId)?.id;

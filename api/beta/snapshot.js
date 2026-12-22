@@ -44,6 +44,20 @@ module.exports = async function handler(request, response) {
       // AMO: every photo; trainer: their own (RLS).
       read('hub_trainer_photos?select=trainer_id,mime_type,data_base64'),
     ]);
+    // Validated with Nour (22 Dec 2026): a programme or support already filed in the client's Drive answers the
+    // Hub request. Trainers may not read unshared Drive documents, so the server only reports whether one exists
+    // (formation + kind), never its title or content.
+    const filedInDrive = new Set();
+    const pendingKinds = ['PROGRAMME', 'SUPPORT'];
+    const pendingFormations = [...new Set(deliverableRows.filter(row => pendingKinds.includes(row.kind)).map(row => row.formation_id))]
+      .filter(id => /^hs-deal-[0-9]+$/.test(String(id)));
+    if (pendingFormations.length && process.env.HUB_SUPABASE_SECRET_KEY && process.env.HUB_SUPABASE_URL) {
+      try {
+        const url = new URL(`/rest/v1/hub_documents?select=formation_id,kind&kind=in.(${pendingKinds.join(',')})&formation_id=in.(${pendingFormations.join(',')})`, process.env.HUB_SUPABASE_URL);
+        const res = await fetch(url, { headers: { apikey: process.env.HUB_SUPABASE_SECRET_KEY, Authorization: 'Bearer ' + process.env.HUB_SUPABASE_SECRET_KEY }, redirect: 'error', signal: AbortSignal.timeout(5000) });
+        if (res.ok) for (const row of await res.json()) filedInDrive.add(row.formation_id + '|' + row.kind);
+      } catch { /* Without this check the requests simply stay « À fournir ». */ }
+    }
     const trainers = rows.filter(row => Number.isSafeInteger(row?.trainer_id) && typeof row.display_name === 'string' && activities.has(row.activity)).map(row => ({
       id: row.trainer_id,
       name: row.display_name,
@@ -105,7 +119,7 @@ module.exports = async function handler(request, response) {
       proposals: [],
       deliverables: deliverableRows.map(row => ({
         id: row.id, formationId: row.formation_id, sessionId: Number(row.session_id), trainerId: row.trainer_id, kind: row.kind,
-        title: row.title, status: row.status, dueDate: row.due_date ?? null,
+        title: row.title, status: row.status, dueDate: row.due_date ?? null, filedInDrive: filedInDrive.has(row.formation_id + '|' + row.kind),
         versions: versionRows.filter(version => version.deliverable_id === row.id).map(version => ({
           id: version.id, number: version.number, filename: version.filename, mimeType: version.mime_type, status: version.status,
           submittedAt: version.submitted_at, comment: version.decision_comment ?? null, note: version.note ?? null,

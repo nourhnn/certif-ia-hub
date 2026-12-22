@@ -36,7 +36,8 @@ function documentRequiredSlots(session,trainerId=null){
   });
   const extras=docs.filter(d=>!documentColumns.some(([key])=>key===docCategory(d)));
   const photoOwner=assigned[0];
-  if(photoOwner&&(trainerId===null||trainerId===photoOwner)&&!extras.some(d=>docCategory(d)==='PHOTOS')){
+  // Photos are not collected by the Hub yet in the real beta (Nour, 22 Dec 2026).
+  if(window.HubRuntime?.mode!=='real'&&photoOwner&&(trainerId===null||trainerId===photoOwner)&&!extras.some(d=>docCategory(d)==='PHOTOS')){
     extras.push(slot('PHOTOS','Photos de formation','formateur',photoOwner));
   }
   return standard.concat(extras);
@@ -554,8 +555,8 @@ function trainerFolder(){
   const pill={late:['bad','En retard'],refused:['warn','À corriger'],todo:['todo','À déposer'],review:['v','En vérification'],approved:['ok','Validé']};
   const dayBox=date=>date?`<span class="ldx-date"><strong>${Number(date.slice(8))}</strong><small>${esc(fmtDate(date,{month:'short'}).replace('.',''))}</small></span>`:'<span class="ldx-date"><strong>—</strong></span>';
   const row=({doc,key},cta)=>`<button class="ldx-row ${['late','refused'].includes(key)?'ldx-row-late':''}" onclick="${deliveryDocAction(doc,true)}">${dayBox(doc.dueDate)}
-    <span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${esc(deliveryDescription(doc,key,today)||'')}</small></span>
-    ${cta&&['late','refused','todo'].includes(key)?`<span class="ldx-cta">${key==='refused'?'Corriger':'Déposer'}</span>`:`<span class="ldx-pill ldx-k-${(pill[key]||pill.todo)[0]}">${(pill[key]||pill.todo)[1]}</span>`}</button>`;
+    <span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${esc(doc.filedInDrive?'Déjà dans le Drive Certif-IA':deliveryDescription(doc,key,today)||'')}</small></span>
+    ${cta&&['late','refused','todo'].includes(key)?`<span class="ldx-cta">${key==='refused'?'Corriger':'Déposer'}</span>`:`<span class="ldx-pill ldx-k-${(pill[key]||pill.todo)[0]}">${doc.filedInDrive?'Dans le Drive':(pill[key]||pill.todo)[1]}</span>`}</button>`;
   const feedback=group.sessions.flatMap(s=>trainerFeedbackDays(s).map(day=>({session:s,day,date:shiftDate(s.date,day-1),record:feedbackRecord(s.id,day,state.trainerId)})));
   const range=group.sessions[0].date===group.sessions.at(-1).date?fmtDate(group.sessions[0].date,{day:'numeric',month:'long'}):fmtDate(group.sessions[0].date,{day:'numeric'})+' – '+fmtDate(group.sessions.at(-1).date,{day:'numeric',month:'long'});
   const section=(title,items)=>items?`<section class="ldx-section"><div class="ldx-section-h"><h2>${title}</h2></div><div class="ldx-list">${items}</div></section>`:'';
@@ -821,7 +822,7 @@ function trainerDocs(){
           ${later?`<p class="ldx-later">${later} autre${later>1?'s':''} document${later>1?'s':''} à préparer plus tard, dans chaque dossier.</p>`:''}
         </section>
         ${done.length?`<details class="ldx-done"><summary class="ldx-done-s"><span class="ldx-done-i" aria-hidden="true">${mobileIcon('check',14)}</span><span class="ldx-main">Déjà fait · ${done.length} document${done.length>1?'s':''} validé${done.length>1?'s':''}</span><span class="ldx-link">Voir</span></summary>
-          <div class="ldx-list">${done.map(({doc})=>`<button class="ldx-row" onclick="${deliveryDocAction(doc,true)}">${dayBox(doc.dueDate)}<span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${esc(clientOf(formations.find(f=>f.id===doc.formationId)||formOf(sessionById(doc.sessionId))).name)}</small></span><span class="ldx-pill ldx-k-ok">Validé</span></button>`).join('')}</div></details>`:''}
+          <div class="ldx-list">${done.map(({doc})=>`<button class="ldx-row" onclick="${deliveryDocAction(doc,true)}">${dayBox(doc.dueDate)}<span class="ldx-main"><strong>${esc(doc.title||docCategory(doc))}</strong><small>${esc(clientOf(formations.find(f=>f.id===doc.formationId)||formOf(sessionById(doc.sessionId))).name)}</small></span><span class="ldx-pill ldx-k-ok">${doc.filedInDrive?'Dans le Drive':'Validé'}</span></button>`).join('')}</div></details>`:''}
       </div>
       <section class="ldx-section ldx-col"><div class="ldx-section-h"><h2>Mes missions</h2></div>
         <div class="ldx-seg" role="group" aria-label="Période"><button aria-pressed="${period==='upcoming'}" onclick="changeTab('trainerDocsPeriod','upcoming')">À venir · ${upcoming.length}</button><button aria-pressed="${period==='past'}" onclick="changeTab('trainerDocsPeriod','past')">Passées · ${past.length}</button></div>

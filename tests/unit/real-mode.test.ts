@@ -87,6 +87,19 @@ describe('real dataset', () => {
     expect(dataset.initialData.sync.find(item => item.name === 'HubSpot')?.status).toBe('En attente de raccordement');
     expect(JSON.stringify(dataset)).not.toMatch(/Laurent|Groupe Atlas|example\.com/);
   });
+
+  it('answers a programme or support request with a document already filed in Drive', () => {
+    const request = (id: string, kind: string, filedInDrive?: boolean) => ({ id, formationId: 'hs-deal-1', sessionId: 1, trainerId: 7, kind, title: kind, status: 'À fournir', dueDate: '2026-11-10', filedInDrive, versions: [] });
+    const dataset = buildLegacyDataset({
+      ...snapshot,
+      deliverables: [request('D-a', 'PROGRAMME', true), request('D-b', 'SUPPORT', false), request('D-c', 'SUPPORT')],
+      documents: [],
+    }, 'user-1');
+    const byId = (id: string) => dataset.initialData.deliverables.find((item: { id: string }) => item.id === id);
+    expect(byId('D-a')).toMatchObject({ status: 'Validé', filedInDrive: true, versions: [] });
+    expect(byId('D-b')).toMatchObject({ status: 'À fournir' });
+    expect(byId('D-c')).toMatchObject({ status: 'À fournir' });
+  });
 });
 
 describe('beta server guard', () => {

@@ -10,7 +10,7 @@ export interface RealClient { id: string; name: string }
 export interface RealFormation { id: string; clientId: string; title: string; status: string; sessionIds: number[]; location?: string | null; hours?: string | null; participants?: number | null; plannedTrainerId?: number | null; driveFolderLinked?: boolean | null }
 export interface RealContact { id: string; clientId: string; name: string; role: string | null; email: string | null; phone: string | null; dealContact: boolean }
 export interface RealDeliverableVersion { id: string; number: number; filename: string; mimeType: string; status: string; submittedAt: string; comment: string | null; note: string | null }
-export interface RealDeliverable { id: string; formationId: string; sessionId: number; trainerId: number; kind: string; title: string; status: string; dueDate: string | null; versions: RealDeliverableVersion[] }
+export interface RealDeliverable { id: string; formationId: string; sessionId: number; trainerId: number; kind: string; title: string; status: string; dueDate: string | null; filedInDrive?: boolean; versions: RealDeliverableVersion[] }
 export interface RealClientProfile {
   clientId: string; domain: string | null; website: string | null; linkedin: string | null; industry: string | null; companyType: string | null;
   foundedYear: number | null; description: string | null; employeesCompany: number | null; employeesDeclared: number | null;
